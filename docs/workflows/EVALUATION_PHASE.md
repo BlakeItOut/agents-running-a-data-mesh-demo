@@ -375,7 +375,7 @@ To add new evaluation criteria:
 
 ## References
 
-- Architecture: `/docs/architecture/agent-flow.md`
-- Phase 2 (Learning): `agents/WORKFLOW.md`
+- Architecture: [ARCHITECTURE.md](../agents/ARCHITECTURE.md)
+- Human refinement: [HUMAN_REFINEMENT.md](HUMAN_REFINEMENT.md)
 - Terraform: `terraform/agent-topics.tf`, `terraform/agent-schemas.tf`
 - Schemas: `agents/schemas/scope-challenge.avsc`, etc.

@@ -41,12 +41,12 @@ cd ..
 
 # Parse JSON outputs
 KAFKA_BOOTSTRAP=$(echo "$TERRAFORM_OUTPUT" | jq -r '.kafka_bootstrap_endpoint.value')
-KAFKA_API_KEY=$(echo "$TERRAFORM_OUTPUT" | jq -r '.kafka_api_key.value')
-KAFKA_API_SECRET=$(echo "$TERRAFORM_OUTPUT" | jq -r '.kafka_api_secret.value')
+KAFKA_API_KEY=$(echo "$TERRAFORM_OUTPUT" | jq -r '.cluster_admin_api_key.value')
+KAFKA_API_SECRET=$(echo "$TERRAFORM_OUTPUT" | jq -r '.cluster_admin_api_secret.value')
 SCHEMA_REGISTRY_URL=$(echo "$TERRAFORM_OUTPUT" | jq -r '.schema_registry_rest_endpoint.value')
 SCHEMA_REGISTRY_API_KEY=$(echo "$TERRAFORM_OUTPUT" | jq -r '.schema_registry_api_key.value')
 SCHEMA_REGISTRY_API_SECRET=$(echo "$TERRAFORM_OUTPUT" | jq -r '.schema_registry_api_secret.value')
-CLUSTER_ID=$(echo "$TERRAFORM_OUTPUT" | jq -r '.cluster_id.value')
+CLUSTER_ID=$(echo "$TERRAFORM_OUTPUT" | jq -r '.kafka_cluster_id.value')
 ENVIRONMENT_ID=$(echo "$TERRAFORM_OUTPUT" | jq -r '.environment_id.value')
 
 # Prompt for Anthropic API key

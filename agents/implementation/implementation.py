@@ -152,7 +152,7 @@ Use the Write tool to create these 3 files:
    - Complete Terraform configuration
    - Define Kafka topics using `confluent_kafka_topic`
    - Register Avro schemas using `confluent_schema`
-   - Reference: confluent_kafka_cluster.datagen_cluster, confluent_environment.datagen_env
+   - Reference: confluent_kafka_cluster.datagen_cluster, confluent_environment.data_mesh_env
    - Use API key: confluent_api_key.cluster_admin_api_key
    - Include ACLs if needed
    - Add outputs
