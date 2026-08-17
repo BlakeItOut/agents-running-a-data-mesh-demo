@@ -11,6 +11,7 @@ Uses Confluent MCP for discovery (similar to Discovery Agent prototype).
 import asyncio
 import argparse
 import json
+import os
 import sys
 from datetime import datetime, UTC
 from pathlib import Path
@@ -281,8 +282,8 @@ async def run_deployment_agent(dry_run=False):
                 # Build deployment state
                 deployment_state = {
                     "timestamp": timestamp,
-                    "cluster_id": "lkc-nd1ng3",  # TODO: Get from environment
-                    "environment_id": "env-7zpqx1",  # TODO: Get from environment
+                    "cluster_id": os.getenv("KAFKA_CLUSTER_ID", "unknown"),
+                    "environment_id": os.getenv("KAFKA_ENVIRONMENT_ID", "unknown"),
                     "topics": topics,
                     "schemas": schemas,
                     "connectors": connectors,

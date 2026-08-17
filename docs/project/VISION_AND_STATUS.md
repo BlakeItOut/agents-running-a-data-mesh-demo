@@ -1,6 +1,6 @@
 # Agents Running a Data Mesh Demo - Vision & Status
 
-## 🎯 THE END VISION
+## THE END VISION
 
 **The Story:** Autonomous agents transform a chaotic data swamp into an organized, governed data mesh - with strategic human oversight.
 
@@ -15,9 +15,11 @@
 
 ---
 
-## ✅ WHAT EXISTS NOW (Phase 1 - COMPLETE)
+## WHAT EXISTS NOW (Phases 1-4 implemented)
 
-### Infrastructure (Terraform - Fully Deployed)
+The original Phase 1 infrastructure work is complete, and Phases 2-4 of the agent pipeline are in `main`. Documentation had fallen behind the code: Learning, evaluation, solution, and implementation agents all exist and are wired into `agents/bootstrap.py`.
+
+### Infrastructure (Terraform)
 
 - 1 Confluent Cloud environment with Stream Governance
 - 1 Standard Kafka cluster (multi-zone, RBAC-enabled)
@@ -37,178 +39,113 @@
 - 37 Datagen connectors (continuous data generation at 1 msg/sec)
 - 38 Service Accounts (1 admin + 37 connector-specific)
 - RBAC model following principle of least privilege
-- 4 agent state topics (deployment, usage, metrics, current)
+- **11 agent state topics** with matching Avro schemas:
+  - Monitoring: `agent-state-deployment`, `agent-state-usage`, `agent-state-metrics`, `agent-state-current`
+  - Ideation: `agent-state-raw-ideas`
+  - Evaluation: `agent-state-scope-challenges`, `agent-state-time-challenges`, `agent-state-cost-challenges`, `agent-state-decisions`
+  - Execution: `agent-state-solutions`, `agent-state-implementations`
 - **Cost:** ~$9-10/hour or ~$220-240/day (can be destroyed when not in use)
 - **Deployment Time:** 15-20 minutes
 
-### Working Agents (Monitoring Layer)
+### Agent Pipeline (end-to-end)
 
-#### 1. Deployment Agent ✅
-**File:** `agents/monitoring/deployment.py`
+`python bootstrap.py` runs the full pipeline by default. Use `--skip-learning`, `--skip-evaluation`, or `--skip-solution` to stop earlier. `--interactive` adds human checkpoints. `--dry-run` writes JSON to `agents/dry-run-output/` instead of Kafka.
 
-**What it does:**
-- Discovers all infrastructure via MCP (Model Context Protocol + Confluent Cloud API)
-- Identifies 37 topics, schemas, connectors
-- Groups topics into 12 domains by namespace analysis
-- Publishes comprehensive state to `agent-state-deployment` topic
-
-**Key Features:**
-- Real MCP integration with Confluent Cloud
-- Supports dry-run mode with synthetic data
-- Autonomous infrastructure discovery
-
-#### 2. Usage Agent ✅
-**File:** `agents/monitoring/usage.py`
-
-**What it does:**
-- Tracks consumption patterns and usage (synthetic data currently)
-- Identifies idle vs high-traffic topics
-- Tracks consumer groups and consumption rates
-- Publishes usage state to `agent-state-usage` topic
-
-**Current State:** Synthetic data simulating realistic production usage:
-- 7 consumer groups actively consuming
-- 24 active consumers
-- Top 10 topics by consumption (clickstream: 1247 msg/sec, transactions: 856 msg/sec)
-- 3 idle topics identified
-
-**Future:** Will query actual Confluent Cloud Metrics API
-
-#### 3. Metrics Agent ✅
-**File:** `agents/monitoring/metrics.py`
-
-**What it does:**
-- Monitors system health and performance (synthetic data currently)
-- Tracks throughput, latency, error rates
-- Detects consumer lag and bottlenecks
-- Publishes metrics state to `agent-state-metrics` topic
-
-**Current State:** Synthetic data simulating production metrics:
-- 15.3 MB/s throughput
-- 32ms average latency
-- 0.2% error rate
-- 6 topics with consumer lag
-- 847.5 GB storage used
-
-**Future:** Will query Confluent Cloud Metrics API
-
-#### 4. Current State Agent ✅
-**File:** `agents/ideation/current_state.py`
-
-**What it does:**
-- Consumes from all three monitoring topics
-- Uses Claude AI to synthesize states into human-readable insights
-- Generates summary and notable observations
-- Publishes aggregated state to `agent-state-current` topic
-- **This becomes the input for the Learning Agent**
-
-**Key Features:**
-- Full Claude API integration for intelligent synthesis
-- Fallback mechanism if Claude unavailable
-- Aggregates deployment, usage, and metrics into coherent view
-
-#### 5. Bootstrap Orchestrator ✅
-**File:** `agents/bootstrap.py`
-
-**What it does:**
-- Orchestrates all 4 monitoring agents in sequence
-- Runs end-to-end monitoring layer pipeline
-- Supports dry-run mode for testing without Kafka
-- Provides clear progress reporting and summaries
-
-**Run time:** ~10-30 seconds (depending on MCP connection)
-
-**Usage:**
-```bash
-cd agents
-python bootstrap.py              # Full run with Kafka
-python bootstrap.py --dry-run    # Test mode without Kafka
+```
+Monitoring → Current State → Learning → Human Refine
+  → Scope / Time / Cost → Decision → Human Approval
+  → Solution → Human Solution Approval → Implementation → PR
 ```
 
-### Common Utilities ✅
+#### Monitoring Layer
 
-**Files:** `agents/common/`
-- `kafka_utils.py` - Kafka producers/consumers with Avro serialization
-- `claude_utils.py` - Claude API wrapper for synthesis
-- `schema_utils.py` - Schema loading and validation
+| Agent | File | Status | Notes |
+|-------|------|--------|-------|
+| Deployment | `agents/monitoring/deployment.py` | Working | Discovers topics/schemas/connectors via Confluent Cloud MCP. Dry-run uses synthetic data. Cluster/environment IDs are still hardcoded fallbacks. |
+| Usage | `agents/monitoring/usage.py` | Working (synthetic) | Simulates consumer groups, hot topics, and idle topics. Not yet wired to Confluent Cloud Metrics API. |
+| Metrics | `agents/monitoring/metrics.py` | Working (synthetic) | Simulates throughput, latency, error rate, lag, storage. Not yet wired to Metrics API. |
 
-**Schemas:** All 4 Avro schemas defined in `agents/schemas/`
+#### Ideation Layer
 
----
+| Agent | File | Status | Notes |
+|-------|------|--------|-------|
+| Current State | `agents/ideation/current_state.py` | Working | Claude synthesizes the three monitoring states into a human-readable summary. |
+| Learning | `agents/ideation/learning.py` | Working | Proposes data products from current state; publishes to `agent-state-raw-ideas`. |
+| Human Refinement | `agents/human_refinement.py` | Working | CLI to approve / reject / edit / skip ideas. |
 
-## 📋 WHAT'S PLANNED (Phases 2-4 - Architecture Designed)
+#### Evaluation Layer ("Shark Tank")
 
-Architecture documented in `docs/architecture/agent-flow.md`
+| Agent | File | Status | Notes |
+|-------|------|--------|-------|
+| Scope | `agents/evaluation/scope.py` | Working | Complexity and scope-creep challenge. |
+| Time | `agents/evaluation/time.py` | Working | Timeline / schedule-risk challenge. |
+| Cost | `agents/evaluation/cost.py` | Working | Budget / ROI challenge. |
+| Decision | `agents/evaluation/decision.py` | Working | Synthesizes the three challenges into a recommendation. |
+| Human Approval | `agents/human_approval.py` | Working | Approve / reject / defer. **Edit is still a stub.** |
 
-### Phase 2: Ideation & Evaluation Layer
+#### Solution & Implementation Layer
 
-#### Learning Agent (Not Implemented)
-- Analyzes current state for improvement opportunities
-- Proposes data products based on patterns
-- Examples:
-  - "Create Gaming Analytics Product from 3 gaming topics"
-  - "Build Fleet Management Product with real-time location streams"
-  - "Establish E-commerce Product from 9 retail topics"
-- Publishes to `agent-state-raw-ideas` topic
-- **Human checkpoint:** Refine/approve/reject raw ideas
+| Agent | File | Status | Notes |
+|-------|------|--------|-------|
+| Solution | `agents/solution/solution.py` | Working | Designs processing engine, topics, schemas, queries, governance. |
+| Human Solution Approval | `agents/human_solution_approval.py` | Working | Approve / reject solution designs. |
+| Implementation | `agents/implementation/implementation.py` | Working | Prefers Claude Code CLI to write Terraform, SQL, and docs, then opens a GitHub PR. Falls back to a simpler generator if the CLI is missing. |
 
-#### Evaluation Agents (Not Implemented)
+**Proof the implementation path works:** [PR #30](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/30) (open, unreviewed) is an agent-generated Real-Time Gaming Intelligence Platform data product (`terraform/data-products/`, `queries/`, `docs/data-products/`).
 
-**Scope Agent:**
-- Assesses complexity and feasibility
-- Evaluates scope creep risks
-- Publishes scope challenges
+#### Orchestration & Shared Code
 
-**Time Agent:**
-- Estimates development timeline
-- Identifies schedule risks
-- Publishes time challenges
+- `agents/bootstrap.py` — full pipeline orchestrator
+- `agents/common/` — Kafka/Avro, Claude (Anthropic or Bedrock), schema loading, JSON repair, interactive CLI helpers
+- `agents/schemas/` — 11 Avro schemas
+- `agents/update_env_from_terraform.py` — copies Terraform outputs into `agents/.env` (uses the correct output names)
 
-**Cost Agent:**
-- Analyzes resource requirements
-- Calculates budget implications
-- Publishes cost challenges
+### What is *not* done yet
 
-### Phase 3: Decision & Execution Layer
-
-#### Decision Prompt Agent (Not Implemented)
-- Synthesizes challenges from Scope, Time, Cost agents
-- Uses Claude to create recommendations with trade-offs
-- **Human checkpoint:** Final go/no-go decision on proposals
-
-#### Solution Agent (Not Implemented)
-- Designs detailed technical implementation
-- Creates schemas, configurations, specifications
-- Defines data product structure
-- **Human checkpoint:** Approve solution design
-
-#### Implementation Agent (Not Implemented)
-- Writes actual code (Terraform configurations)
-- Creates data catalog entries
-- Generates documentation
-- Opens pull request automatically
-- **Human checkpoint:** PR review before deployment
-
-### Phase 4: Feedback Loop (Architecture Defined)
-
-- Deployed changes observed by monitoring agents
-- Updates current state continuously
-- Creates virtuous cycle of optimization
-- Enables autonomous improvement over time
+- **Feedback loop:** merged data-product PRs are not automatically re-observed by monitoring agents
+- **Real usage/metrics:** Usage and Metrics agents still emit canned data
+- **Human edit on decision approval:** `[e] Edit` prints a warning and does nothing
+- **Tests / LICENSE:** no test suite; README claims MIT but there is no `LICENSE` file
+- **Web UI / recorded demo / data catalog integration:** still future work
+- **`feat/discovery-agent` branch:** never merged; superseded by the monitoring + learning pipeline on `main`
 
 ---
 
-## 🎬 FINAL DEMO FLOW (8-minute presentation)
+## KNOWN GAPS (worth fixing before the next demo)
+
+These are concrete issues found while reconciling docs with code:
+
+1. **Open generated PR is sitting idle:** [PR #30](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/30) has no review comments. Decide whether to merge it as a sample product or close it to keep `main` clean.
+2. **Human approval `[e] Edit` is a stub** in `agents/human_approval.py`.
+3. **Usage and Metrics remain synthetic** — fine for a demo narrative, misleading if presented as live telemetry.
+4. **Feedback loop is not wired** — applying a generated data product does not feed back into monitoring/current state.
+5. **No tests and no LICENSE file.**
+
+Fixed while reconciling this status (this change set):
+- `scripts/setup-agents-env.sh` now reads `cluster_admin_api_key` / `cluster_admin_api_secret` / `kafka_cluster_id`.
+- Implementation Agent prompt now references `confluent_environment.data_mesh_env`.
+- Deployment Agent reads `KAFKA_CLUSTER_ID` / `KAFKA_ENVIRONMENT_ID` instead of hardcoded IDs.
+- Stale Phase-1 "next steps" and broken `docs/architecture/agent-flow.md` links updated.
+
+---
+
+## FINAL DEMO FLOW (8-minute presentation)
 
 ### Act 1: The Problem (30 seconds)
 **Show Confluent Cloud UI with 37 chaotic, unorganized topics**
 
 > *"This is every organization's data infrastructure - a mess. 37 different data streams across 12 domains with no organization, no governance, no discoverability. Just raw data flowing."*
 
-### Act 2: The Discovery (2 minutes) - WORKING NOW ✅
+### Act 2: The Discovery (2 minutes) - WORKING
 
 ```bash
-cd agents && python bootstrap.py
+cd agents && python bootstrap.py --interactive --pause
+```
+
+Or dry-run without Kafka:
+
+```bash
+cd agents && python bootstrap.py --dry-run --interactive --pause
 ```
 
 **Demonstrate:**
@@ -222,55 +159,44 @@ cd agents && python bootstrap.py
 - "The Metrics Agent detected consumer lag and performance issues"
 - "Claude synthesized all this into actionable insights"
 
-### Act 3: The Intelligence (3 minutes) - PLANNED
+### Act 3: The Intelligence (3 minutes) - WORKING
 
 **Show:**
 - Learning Agent generating data product proposals
+- Human refinement of a raw idea
 - Evaluation agents challenging with scope/time/cost analysis
-- Decision Prompt synthesizing recommendations
-
-**Human interaction:**
-- Review proposal: "Create Gaming Analytics Product from gaming_games, gaming_players, gaming_player_activity"
-- See evaluation: Scope: Medium, Time: 2 weeks, Cost: Low
-- Make decision: Approve (live interaction with audience)
+- Decision Agent synthesizing a recommendation
+- Human go/no-go
 
 **Talking points:**
 - "Agents propose, humans decide"
 - "Strategic checkpoints, not micromanagement"
 - "AI evaluates trade-offs humans care about"
 
-### Act 4: The Transformation (2 minutes) - PLANNED
+### Act 4: The Transformation (2 minutes) - WORKING
 
 **Show:**
 - Solution Agent designing implementation
-- Implementation Agent generating Terraform code
-- Pull request created automatically
-
-**Demonstrate:**
-- Generated Terraform configurations
-- Data catalog entry with metadata
-- Schemas and access policies
-- Auto-generated documentation
+- Implementation Agent generating Terraform, SQL, and docs
+- Pull request created automatically (see PR #30 as a recorded example)
 
 **Talking points:**
 - "From approval to pull request in seconds"
 - "Agents write the code, humans review"
 - "Infrastructure as code, generated by AI"
 
-### Act 5: The Result (30 seconds) - PLANNED
+### Act 5: The Result (30 seconds) - PARTIAL
 
-**Show:**
-- Organized data products in catalog
-- Before/after comparison view
-- Governance policies in place
-- Documentation auto-generated
+**Today you can show:** generated Terraform/SQL/docs and the open PR.
 
-**The Punchline:**
+**Still missing for a clean punchline:** applying the data-product Terraform, seeing new topics in Confluent Cloud, and having monitoring agents observe the new products (feedback loop).
+
+The Punchline:
 > *"From chaos to mesh in minutes, not months - with AI agents doing the heavy lifting and humans making the strategic decisions."*
 
 ---
 
-## 💡 KEY DEMO MESSAGES
+## KEY DEMO MESSAGES
 
 ### For Technical Audience:
 
@@ -279,13 +205,14 @@ cd agents && python bootstrap.py
 - Human-in-the-loop at strategic decision points (not every step)
 - Claude AI for intelligent synthesis and reasoning
 - MCP integration with Confluent Cloud
-- Real infrastructure, not mocked demos
+- Real infrastructure, not mocked demos (dry-run available when Kafka is down)
 
 **Technical Innovation:**
 - Kafka topics as agent communication layer
 - Avro schemas for structured agent state
 - Dry-run mode for development without infrastructure
-- Modular agent design (monitoring, ideation, execution)
+- Modular agent design (monitoring, ideation, evaluation, execution)
+- Claude Code CLI used by the Implementation Agent to write real files and open PRs
 
 ### For Business Audience:
 
@@ -294,7 +221,7 @@ cd agents && python bootstrap.py
 - Minutes instead of months to organize data
 - Usage-driven organization, not top-down mandates
 - Reduces manual toil by 90%+
-- Continuous improvement, not one-time project
+- Continuous improvement, not one-time project (feedback loop still to be wired)
 
 **ROI:**
 - Faster time to data products
@@ -313,85 +240,97 @@ cd agents && python bootstrap.py
 
 ---
 
-## 📊 CURRENT STATUS
+## CURRENT STATUS
 
 | Component | Status | File/Location | Notes |
 |-----------|--------|---------------|-------|
 | **Infrastructure** | | | |
-| Terraform Configuration | ✅ COMPLETE | `terraform/` | 37 topics, 12 domains |
-| Confluent Cloud Cluster | ✅ DEPLOYED | Cloud | Standard cluster, multi-zone |
-| Schema Registry | ✅ DEPLOYED | Cloud | Avro schemas for all topics |
-| Datagen Connectors | ✅ DEPLOYED | Cloud | 37 connectors running |
-| Agent State Topics | ✅ DEPLOYED | Cloud | 4 topics provisioned |
+| Terraform Configuration | Complete | `terraform/` | 37 datagen topics + 11 agent-state topics |
+| Confluent Cloud Cluster | Deployable | Cloud | Standard cluster, multi-zone; destroy when idle |
+| Schema Registry | Deployable | Cloud | Datagen + agent-state Avro schemas |
+| Datagen Connectors | Deployable | Cloud | 37 connectors |
+| Agent State Topics | Complete | `terraform/agent-topics.tf` | 11 compacted topics |
 | **Monitoring Layer** | | | |
-| Deployment Agent | ✅ COMPLETE | `agents/monitoring/deployment.py` | MCP integration working |
-| Usage Agent | ✅ COMPLETE | `agents/monitoring/usage.py` | Synthetic data |
-| Metrics Agent | ✅ COMPLETE | `agents/monitoring/metrics.py` | Synthetic data |
-| Current State | ✅ COMPLETE | `agents/ideation/current_state.py` | Claude synthesis |
-| Bootstrap Orchestrator | ✅ COMPLETE | `agents/bootstrap.py` | End-to-end pipeline |
+| Deployment Agent | Complete | `agents/monitoring/deployment.py` | MCP; IDs from env vars |
+| Usage Agent | Complete (synthetic) | `agents/monitoring/usage.py` | Metrics API not wired |
+| Metrics Agent | Complete (synthetic) | `agents/monitoring/metrics.py` | Metrics API not wired |
+| Current State | Complete | `agents/ideation/current_state.py` | Claude synthesis |
+| Bootstrap Orchestrator | Complete | `agents/bootstrap.py` | Full pipeline, skip flags, interactive, pause |
 | **Ideation Layer** | | | |
-| Learning Agent | 🟡 PLANNED | - | Next to implement |
-| Scope Agent | 🟡 PLANNED | - | Evaluation layer |
-| Time Agent | 🟡 PLANNED | - | Evaluation layer |
-| Cost Agent | 🟡 PLANNED | - | Evaluation layer |
+| Learning Agent | Complete | `agents/ideation/learning.py` | |
+| Human Refinement | Complete | `agents/human_refinement.py` | CLI |
+| **Evaluation Layer** | | | |
+| Scope Agent | Complete | `agents/evaluation/scope.py` | |
+| Time Agent | Complete | `agents/evaluation/time.py` | |
+| Cost Agent | Complete | `agents/evaluation/cost.py` | |
+| Decision Agent | Complete | `agents/evaluation/decision.py` | |
+| Human Approval | Complete | `agents/human_approval.py` | Edit action not implemented |
 | **Execution Layer** | | | |
-| Decision Prompt Agent | 🟡 PLANNED | - | |
-| Solution Agent | 🟡 PLANNED | - | |
-| Implementation Agent | 🟡 PLANNED | - | |
+| Solution Agent | Complete | `agents/solution/solution.py` | |
+| Human Solution Approval | Complete | `agents/human_solution_approval.py` | |
+| Implementation Agent | Complete | `agents/implementation/implementation.py` | Claude Code CLI + PR creation |
+| Feedback Loop | Not started | — | Monitoring does not re-ingest deployed products |
 | **Documentation** | | | |
-| Agent Architecture | ✅ COMPLETE | `docs/architecture/agent-flow.md` | Mermaid diagram |
-| Environment Setup | ✅ COMPLETE | `docs/ENV_SETUP.md` | Configuration guide |
-| Demo Vision | ✅ COMPLETE | `docs/DEMO_VISION.md` | This document |
+| Agent Architecture | Complete | `docs/agents/ARCHITECTURE.md` | Mermaid diagram |
+| Environment Setup | Complete | `docs/setup/ENVIRONMENT_CONFIG.md` | |
+| Terraform Guide | Complete | `docs/setup/TERRAFORM_GUIDE.md` | |
+| Getting Started | Needs upkeep | `docs/agents/GETTING_STARTED.md` | Pipeline exists; some examples still Phase-1-only |
+| Demo Vision | This document | `docs/project/VISION_AND_STATUS.md` | |
 
 ---
 
-## 🚀 WHAT YOU CAN DEMO TODAY
+## WHAT YOU CAN DEMO TODAY
 
-**Working Demo (Phase 1):**
+**Working Demo (Phases 1-4):**
 1. Show Confluent Cloud infrastructure (37 topics across 12 domains)
-2. Run `python bootstrap.py` and watch agents work
-3. Demonstrate real-time discovery and analysis
-4. Show Claude synthesizing current state
-5. Explain the architecture and planned phases
+2. Run `python bootstrap.py --interactive --pause` (or `--dry-run`)
+3. Approve one idea, watch evaluation, approve the decision and solution
+4. Show generated Terraform / ksqlDB / docs and the resulting GitHub PR
 
 **What This Proves:**
-- Multi-agent orchestration works
+- Multi-agent orchestration works end-to-end
+- Human checkpoints are in the loop
 - Claude integration is functional
 - MCP with Confluent Cloud is operational
-- Foundation for full demo is solid
+- Agents can produce reviewable infrastructure-as-code
 
 ---
 
-## 🎯 NEXT STEPS
+## NEXT STEPS
 
-### Immediate (Next Implementation Phase):
-1. Implement Learning Agent
-   - Define prompt template for idea generation
-   - Integrate with Claude for proposal creation
-   - Create Avro schema for raw ideas
-2. Add human refinement interface (simple CLI)
-3. Test with real infrastructure discovery
+Prioritized by what unblocks a credible full demo, not by calendar time.
 
-### Short-term (Complete Evaluation Layer):
-1. Implement Scope, Time, Cost agents
-2. Implement Decision Prompt Agent
-3. Add human approval checkpoints
+### Immediate (make the existing pipeline demoable)
 
-### Medium-term (Complete Demo):
-1. Implement Solution Agent
-2. Implement Implementation Agent with Terraform generation
-3. Create end-to-end demo script
-4. Record demo video
+1. **Review [PR #30](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/30)** — merge as a sample data product, or close it and keep `main` clean of generated artifacts (cleanup PR #25 preferred a clean tree for testing).
+2. Confirm a dry-run interactive bootstrap still walks the full path on a fresh machine (`python bootstrap.py --dry-run --interactive`).
+3. Decide whether generated data-product files belong on `main` after a successful demo.
 
-### Long-term (Production Features):
-1. Replace synthetic data with real Confluent Cloud Metrics API
-2. Add data catalog integration
-3. Build web UI for human interactions
-4. Add monitoring dashboard for agent performance
+### Short-term (complete the story)
+
+1. Replace synthetic Usage/Metrics with Confluent Cloud Metrics API (or document clearly that they are demo fixtures).
+2. Implement the missing **edit** action in `human_approval.py`.
+3. Close the **feedback loop**: after a data-product PR is merged and applied, monitoring agents should see the new topics/connectors.
+4. Add a LICENSE file if the project is meant to be MIT (README no longer claims a missing file).
+5. Add at least a dry-run smoke path that can run without live Claude/Kafka credentials in CI.
+
+### Medium-term (demo polish)
+
+1. End-to-end demo script and recorded walkthrough
+2. Validate generated Terraform against a live cluster once
+3. Data catalog / Stream Governance presentation of the new products
+4. Web UI for human checkpoints (CLI works; UI would present better)
+
+### Longer-term (production-shaped features)
+
+1. Real consumer-lag and cost telemetry
+2. Agent performance dashboard
+3. Multi-product batch runs without `--limit-one` demo constraints
+4. Platform-agnostic adapters beyond Confluent MCP
 
 ---
 
-## 📝 PRESENTATION NOTES
+## PRESENTATION NOTES
 
 ### Opening Hook:
 *"What if your data infrastructure could organize itself? Not with rigid rules, but with intelligent agents that understand usage patterns, domain boundaries, and business value?"*
@@ -401,10 +340,12 @@ cd agents && python bootstrap.py
 - Have Confluent Cloud UI open in browser
 - Terminal ready in `agents/` directory
 - Dry-run tested beforehand
+- `gh` authenticated if you want a live PR from the Implementation Agent
+- Claude Code CLI installed if you want the richer generator (otherwise fallback still produces files)
 
 ### Backup Plan:
 - Dry-run mode works without Kafka
-- Pre-recorded video of bootstrap.py output
+- PR #30 is a pre-generated example if live PR creation fails
 - Screenshots of Confluent Cloud UI
 
 ### Q&A Prep:
@@ -413,10 +354,12 @@ cd agents && python bootstrap.py
 - **Q:** "What about AI hallucinations?"
   - **A:** "That's why we have human checkpoints at every strategic decision"
 - **Q:** "Can this work with other data platforms?"
-  - **A:** "Yes! The agent pattern is platform-agnostic. We use MCP for Confluent, but same approach works with Snowflake, Databricks, etc."
+  - **A:** "Yes. The agent pattern is platform-agnostic. We use MCP for Confluent, but the same approach works with Snowflake, Databricks, etc."
+- **Q:** "Are the usage numbers real?"
+  - **A:** "Infrastructure discovery is real. Usage and metrics are currently synthetic fixtures so the demo has a rich 'production-like' picture before any consumers exist."
 
 ---
 
-**Last Updated:** 2025-10-27
-**Status:** Phase 1 Complete, Phases 2-4 Planned
-**Demo Readiness:** Foundation working, full demo in development
+**Last Updated:** 2026-08-17
+**Status:** Phases 1-4 implemented on `main`; feedback loop and live metrics still open
+**Demo Readiness:** Full pipeline runnable in dry-run or against Kafka; generated PR path proven; live apply + re-observe not wired

@@ -61,15 +61,18 @@ The system uses a multi-phase agent pipeline:
 
 ```
 Raw Data (37 Topics)
-  → Discovery Agent (finds patterns, domains)
-  → Analysis Agent (proposes data products)
-  → Refinement Agent (human-in-the-loop editing)
-  → Evaluation Agents (scope/time/cost analysis)
-  → Implementation Agent (generates Terraform, SQL, docs)
-  → Monitoring (planned)
+  → Monitoring (deployment / usage / metrics)
+  → Current State (Claude synthesis)
+  → Learning Agent (proposes data products)
+  → Human Refinement
+  → Evaluation Agents (scope / time / cost) + Decision
+  → Human Approval
+  → Solution Agent + Human Solution Approval
+  → Implementation Agent (Terraform, SQL, docs, GitHub PR)
+  → Feedback loop (planned: re-observe deployed products)
 ```
 
-See [Architecture Documentation](docs/agents/ARCHITECTURE.md) for detailed flow diagrams.
+See [Architecture Documentation](docs/agents/ARCHITECTURE.md) for detailed flow diagrams and [Vision and Status](docs/project/VISION_AND_STATUS.md) for what is done vs still open.
 
 ## Documentation
 
@@ -133,7 +136,7 @@ This is a demonstration project showcasing agent-driven data mesh transformation
 
 ## License
 
-[MIT License](LICENSE) (or specify your license)
+License is not specified yet (README previously claimed MIT without a `LICENSE` file).
 
 ## Learn More
 

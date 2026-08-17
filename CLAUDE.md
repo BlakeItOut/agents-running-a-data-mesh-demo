@@ -21,6 +21,7 @@ The entire data environment is provisioned via Terraform in the `terraform/` dir
   - `DeveloperWrite` role for connector write access
   - `DeveloperRead` role for connector monitoring
 - **37 Datagen Connectors**: Continuously generate sample data at configurable intervals (default: 1 message/second)
+- **11 Agent State Topics**: Compacted Kafka topics plus Avro schemas for the agent pipeline (`terraform/agent-topics.tf`, `terraform/agent-schemas.tf`)
 
 ### Terraform File Structure
 
@@ -32,17 +33,18 @@ The entire data environment is provisioned via Terraform in the `terraform/` dir
 - `topics.tf`: Topic creation for all datagen templates
 - `schema-registry.tf`: Schema Registry data source and API key creation
 - `datagen-connectors.tf`: Connector configurations using quickstart templates
+- `agent-topics.tf` / `agent-schemas.tf`: Agent communication topics and schemas
 
 ### Agent Integration Points
 
-When agents are implemented, they will connect using outputs from Terraform:
+Agents connect using outputs from Terraform:
 
 - **Bootstrap Endpoint**: `terraform output kafka_bootstrap_endpoint`
 - **Schema Registry**: `terraform output schema_registry_rest_endpoint`
 - **Credentials**: `terraform output -json` for API keys/secrets (sensitive)
 - **Topic List**: `terraform output topic_names`
 
-Agents should analyze data streams, leverage Schema Registry metadata, identify usage patterns, and autonomously define data products with appropriate configurations.
+Populate `agents/.env` with `agents/update_env_from_terraform.py` (preferred) or `scripts/setup-agents-env.sh`. Run the pipeline from `agents/bootstrap.py`. Full status: `docs/project/VISION_AND_STATUS.md`.
 
 ## Common Commands
 
@@ -155,15 +157,12 @@ The 37 templates span diverse domains to create realistic complexity:
 
 ## Current State
 
-This repository is in **Phase 1** (Foundational Setup). The Terraform infrastructure is complete and functional. Future phases will implement:
+Phases 1-4 of the agent pipeline are implemented on `main`. Terraform provisions the 37-topic "data mess" plus 11 compacted agent-state topics. `agents/bootstrap.py` orchestrates monitoring → current state → learning → evaluation → solution → implementation, with optional `--interactive` human checkpoints and `--dry-run` file output.
 
-1. Autonomous agents for data discovery and ingestion
-2. Analysis and enrichment using Schema Registry and usage metrics
-3. Data product definition and registration
-4. Presentation materials and self-guided demo
+Still open: live Confluent Metrics API (usage/metrics are synthetic), the post-deploy feedback loop, a few setup/prompt bugs, and demo polish. Canonical status: `docs/project/VISION_AND_STATUS.md`.
 
 ## Git Workflow
 
 Current branch: `main` (also the default branch for PRs)
 
-Recent changes focus on Terraform configuration for Confluent Cloud setup, including Schema Registry integration and RBAC configuration.
+The Implementation Agent can open data-product PRs (see historical PR #30). Keep generated product files off `main` unless they are intentionally being kept as samples.

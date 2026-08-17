@@ -1,6 +1,6 @@
 # Agent Orchestration System
 
-Multi-agent system for transforming raw Kafka data into an organized data mesh, following the architecture defined in `/docs/architecture/agent-flow.md`.
+Multi-agent system for transforming raw Kafka data into an organized data mesh, following the architecture defined in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Architecture Overview
 
@@ -60,7 +60,7 @@ export BEDROCK_API_KEY="your-base64-encoded-key"
 python bootstrap.py --dry-run
 ```
 
-**What happens:** All 4 agents run and save output to `dry-run-output/` directory. Claude synthesizes the state.
+**What happens:** The full pipeline runs and saves output to `dry-run-output/`. Claude synthesizes state and later stages write idea/evaluation/solution JSON files.
 
 ### Option B: Full Mode (With Kafka Infrastructure)
 
@@ -146,8 +146,8 @@ terraform apply
 ```
 
 This creates:
-- 4 Kafka topics: `agent-state-deployment`, `agent-state-usage`, `agent-state-metrics`, `agent-state-current`
-- Avro schemas registered in Schema Registry
+- 11 compacted agent-state Kafka topics (monitoring through implementations)
+- Matching Avro schemas in Schema Registry
 - Proper RBAC permissions
 
 #### 5. Run Bootstrap
@@ -158,14 +158,18 @@ source venv/bin/activate
 python bootstrap.py
 ```
 
-**What bootstrap.py does:**
-1. Runs Deployment Agent → discovers 37 topics from Confluent Cloud
-2. Runs Usage Agent → generates synthetic usage data
-3. Runs Metrics Agent → generates synthetic metrics
-4. Runs Current State → synthesizes with Claude
-5. Publishes aggregated state to `agent-state-current`
+**What bootstrap.py does (full pipeline by default):**
+1. Deployment Agent → discovers 37 topics from Confluent Cloud
+2. Usage Agent → generates synthetic usage data
+3. Metrics Agent → generates synthetic metrics
+4. Current State → synthesizes with Claude
+5. Learning Agent → proposes data products
+6. Evaluation Agents (Scope, Time, Cost) + Decision Agent
+7. Solution Agent + Implementation Agent (Terraform / SQL / docs, and a GitHub PR in live mode)
 
-**Expected output:**
+Flags: `--skip-learning`, `--skip-evaluation`, `--skip-solution` to stop early; `--interactive` for human checkpoints; `--pause` between steps.
+
+**Expected output (monitoring portion):**
 ```
 ==================================================================
            AGENT ORCHESTRATION BOOTSTRAP
@@ -201,26 +205,21 @@ STEP 4: Current State Agent
 
 ```
 agents/
-├── README.md                    # This file
 ├── requirements.txt             # Python dependencies
 ├── .env                        # Environment variables (gitignored)
 ├── .env.example                # Environment template
-├── bootstrap.py                # Main orchestration script
-├── schemas/                    # Avro schemas
-│   ├── deployment-state.avsc
-│   ├── usage-state.avsc
-│   ├── metrics-state.avsc
-│   └── current-state.avsc
-├── common/                     # Shared utilities
-│   ├── kafka_utils.py         # Kafka producers/consumers
-│   ├── claude_utils.py        # Claude API wrapper
-│   └── schema_utils.py        # Schema loading
-├── monitoring/                 # Monitoring layer agents
-│   ├── deployment.py          # Discovers Confluent state via MCP
-│   ├── usage.py               # Usage metrics (synthetic for now)
-│   └── metrics.py             # System metrics (synthetic for now)
-└── ideation/                   # Ideation layer agents
-    └── current-state.py       # Synthesizes 3 states with Claude
+├── bootstrap.py                # Full pipeline orchestrator
+├── human_refinement.py         # Approve/reject/edit ideas
+├── human_approval.py           # Approve/reject evaluation decisions
+├── human_solution_approval.py  # Approve/reject solution designs
+├── update_env_from_terraform.py
+├── schemas/                    # 11 Avro schemas (monitoring through implementation)
+├── common/                     # Kafka, Claude, schema, JSON repair, CLI helpers
+├── monitoring/                 # deployment.py, usage.py, metrics.py
+├── ideation/                   # current_state.py, learning.py
+├── evaluation/                 # scope.py, time.py, cost.py, decision.py
+├── solution/                   # solution.py
+└── implementation/             # implementation.py (Claude Code CLI + PR creation)
 ```
 
 ## Individual Agents
@@ -265,12 +264,17 @@ kafka-console-consumer \
 
 ## Next Steps
 
-After bootstrap completes, the `agent-state-current` topic contains the synthesized platform state. This becomes the input for the **Learning Agent** (not yet implemented), which will:
+Bootstrap already runs Learning through Implementation unless you pass a `--skip-*` flag.
 
-1. Read from `agent-state-current`
-2. Generate ideas for data products
-3. Publish to `agent-state-raw-ideas`
-4. Continue through the agent-flow.md architecture
+Interactive demo (human checkpoints at refinement, decision, and solution approval):
+
+```bash
+python bootstrap.py --interactive --pause
+# or without Kafka:
+python bootstrap.py --dry-run --interactive --pause
+```
+
+See [Vision and Status](../project/VISION_AND_STATUS.md) for remaining work (live metrics, feedback loop, setup-script fixes).
 
 ## Troubleshooting
 
@@ -341,7 +345,7 @@ Get your API key from: https://console.anthropic.com/settings/keys
 
 ## Cost Considerations
 
-- **Kafka Topics**: 4 topics with log compaction (minimal cost)
+- **Kafka Topics**: 11 compacted agent-state topics (minimal cost)
 - **Confluent Cloud**: Existing cluster cost (~$9-10/hour)
 - **Claude API**: ~$0.01-0.05 per bootstrap run
 - **Total**: < $0.10 per bootstrap execution
@@ -357,6 +361,6 @@ To add new agents:
 
 ## References
 
-- Architecture: `/docs/architecture/agent-flow.md`
+- Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - Terraform: `/terraform/`
-- Discovery Agent Prototype: `/agents/discovery/` (on feat/discovery-agent branch)
+- Status / next steps: [VISION_AND_STATUS.md](../project/VISION_AND_STATUS.md)
