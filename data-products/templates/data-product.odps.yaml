@@ -1,0 +1,139 @@
+# Annotated ODPS v1.1.0 template — streaming data product
+# Spec: https://bitol-io.github.io/open-data-product-standard/v1.1.0/
+# Media type: application/odps+yaml;version=1.1.0
+# Validate against: schema/odps-json-schema-v1.1.0.json (bitol-io/open-data-product-standard)
+#
+# Replace ${PLACEHOLDERS} and example UUIDs before use.
+# In this project: a user prompt compiles into a filled copy of this manifest;
+# Confluent Streaming Agent + Flink materialize ports bound via contractId.
+
+# --- Fundamentals (required: apiVersion, kind, id) ---
+apiVersion: v1.1.0
+kind: DataProduct
+
+id: 00000000-0000-4000-8000-000000000001          # stable UUID for the product
+name: ${DATA_PRODUCT_NAME}                        # human-readable name
+version: 0.1.0                                    # product version (semver recommended)
+status: draft                                     # proposed | draft | active | deprecated | retired
+domain: ${DOMAIN}                                 # business domain (e.g. transportation, retail)
+tenant: ${TENANT}                                 # organization / platform tenant
+type: aggregate                                   # sourceAligned | aggregate | consumerAligned | custom
+
+# Optional aliases for catalogs and NL interfaces (v1.1.0)
+# synonyms:
+#   - synonym: ${ALT_NAME}
+#     source: glossary
+
+description:
+  purpose: >
+    ${PURPOSE}  # why this product exists and what business value it delivers
+  limitations: >
+    ${LIMITATIONS}  # latency, coverage, PII, licensing, etc.
+  usage: >
+    ${USAGE}  # how consumers (apps, Flink jobs, agents) should consume output ports
+
+tags:
+  - streaming
+  - confluent
+  # - ${DOMAIN_TAG}
+
+# --- Context (v1.1.0): guidance for AI agents / semantic tooling ---
+context:
+  instructions: >
+    ${AI_INSTRUCTIONS}
+    Prefer output ports of type eventStream. Resolve schemas and SLAs via each
+    port's ODCS contractId. Do not invent topics that are not declared as ports.
+  verifiedStatements:
+    - question: "What is the primary output of this data product?"
+      answer: "The eventStream output port bound by contractId; see outputPorts."
+  constraints:
+    - id: honor-contracts
+      constraint: "Do not change schema fields without bumping the ODCS contract and port version."
+    - id: no-undeclared-sources
+      constraint: "Do not add input sources that lack an inputPort + contractId."
+
+# --- Input ports: expectations (sources this product consumes) ---
+# Only `name` is required by the schema; always set version + contractId here.
+inputPorts:
+  - name: ${INPUT_PORT_NAME}
+    version: 1.0.0
+    contractId: 00000000-0000-4000-8000-000000000010   # → ODCS id of the source contract
+    tags:
+      - source
+    # customProperties:
+    #   - property: feedUrl
+    #     value: ${SOURCE_URL}
+    #     vendor: confluent
+
+# --- Output ports: promises (at least one; streaming products use eventStream) ---
+outputPorts:
+  - name: ${OUTPUT_PORT_NAME}
+    description: Enriched event stream published for consumers
+    type: eventStream                               # tables | files | deltaTables | eventStream | api | …
+    version: 1.0.0
+    contractId: 00000000-0000-4000-8000-000000000020  # → ODCS id of the output contract
+    tags:
+      - kafka
+      - flink
+    # Lineage: which input contracts feed this output
+    inputContracts:
+      - id: 00000000-0000-4000-8000-000000000010
+        version: 1.0.0
+    # Build provenance (CycloneDX / SPDX URLs once CI publishes them)
+    sbom:
+      - id: sbom-runtime
+        type: external
+        url: https://example.com/sbom/${DATA_PRODUCT_SLUG}/runtime.cdx.json
+        tags:
+          - runtime
+          - cyclonedx
+        customProperties:
+          - property: sbomFormat
+            value: CycloneDX 1.6
+        # authoritativeDefinitions:
+        #   - type: implementation
+        #     url: https://ci.example.com/builds/${BUILD_ID}
+    context:
+      instructions: >
+        Consume this port as a Confluent Kafka topic declared in the bound ODCS
+        contract (physicalType: topic). Prefer Schema Registry Avro/Protobuf
+        as specified on the Kafka server block.
+      constraints:
+        - constraint: "Do not treat this stream as a batch table; use streaming consumers or Flink."
+
+# --- Management ports: discoverability / observability / control ---
+managementPorts:
+  - name: ${PRODUCT_SLUG}-catalog
+    content: discoverability                        # discoverability | observability | control | dictionary
+    type: rest                                      # rest | topic
+    url: https://catalog.example.com/products/${PRODUCT_ID}
+    description: Catalog entry for this data product
+  - name: ${PRODUCT_SLUG}-observability
+    content: observability
+    type: rest
+    url: https://observe.example.com/products/${PRODUCT_ID}
+    description: Latency, lag, and quality dashboards
+
+# --- Team & support ---
+team:
+  name: ${TEAM_NAME}
+  description: Domain team owning this data product
+  members:
+    - username: owner@example.com
+      name: ${OWNER_NAME}
+      role: owner
+      dateIn: "2026-01-01"
+
+support:
+  - channel: "#data-products"
+    url: https://slack.example.com/archives/C00000000
+    description: Primary support channel
+    tool: slack                                     # email | slack | teams | ticket | …
+    scope: interactive                              # interactive | announcements | issues
+
+# Optional product-level links
+# authoritativeDefinitions:
+#   - type: canonicalUrl
+#     url: https://github.com/example/repo/blob/main/data-products/...
+
+productCreatedTs: "2026-01-01T00:00:00Z"
