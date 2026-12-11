@@ -1,0 +1,15 @@
+# Copy to terraform.tfvars (gitignored) or export TF_VAR_* / CONFLUENT_CLOUD_* instead.
+# Cloud API keys are required and have no defaults in variables.tf.
+
+confluent_cloud_api_key    = "your-cloud-api-key"
+confluent_cloud_api_secret = "your-cloud-api-secret"
+
+# Optional overrides (Detroit transit defaults shown)
+# environment_name       = "detroit-transit-mesh"
+# cluster_name           = "detroit-transit-cluster"
+# flink_compute_pool_name = "detroit-transit-flink-pool"
+# cloud_provider         = "AWS"
+# region                 = "us-east-1"
+# cluster_availability   = "SINGLE_ZONE"
+# flink_max_cfu          = 5
+# topic_partitions       = 6

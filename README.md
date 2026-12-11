@@ -2,15 +2,15 @@
 
 **Autonomous agents transforming raw, stream-based data into a product-oriented, discoverable data mesh**
 
-This repository demonstrates how AI agents can analyze, organize, and structure streaming data into well-defined, reusable data products. The system creates a realistic "raw data mess" in Confluent Cloud and uses autonomous agents to transform it into a governed, discoverable data mesh.
+This repository equips Cursor / Grok Build agents with first-class Confluent tooling and a declarative Detroit-transit Confluent Cloud scaffold. Agents analyze streaming data and organize it into governed, discoverable data products — with verification against live cloud state, not apply-success alone.
 
 ## What's Inside
 
-- **37 Streaming Data Sources** across 12 domains (financial, e-commerce, gaming, fleet management, IoT, and more)
-- **Autonomous Agent Pipeline** that discovers, analyzes, refines, evaluates, and implements data products
-- **Complete Infrastructure** provisioned via Terraform (Kafka clusters, Schema Registry, RBAC, connectors)
+- **Detroit-transit Terraform scaffold** — environment, Kafka cluster, Flink compute pool, and topics (raw/enriched vehicle positions, service alerts, data products)
+- **Confluent MCP + agent skills** — official `mcp-confluent` config, CLI/Terraform/Flink/Streaming Agents skills, vendored [pstack](https://github.com/cursor/plugins/tree/main/pstack), and `verify-confluent`
+- **Autonomous Agent Pipeline** (under `agents/`) that discovers, analyzes, refines, evaluates, and implements data products
 - **Human-in-the-Loop Workflows** for refinement and approval at key decision points
-- **Production-Ready Implementations** with Terraform configurations, ksqlDB/Flink SQL queries, and documentation
+- **Verification** — Terraform plan (declared) vs Confluent CLI/MCP (actual); see [VERIFICATION.md](VERIFICATION.md)
 
 ## Quick Start
 
@@ -21,13 +21,27 @@ This repository demonstrates how AI agents can analyze, organize, and structure 
 cp .env.example .env
 # Edit .env with your Cloud API keys
 
-# Deploy infrastructure (~15-20 minutes)
+# Deploy infrastructure — always review plan before apply
 cd terraform
 terraform init
-terraform apply
+terraform plan -out=tfplan
+terraform apply tfplan
 ```
 
-See [Terraform Setup Guide](docs/setup/TERRAFORM_GUIDE.md) for detailed instructions.
+See [Terraform Setup Guide](docs/setup/TERRAFORM_GUIDE.md), [VERIFICATION.md](VERIFICATION.md), and `.cursor/skills/confluent-terraform`.
+
+### Confluent MCP credentials (local agents)
+
+This repo configures Confluent's official MCP server (`@confluentinc/mcp-confluent`) in [`.cursor/mcp.json`](.cursor/mcp.json), with a placeholder YAML at [`.cursor/mcp-confluent.yaml`](.cursor/mcp-confluent.yaml). **No real secrets are committed.**
+
+1. Copy `.env.example` → `.env` and fill in your Cloud API key/secret, Kafka bootstrap/cluster keys, Schema Registry, and Flink endpoints (many values come from `terraform output -json` after apply).
+2. Load them into your shell before starting Cursor / the agent session:
+   ```bash
+   set -a && source .env && set +a
+   ```
+3. Cursor starts the `confluent` MCP server via `npx -y @confluentinc/mcp-confluent --config .cursor/mcp-confluent.yaml`; the YAML interpolates `${CONFLUENT_CLOUD_API_KEY}`, `${BOOTSTRAP_SERVERS}`, `${FLINK_REST_ENDPOINT}`, and related vars from the environment.
+
+Agent skills for CLI, Terraform, Flink SQL, Streaming Agents, pstack, and live verification live under [`.cursor/skills/`](.cursor/skills/). Use **`verify-confluent`** before claiming infrastructure work is done.
 
 ### 2. Run the Agent Pipeline
 

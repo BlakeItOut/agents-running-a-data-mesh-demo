@@ -1,0 +1,34 @@
+{
+  "mcpServers": {
+    "confluent": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@confluentinc/mcp-confluent",
+        "--config",
+        ".cursor/mcp-confluent.yaml"
+      ],
+      "env": {
+        "CONFLUENT_CLOUD_API_KEY": "${CONFLUENT_CLOUD_API_KEY}",
+        "CONFLUENT_CLOUD_API_SECRET": "${CONFLUENT_CLOUD_API_SECRET}",
+        "BOOTSTRAP_SERVERS": "${BOOTSTRAP_SERVERS}",
+        "KAFKA_API_KEY": "${KAFKA_API_KEY}",
+        "KAFKA_API_SECRET": "${KAFKA_API_SECRET}",
+        "KAFKA_REST_ENDPOINT": "${KAFKA_REST_ENDPOINT}",
+        "KAFKA_CLUSTER_ID": "${KAFKA_CLUSTER_ID}",
+        "KAFKA_ENV_ID": "${KAFKA_ENV_ID}",
+        "SCHEMA_REGISTRY_API_KEY": "${SCHEMA_REGISTRY_API_KEY}",
+        "SCHEMA_REGISTRY_API_SECRET": "${SCHEMA_REGISTRY_API_SECRET}",
+        "SCHEMA_REGISTRY_ENDPOINT": "${SCHEMA_REGISTRY_ENDPOINT}",
+        "FLINK_API_KEY": "${FLINK_API_KEY}",
+        "FLINK_API_SECRET": "${FLINK_API_SECRET}",
+        "FLINK_REST_ENDPOINT": "${FLINK_REST_ENDPOINT}",
+        "FLINK_ORG_ID": "${FLINK_ORG_ID}",
+        "FLINK_ENV_ID": "${FLINK_ENV_ID}",
+        "FLINK_COMPUTE_POOL_ID": "${FLINK_COMPUTE_POOL_ID}",
+        "FLINK_CATALOG_NAME": "${FLINK_CATALOG_NAME}",
+        "FLINK_DATABASE_NAME": "${FLINK_DATABASE_NAME}"
+      }
+    }
+  }
+}
