@@ -8,6 +8,7 @@ This repository demonstrates how AI agents can analyze, organize, and structure 
 
 - **37 Streaming Data Sources** across 12 domains (financial, e-commerce, gaming, fleet management, IoT, and more)
 - **Autonomous Agent Pipeline** that discovers, analyzes, refines, evaluates, and implements data products
+- **Bitol ODPS/ODCS data product standards** — manifests and contracts as the shared language for prompt-to-product ([data-products/](data-products/README.md))
 - **Complete Infrastructure** provisioned via Terraform (Kafka clusters, Schema Registry, RBAC, connectors)
 - **Human-in-the-Loop Workflows** for refinement and approval at key decision points
 - **Production-Ready Implementations** with Terraform configurations, ksqlDB/Flink SQL queries, and documentation
@@ -85,6 +86,7 @@ See [Architecture Documentation](docs/agents/ARCHITECTURE.md) for detailed flow 
 ### Project Information
 - [Vision and Status](docs/project/VISION_AND_STATUS.md) - Complete project vision and current progress
 - [Architecture](docs/agents/ARCHITECTURE.md) - Technical architecture and flow diagrams
+- [Data Products (ODPS/ODCS)](data-products/README.md) - Bitol standards, templates, and examples
 
 ### Historical
 - [Initial Specification](docs/historical/INITIAL_SPEC.md) - Original project spec
