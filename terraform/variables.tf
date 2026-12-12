@@ -79,7 +79,13 @@ variable "dim_topic_config" {
 }
 
 variable "enable_flink_statements" {
-  description = "When true, Terraform manages Flink IAM + SQL statements under flink/sql/ (C4 enrichment)."
+  description = "When true, Terraform manages Flink IAM (statement runner + Flink API key) for C4 enrichment."
   type        = bool
   default     = true
+}
+
+variable "enable_flink_tf_statements" {
+  description = "When true, Terraform also creates Flink SQL statements. Prefer false — deploy via the flink-statements Actions workflow (Flink Statements API) so SQL can be iterated without TF waits on FAILED statements."
+  type        = bool
+  default     = false
 }

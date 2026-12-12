@@ -86,8 +86,8 @@ output "flink_statements_runner_id" {
 }
 
 output "flink_enrich_statement_name" {
-  description = "Continuous enrichment Flink statement name (empty when disabled)"
-  value       = var.enable_flink_statements ? confluent_flink_statement.enrich_vehicle_positions[0].statement_name : null
+  description = "Continuous enrichment Flink statement name (empty when Flink IAM disabled)"
+  value       = var.enable_flink_statements ? "detroit-transit-enrich-vehicle-positions" : null
 }
 
 output "quick_start_info" {

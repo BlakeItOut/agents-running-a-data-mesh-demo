@@ -24,6 +24,6 @@ CREATE TABLE IF NOT EXISTS `detroit.transit.raw.vehicle_positions` (
   `event_time` AS TO_TIMESTAMP_LTZ(COALESCE(`timestamp`, `feed_timestamp`), 0),
   WATERMARK FOR `event_time` AS `event_time` - INTERVAL '30' SECOND
 ) WITH (
-  'value.format' = 'json',
+  'value.format' = 'json-registry',
   'key.format' = 'raw'
 );

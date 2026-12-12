@@ -127,6 +127,21 @@ def _detail(payload: dict | str) -> str:
     return ""
 
 
+def delete_statement(
+    *,
+    rest: str,
+    org_id: str,
+    env_id: str,
+    auth: str,
+    name: str,
+) -> None:
+    code, body = _request("DELETE", _statements_url(rest, org_id, env_id, name), auth=auth)
+    if code in (200, 202, 204, 404):
+        print(f"deleted: {name} http={code}", flush=True)
+        return
+    raise SystemExit(f"failed to delete statement {name}: HTTP {code} detail={_detail(body)}")
+
+
 def create_statement(
     *,
     rest: str,
@@ -145,7 +160,16 @@ def create_statement(
     if get_code == 200:
         phase = _phase(get_body)
         print(f"exists: {name} phase={phase}", flush=True)
-        return phase, _detail(get_body)
+        # Recreate failed/stopped statements so fixed SQL can land under the same name.
+        if phase in TERMINAL_BAD or phase in {"STOPPED", "STOPPING", "DEGRADED"}:
+            print(f"recreate: deleting {name} (phase={phase})", flush=True)
+            delete_statement(
+                rest=rest, org_id=org_id, env_id=env_id, auth=auth, name=name
+            )
+            # Brief pause so delete propagates before POST.
+            time.sleep(2)
+        else:
+            return phase, _detail(get_body)
 
     spec: dict = {
         "statement": sql,

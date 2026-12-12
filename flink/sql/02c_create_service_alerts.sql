@@ -13,6 +13,6 @@ CREATE TABLE IF NOT EXISTS `detroit.transit.service_alerts` (
   `feed` STRING,
   `key` STRING
 ) WITH (
-  'value.format' = 'json',
+  'value.format' = 'json-registry',
   'key.format' = 'raw'
 );
