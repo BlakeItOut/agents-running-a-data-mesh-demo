@@ -1,5 +1,5 @@
 -- detroit-transit-service-alerts-table
-CREATE TABLE IF NOT EXISTS `detroit.transit.service_alerts` (
+CREATE OR REPLACE TABLE `detroit.transit.service_alerts` (
   `key` STRING,
   `entity_id` STRING,
   `agency_id` STRING,

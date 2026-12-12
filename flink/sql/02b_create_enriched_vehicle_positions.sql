@@ -1,5 +1,5 @@
 -- detroit-transit-enriched-vehicle-positions
-CREATE TABLE IF NOT EXISTS `detroit.transit.enriched.vehicle_positions` (
+CREATE OR REPLACE TABLE `detroit.transit.enriched.vehicle_positions` (
   `key` STRING,
   `vehicle_id` STRING,
   `trip_id` STRING,

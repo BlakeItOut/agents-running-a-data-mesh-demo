@@ -6,7 +6,7 @@
 -- Skip these statements if the tables already exist in the catalog.
 -- Confluent Flink: raw key format requires the key column to be named `key`.
 
-CREATE TABLE IF NOT EXISTS `detroit.transit.dim.gtfs_routes` (
+CREATE OR REPLACE TABLE `detroit.transit.dim.gtfs_routes` (
   `key` STRING NOT NULL,
   `route_id` STRING,
   `agency_id` STRING,
@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS `detroit.transit.dim.gtfs_routes` (
   'value.fields-include' = 'ALL'
 );
 
-CREATE TABLE IF NOT EXISTS `detroit.transit.dim.gtfs_stops` (
+CREATE OR REPLACE TABLE `detroit.transit.dim.gtfs_stops` (
   `key` STRING NOT NULL,
   `stop_id` STRING,
   `stop_code` STRING,
