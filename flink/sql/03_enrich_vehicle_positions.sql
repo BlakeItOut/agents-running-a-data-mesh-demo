@@ -53,8 +53,8 @@ SELECT
   ) AS `event_ts`,
   CURRENT_TIMESTAMP AS `enriched_ts`
 FROM `detroit_transit_raw_vehicle_positions_typed` AS v
-LEFT JOIN `detroit.transit.dim.gtfs_routes` AS r
-  ON v.`route_id` = COALESCE(r.`route_id`, r.`key`)
-LEFT JOIN `detroit.transit.dim.gtfs_stops` AS s
-  ON v.`stop_id` = COALESCE(s.`stop_id`, s.`key`)
+LEFT JOIN `detroit_transit_dim_gtfs_routes_typed` AS r
+  ON v.`route_id` = r.`key`
+LEFT JOIN `detroit_transit_dim_gtfs_stops_typed` AS s
+  ON v.`stop_id` = s.`key`
 WHERE v.`is_deleted` IS DISTINCT FROM TRUE;

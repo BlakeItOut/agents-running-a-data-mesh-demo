@@ -29,6 +29,8 @@ DEFAULT_SQL_DIR = REPO_ROOT / "flink" / "sql"
 ORDER = (
     "01a_create_dim_gtfs_routes.sql",
     "01b_create_dim_gtfs_stops.sql",
+    "01c_dim_gtfs_routes_view.sql",           # typed VIEW over inferred dim topic
+    "01d_dim_gtfs_stops_view.sql",
     "02a_create_raw_vehicle_positions.sql",  # typed VIEW over inferred raw topic
     "03_enrich_vehicle_positions.sql",       # CREATE OR ALTER MATERIALIZED TABLE
 )
