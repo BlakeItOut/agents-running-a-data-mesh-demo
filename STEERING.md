@@ -17,13 +17,19 @@ A resident or planner describes a question in plain language and gets a governed
 ENVELOPE_USD = 400
 ```
 
-Single pre-authorized spend envelope: **$400 against the Confluent Cloud account credit**, through the submission deadline **Sun Dec 13, 2026 11:59 PM PST**. Rules live in [BUDGET.md](BUDGET.md).
+Single pre-authorized spend envelope: **$400 against the Confluent Cloud account credit**, through the submission deadline **Sun Dec 13, 2026 11:59 PM PST**. The burn-down is a **plan**, not just a cap — full allocation, path-to-zero trajectory, and ledger live in [BUDGET.md](BUDGET.md).
 
 **Eligible spend:** Confluent Cloud for this project only, within Terraform scaffold defaults from PR #33 (Standard cluster, Flink compute pool max 5 CFU, AWS us-east-1). Outside that scope → escalate.
+
+**Planned allocation only.** Every dollar is assigned in advance to a [BUDGET.md](BUDGET.md) line item mapped to a [BACKLOG.md](BACKLOG.md) item and a time window. No unallocated slush. Unplanned spend requires a **plan amendment PR** through the verification gate.
 
 **Value test:** Spend only when it serves a [BACKLOG.md](BACKLOG.md) item on the critical path to submission. No speculative or nice-to-have resources.
 
 **Per-action cap:** A single action costing more than **20% of the envelope ($80)** escalates instead of proceeding.
+
+**Path to zero.** Planned remaining balance descends by checkpoint (Fri, Sat, Sun pre-submission) to approximately zero at the deadline; after submission, teardown closes the budget at literal zero. Actuals log against the plan at each spend.
+
+**Variance:** Actual burn ahead of the planned trajectory by more than **20%** at any checkpoint → escalate with the variance explained. Underspend against plan at a checkpoint → report in [CYCLELOG.md](CYCLELOG.md) (usually a slipped step).
 
 ## Principles
 
@@ -32,7 +38,7 @@ Single pre-authorized spend envelope: **$400 against the Confluent Cloud account
 - **Declared state ↔ actual state.** Terraform (declared) is always reconciled with Confluent CLI/MCP read-backs (actual).
 - **Event-driven loop.** A merged PR spawns the next backlog cycle; a red gate wakes a fixer. No agent waits to be launched by hand once the loop is running.
 - **Human out of the loop by default.** A PR that passes the full verification gate merges without waiting for Blake. Human gates are only: irreversible actions, and judgment calls no contract can settle (e.g. the business-problem narrative — only Blake writes that).
-- **Budget policy, not a spend ban.** Terraform apply within the envelope and scaffold defaults needs no separate human approval — always generate the plan first and log it as evidence. Track burn in [BUDGET.md](BUDGET.md).
+- **Budget is a plan, not just a cap.** Terraform apply within the envelope, scaffold defaults, and a planned [BUDGET.md](BUDGET.md) line needs no separate human approval — always generate the Terraform plan first and log it as evidence. Track actuals against the path to zero.
 - **Escalation is the only human interface.** Same backlog item fails the gate twice → stop cycling on it and escalate with evidence. Everything else stays silent — no status reports, no asking permission for work the gate and budget already authorize.
 - **No secrets in the repo, ever.**
 

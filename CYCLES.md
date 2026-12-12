@@ -30,11 +30,13 @@ Spend and Terraform apply follow the [budget policy](BUDGET.md) — not a human 
 
 ## Spend in a cycle
 
-Before any spend: read remaining balance in [BUDGET.md](BUDGET.md). Confirm the action is eligible, on the critical path, and under the 20% per-action cap (see [STEERING.md](STEERING.md)).
+Before any spend: read [BUDGET.md](BUDGET.md). Confirm the charge maps to a **planned line**, is eligible, on the critical path, and under the 20% per-action cap (see [STEERING.md](STEERING.md)). Unplanned spend needs a plan-amendment PR first.
 
-For Terraform: always `plan` first and log the plan as evidence; then `apply` only if still within policy. After spend (or teardown): append a ledger line to [BUDGET.md](BUDGET.md). At 80% burned → escalate with a status summary. At 100% → hard stop, no further spend, escalate.
+For Terraform: always `plan` first and log the plan as evidence; then `apply` only if still within policy. After spend (or teardown): append a ledger line to [BUDGET.md](BUDGET.md).
 
-After submission is in: tear down billable resources that are no longer needed and log the teardown.
+At each budget checkpoint: compare actual cumulative burn to the planned path. Ahead of plan by >20% → escalate with variance explained. Underspend → note in [CYCLELOG.md](CYCLELOG.md). At 80% burned → escalate with a status summary. At 100% → hard stop, no further spend, escalate.
+
+After submission is in: tear down billable resources that are no longer needed, log the teardown, and close the ledger at remaining **0**.
 
 ## Escalation
 
