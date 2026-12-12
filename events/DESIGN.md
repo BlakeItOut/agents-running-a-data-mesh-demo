@@ -41,8 +41,10 @@ Canonical topic: **`detroit.transit.ops.events`**
 | `billing.grokbuild.usage_snapshot` | budget (observe) | **Layer 2 polled** — delta-only dashboard snapshot |
 | `billing.confluent.spend_snapshot` | budget (observe) | **Layer 3 polled** — Costs API (+ Metrics proxy) |
 | `dataquality.billing_drift_detected` | budget + contract | Layer 3 reconcile vs ledger |
-| `billing.runrate` | budget (update BUDGET.md Run Rate) | After every L1/L2 emit (`billing_runrate.py`) |
-| `billing.runrate_below_target` | fleet + escalation | Two consecutive variance_pct < 0 → launch more agents |
+| `billing.runrate` | budget (update BUDGET.md Run Rate / envelopes) | After every L1/L2 emit (`billing_runrate.py`); per-class + combined |
+| `billing.runrate_below_target` | fleet + escalation | Two consecutive **build** variance_pct < 0 → launch more build agents |
+| `billing.operating_overrun` | budget + escalation | Operating burn ahead of protected reserve |
+| `billing.build_envelope_exhausted` | fleet | Completion signal near deadline (not an alarm) |
 | `dataquality.feed.checked` (fail ×2) | feed | `ops-events-dataquality.yml` |
 | `dataquality.contract.validation_failed` | contract | `ops-events-dataquality.yml` |
 | `infra.terraform.*` / `infra.key.*` | infra | `ops-events-infra.yml` |

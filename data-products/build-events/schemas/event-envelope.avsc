@@ -31,6 +31,8 @@
           "billing_budget_threshold_crossed",
           "billing_runrate",
           "billing_runrate_below_target",
+          "billing_operating_overrun",
+          "billing_build_envelope_exhausted",
           "dataquality_feed_checked",
           "dataquality_contract_validation_failed",
           "dataquality_topic_freshness_breached",

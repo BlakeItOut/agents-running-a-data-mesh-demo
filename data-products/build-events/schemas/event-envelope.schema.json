@@ -32,6 +32,8 @@
         "billing.budget.threshold_crossed",
         "billing.runrate",
         "billing.runrate_below_target",
+        "billing.operating_overrun",
+        "billing.build_envelope_exhausted",
         "dataquality.feed.checked",
         "dataquality.contract.validation_failed",
         "dataquality.topic.freshness_breached",
@@ -111,6 +113,23 @@
         "tokens_out": { "type": "integer", "minimum": 0 },
         "model": { "type": "string" },
         "est_cost_usd": { "type": "number" },
+        "cost_class": {
+          "type": "string",
+          "enum": ["operating", "build"],
+          "description": "Token cost class: operating (always-on) vs build (feature work). Required on Layer 1 cycle_usage."
+        },
+        "role": {
+          "type": "string",
+          "description": "Agent role; maps to cost_class via STEERING.md ROLE_COST_CLASS."
+        },
+        "operating": { "type": "object", "additionalProperties": true },
+        "build": { "type": "object", "additionalProperties": true },
+        "combined": { "type": "object", "additionalProperties": true },
+        "operating_reserve_tokens": { "type": "number" },
+        "build_envelope_tokens": { "type": "number" },
+        "operating_reserve_safety_factor": { "type": "number" },
+        "operating_overrun": { "type": "boolean" },
+        "build_envelope_exhausted": { "type": "boolean" },
         "credit_grant_balance_usd": { "type": "number" },
         "included_usage_pct": { "type": "number", "minimum": 0, "maximum": 100 },
         "layer": { "type": "integer", "minimum": 1, "maximum": 3 },

@@ -35,17 +35,15 @@ Every `billing.*` / drift event MUST set `payload.sourcing` and
 
 ## Layer 1 — push (required every cycle)
 
+Every cycle_usage event **must** include `cost_class` (`operating` | `build`) and preferably `role` (maps via STEERING.md).
+
 ```bash
-python3 tools/ops_events/emit.py \
-  --type billing.grokbuild.cycle_usage \
-  --repo "$GITHUB_REPOSITORY" \
-  --actor "${AGENT_ID:-agent}" \
-  --payload '{"tokens_in":0,"tokens_out":0,"model":"…","est_cost_usd":0,"sourcing":"self-reported","layer":1}'
+python3 tools/ops_events/billing_layer1.py \
+  --tokens-in 0 --tokens-out 0 --model "…" --est-cost-usd 0 \
+  --role builder   # → cost_class=build; use gardener/verifier/submission for operating
 ```
 
 Also mirror tokens in the PR **Token accounting** block and CYCLELOG columns.
-
-Helper: `python3 tools/ops_events/billing_layer1.py --tokens-in … --tokens-out … --model … --est-cost-usd …`
 
 ---
 
@@ -100,16 +98,18 @@ Helper: `python3 tools/ops_events/billing_layer3.py`
 
 ---
 
-## Run-rate layer (token-first, event-driven)
+## Run-rate layer (token-first, two cost classes, event-driven)
 
-Burn is managed as a **run rate**, **token run rate first** (STEERING.md / BUDGET.md Run Rate).
+Burn is managed as a **run rate**, **token run rate first**, split by `cost_class` (STEERING.md / BUDGET.md).
 
-| Event | When emitted | Delivery | Fields |
+| Event | When emitted | Delivery | Fields / meaning |
 | --- | --- | --- | --- |
-| `billing.runrate` | After **every** Layer 1 `cycle_usage` and **every** Layer 2 snapshot **delta** | Derived on those events — **not** a heartbeat | `tokens_per_hour_rolling_1h`, `tokens_per_hour_since_midnight_pt`, `usd_per_hour`, `reservoir_remaining_tokens_est`, `hours_to_deadline` (deadline Sun Dec 13, 2026 11:59 PM PST), `required_tokens_per_hour = reservoir / hours_to_deadline`, `variance_pct = (actual - required) / required`, blended rate assumptions |
-| `billing.runrate_below_target` | When `variance_pct < 0` for **two consecutive** `billing.runrate` emissions | Escalation / fleet signal | Same run-rate fields + `signal=launch_more_agents`, `consecutive_below` |
+| `billing.runrate` | After **every** Layer 1 `cycle_usage` and **every** Layer 2 snapshot **delta** | Derived — **not** a heartbeat | Per-class + combined: `operating` / `build` / `combined` each with tokens_per_hour_*, usd_per_hour, reservoir_remaining_*; plus `operating_reserve_tokens`, `build_envelope_tokens`, safety factor **1.5**, `hours_to_deadline`, build `required_tokens_per_hour` / `variance_pct` |
+| `billing.runrate_below_target` | Build `variance_pct < 0` for **two consecutive** runrates | Escalation / fleet | Launch more **build** agents (targets build envelope) |
+| `billing.operating_overrun` | Operating tokens/hour > operating_reserve / hours_left | Alarm | Operating ahead of protected reserve trajectory |
+| `billing.build_envelope_exhausted` | `build_envelope_tokens <= 0` | **Completion signal** (not an alarm) | Expected near deadline; operating reserve still covers Sunday verification/submission |
 
-Reservoir = included-allowance tokens remaining (from Layer 2 pct when known) + credit-grant USD × **50,000 tokens/USD** (blended **$0.02 / 1k tokens** — documented in BUDGET.md; amend via PR).
+**Envelopes:** `operating_reserve = op_rate × hours_left × 1.5` (protected); `build_envelope = reservoir − operating_reserve` (fleet target to land at zero at deadline).
 
 Helper: `python3 tools/ops_events/billing_runrate.py` (also invoked from `billing_layer1.py` / `billing_layer2.py`).
 

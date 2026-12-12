@@ -48,16 +48,38 @@ class TestEnvelope(unittest.TestCase):
 
 
 class TestRunrate(unittest.TestCase):
-    def test_compute_fields(self) -> None:
+    def test_compute_fields_split_classes(self) -> None:
         now = datetime(2026, 12, 12, 20, 0, 0, tzinfo=timezone.utc)
+        ts = (now - timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
         events = [
             oe.make_event(
                 "billing.grokbuild.cycle_usage",
                 repo="a/b",
-                actor="agent",
-                payload={"tokens_in": 1000, "tokens_out": 500, "est_cost_usd": 0.03, "sourcing": "self-reported"},
-                occurred_at=(now - timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
-            )
+                actor="builder",
+                payload={
+                    "tokens_in": 2000,
+                    "tokens_out": 1000,
+                    "est_cost_usd": 0.06,
+                    "cost_class": "build",
+                    "role": "builder",
+                    "sourcing": "self-reported",
+                },
+                occurred_at=ts,
+            ),
+            oe.make_event(
+                "billing.grokbuild.cycle_usage",
+                repo="a/b",
+                actor="gardener",
+                payload={
+                    "tokens_in": 400,
+                    "tokens_out": 100,
+                    "est_cost_usd": 0.01,
+                    "cost_class": "operating",
+                    "role": "gardener",
+                    "sourcing": "self-reported",
+                },
+                occurred_at=ts,
+            ),
         ]
         rr = oe.compute_runrate(
             events=events,
@@ -65,15 +87,25 @@ class TestRunrate(unittest.TestCase):
             included_allowance_tokens_remaining=100_000,
             now=now,
         )
-        self.assertIn("tokens_per_hour_rolling_1h", rr)
-        self.assertIn("required_tokens_per_hour", rr)
-        self.assertIn("variance_pct", rr)
-        self.assertGreater(rr["hours_to_deadline"], 0)
+        self.assertEqual(rr["operating"]["tokens_per_hour_rolling_1h"], 500.0)
+        self.assertEqual(rr["build"]["tokens_per_hour_rolling_1h"], 3000.0)
+        self.assertEqual(rr["combined"]["tokens_per_hour_rolling_1h"], 3500.0)
         self.assertAlmostEqual(rr["reservoir_remaining_tokens_est"], 100_000 + 2.0 * oe.BLENDED_TOKENS_PER_USD)
+        self.assertEqual(rr["operating_reserve_safety_factor"], 1.5)
+        self.assertGreater(rr["operating_reserve_tokens"], 0)
+        self.assertGreaterEqual(rr["build_envelope_tokens"], 0)
+        self.assertIn("billing.operating_overrun", oe.EVENT_TYPES)
+        self.assertIn("billing.build_envelope_exhausted", oe.EVENT_TYPES)
+
+    def test_role_cost_class(self) -> None:
+        self.assertEqual(oe.cost_class_for_role("gardener"), "operating")
+        self.assertEqual(oe.cost_class_for_role("submission"), "operating")
+        self.assertEqual(oe.cost_class_for_role("builder"), "build")
+        self.assertEqual(oe.cost_class_for_role("flink"), "build")
 
     def test_below_target_state_machine(self) -> None:
-        # Import runrate CLI logic lightly via consecutive check helpers.
         self.assertTrue(oe.gardeners_for("billing.runrate_below_target"))
+        self.assertIn("budget", oe.gardeners_for("billing.operating_overrun"))
 
 
 class TestCyclelog(unittest.TestCase):

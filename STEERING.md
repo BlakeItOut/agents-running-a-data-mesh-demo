@@ -61,8 +61,19 @@ REVERT_RATE_BUDGET_ROLLING_7D = 0.10   # 10%
 - **Prove it works against the real artifact, not the diff.** Gate checks run on what lands in the tree.
 - **Declared state ↔ actual state.** Terraform (declared) is always reconciled with Confluent CLI/MCP read-backs (actual).
 - **Event-driven loop.** A merged PR spawns the next backlog cycle; a red gate wakes a fixer. No agent waits to be launched by hand once the loop is running. Gardeners/builders consume **events**, never clocks or dashboards ([GARDENING.md](GARDENING.md), [data-products/build-events/](data-products/build-events/)).
-- **Fleet never idles.** An `agent.cycle.completed` event with backlog remaining launches the next queued item. While token/credit **reservoir** and **runway** (`hours_to_deadline`) remain, keep the fleet busy — do not wait for a human to start the next cycle. `billing.runrate_below_target` (two consecutive `variance_pct < 0`) is the signal to **launch more agents**.
-- **Token run rate first.** Manage Grok Build burn as a **run rate** (tokens/hour vs required_tokens_per_hour) before dollar anecdotes; see [BUDGET.md](BUDGET.md) Run Rate and `billing.runrate` events.
+- **Fleet never idles.** An `agent.cycle.completed` event with backlog remaining launches the next queued item. While the **build envelope** and **runway** (`hours_to_deadline`) remain, keep the build fleet busy — do not wait for a human to start the next cycle. `billing.runrate_below_target` (two consecutive build `variance_pct < 0`) is the signal to **launch more agents**. The **operating reserve** is protected — the build fleet may not consume it.
+- **Token run rate first, two cost classes.** Manage Grok Build burn as a **run rate** split by `cost_class`: `operating` vs `build`. See [BUDGET.md](BUDGET.md) Run Rate / two-envelope structure and `billing.runrate` events.
+
+## Agent role → cost_class
+
+Every Layer 1 `billing.grokbuild.cycle_usage` event **must** carry `cost_class` (`operating` | `build`). The agent's **role** determines the class (override only with explicit justification in the PR):
+
+| cost_class | Roles (examples) | Work |
+| --- | --- | --- |
+| **operating** | `gardener`, `feed`, `budget`, `gate-fixer`, `infra`, `contract`, `escalation`, `fleet`, `verifier`, `audit`, `ops-events`, `reconciliation`, `runrate-monitor`, `submission` | Always-on keepers: gardeners, verification/audit, events backbone, reconciliation, run-rate monitoring, **Sunday verification wave + submission assembly** |
+| **build** | `builder`, `builder-next`, `data-product`, `streaming-agent`, `ui`, `flink` | Feature work: data products, Streaming Agent, UI, Flink, backlog builders |
+
+Canonical map also lives in `.github/scripts/ops_events.py` (`ROLE_COST_CLASS`). Unknown roles default to **build**.
 - **Human out of the loop by default.** A PR that passes the full verification gate merges without waiting for Blake. Human gates are only: irreversible actions, and judgment calls no contract can settle (e.g. the business-problem narrative — only Blake writes that).
 - **Budget is a plan, not just a cap.** Terraform apply within the envelope, scaffold defaults, and a planned [BUDGET.md](BUDGET.md) line needs no separate human approval — always generate the Terraform plan first and log it as evidence. Track actuals against the path to zero.
 - **Escalation is the only human interface.** Same backlog item fails the gate twice → stop cycling on it and escalate with evidence. Rolling 7-day revert rate above the [budget](#revert-rate-budget) → pause auto-merge and escalate to Blake. Everything else stays silent — no status reports, no asking permission for work the gate and budget already authorize.
