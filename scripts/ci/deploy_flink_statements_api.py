@@ -29,10 +29,8 @@ DEFAULT_SQL_DIR = REPO_ROOT / "flink" / "sql"
 ORDER = (
     "01a_create_dim_gtfs_routes.sql",
     "01b_create_dim_gtfs_stops.sql",
-    "02a_create_raw_vehicle_positions.sql",
-    "02b_create_enriched_vehicle_positions.sql",
-    "02c_create_service_alerts.sql",
-    "03_enrich_vehicle_positions.sql",
+    "02a_create_raw_vehicle_positions.sql",  # typed VIEW over inferred raw topic
+    "03_enrich_vehicle_positions.sql",       # CREATE OR ALTER MATERIALIZED TABLE
 )
 
 TERMINAL_OK = frozenset({"RUNNING", "COMPLETED"})
@@ -160,13 +158,15 @@ def create_statement(
     if get_code == 200:
         phase = _phase(get_body)
         print(f"exists: {name} phase={phase}", flush=True)
-        # Always recreate so SQL/schema fixes (CREATE OR REPLACE, formats, etc.)
-        # land under the same statement name. Continuous enrich briefly restarts.
+        # Keep successful dim DDL (CREATE TABLE IF NOT EXISTS). Recreate views /
+        # materialized enrich (and anything FAILED/STOPPED) so SQL fixes apply.
+        is_dim = name.startswith("detroit-transit-dim-")
+        if is_dim and phase in TERMINAL_OK:
+            return phase, _detail(get_body)
         print(f"recreate: deleting {name} (phase={phase})", flush=True)
         delete_statement(
             rest=rest, org_id=org_id, env_id=env_id, auth=auth, name=name
         )
-        # Brief pause so delete propagates before POST.
         time.sleep(3)
 
     spec: dict = {
