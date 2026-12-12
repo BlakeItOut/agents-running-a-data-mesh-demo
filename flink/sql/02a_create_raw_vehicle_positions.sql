@@ -1,7 +1,8 @@
 -- detroit-transit-raw-vehicle-positions-view
 -- Existing Kafka topic is inferred as key/val BYTES. Do NOT DROP TABLE (deletes topic data).
 -- Typed access via VIEW + JSON_VALUE over the inferred table.
-CREATE OR REPLACE VIEW `detroit_transit_raw_vehicle_positions_typed` AS
+-- Confluent rejects CREATE OR REPLACE when the view already exists; IF NOT EXISTS keeps it.
+CREATE VIEW IF NOT EXISTS `detroit_transit_raw_vehicle_positions_typed` AS
 SELECT
   CAST(`key` AS STRING) AS `key`,
   JSON_VALUE(CAST(`val` AS STRING), '$.entity_id') AS `entity_id`,
