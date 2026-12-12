@@ -22,6 +22,8 @@ Full header for new rows:
 - `est_cost_usd` — estimated USD for those tokens (not Confluent envelope spend).
 - Leave token cells blank when unknown; never invent numbers.
 
+**Reverts:** every revert (human or `automated-revert`) appends a CYCLELOG row in the **same cycle** as the matching [REVERTS.md](REVERTS.md) ledger row. Use `unit` like `REVERT #<original-pr> (automated|human)` and put the failing gate run URL in `gate result`.
+
 PR bodies should mirror the same four fields under a **Token accounting** heading (see [CYCLES.md](CYCLES.md) and [OBSERVABILITY.md](OBSERVABILITY.md)).
 
 ## Log

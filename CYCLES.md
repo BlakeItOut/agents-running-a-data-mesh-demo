@@ -38,19 +38,27 @@ At each budget checkpoint: compare actual cumulative burn to the planned path. A
 
 After submission is in: tear down billable resources that are no longer needed, log the teardown, and close the ledger at remaining **0**.
 
+## Red main → automated revert
+
+After a merge lands, verify-gate also runs on `push` to `main`. If that run fails, CI opens an `automated-revert` PR for the offending landing (see [REVERTS.md](REVERTS.md)) — never a force-push or a direct push to `main`. Fixer agents treat that PR as the next unit: land it through the normal gate, then log the revert.
+
 ## Escalation
 
-If the **same backlog item fails the gate twice**, stop cycling on it and escalate to a human with the evidence. That is the only routine human interface (alongside budget thresholds and out-of-scope spend).
+If the **same backlog item fails the gate twice**, stop cycling on it and escalate to a human with the evidence. That is the only routine human interface (alongside budget thresholds, **revert-rate budget**, and out-of-scope spend).
+
+If the **rolling 7-day revert rate** exceeds **10%** ([STEERING.md](STEERING.md)), the merge/revert event path emits `cycle.escalated` and **pauses auto-merge in that same cycle** (no dashboard wait). Everything escalates to Blake until the rate recovers.
 
 ## Hard stops
 
 - Never spend outside the envelope, scaffold defaults, value test, or per-action cap — escalate instead.
 - At 100% envelope burned: no further spend; escalate.
-- A builder never merges its own PR; a verifier-passed PR merges automatically.
+- Rolling 7-day revert rate **> 10%**: auto-merge paused; escalate to Blake.
+- A builder never merges its own PR; a verifier-passed PR merges automatically (unless auto-merge is paused for revert-rate).
 
 ## References
 
 - Mission and principles: [STEERING.md](STEERING.md)
 - Ordered work: [BACKLOG.md](BACKLOG.md)
 - Spend ledger: [BUDGET.md](BUDGET.md)
+- Revert metrics / ledger: [REVERTS.md](REVERTS.md)
 - Gate: [VERIFY.md](VERIFY.md)

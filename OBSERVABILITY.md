@@ -9,7 +9,7 @@ OpenTelemetry env vars. No collector is required for local runs or tests.
 
 | Emitter | Signals | How |
 | --- | --- | --- |
-| **Verify gate** (`.github/workflows/verify-gate.yml`) | Span: gate duration + PASS/FAIL | `tools/telemetry/emit.py` after `tools/verify/run_all.sh` (does not change gate pass/fail) |
+| **Verify gate** (`.github/workflows/verify-gate.yml`) | Span: gate duration + PASS/FAIL; on `push` to main also build-events `pr.merged` / `revert.*` / budget `cycle.escalated` | `tools/telemetry/emit.py` after `tools/verify/run_all.sh`; `tools/reverts/emit_merge_events.py` + `check_budget_and_pause.py` (see [REVERTS.md](REVERTS.md)) |
 | **`tools/telemetry/emit.py`** | One envelope + optional OTLP span | Appends JSON Lines; OTLP/HTTP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set |
 | **Open311 poller** (`ingest/open311/`) | Spans: `open311.poll_cycle`, `open311.http.get`; counters: `poll_cycles`, `records_emitted`; logs with `trace_id` / `span_id` | OpenTelemetry Python SDK |
 | **DDOT GTFS-RT poller** (`ingest/ddot_gtfsrt/`) | Spans: `ddot.poll_cycle`, `ddot.poll_feed`, `ddot.http.get`; same counters; correlated logs | OpenTelemetry Python SDK |

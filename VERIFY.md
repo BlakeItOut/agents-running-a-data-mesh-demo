@@ -16,6 +16,8 @@ Run all practical checks:
 tools/verify/run_all.sh
 ```
 
+The same checks run in GitHub Actions (`.github/workflows/verify-gate.yml`) on every pull request to `main` and on every **push to `main`**. A red post-merge run opens an `automated-revert` PR (see [REVERTS.md](REVERTS.md)) — it does not force-push or commit to `main` directly.
+
 ## PR requirement
 
 In the PR description, list each check above with `PASS`, `FAIL`, or `SKIP` (and why skipped). Do not merge on unexplained skips for checks that apply to the change.

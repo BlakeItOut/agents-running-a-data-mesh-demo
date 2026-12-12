@@ -3,10 +3,14 @@ name: verify-gate
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
 
 permissions:
   contents: read
   pull-requests: read
+  actions: read
+  issues: write
 
 env:
   OTEL_SERVICE_NAME: verify-gate
@@ -70,7 +74,8 @@ jobs:
             --attr "gate_rc=${{ steps.gate.outputs.gate_rc }}" \
             --attr "workflow=${{ github.workflow }}" \
             --attr "run_id=${{ github.run_id }}" \
-            --attr "sha=${{ github.sha }}"
+            --attr "sha=${{ github.sha }}" \
+            --attr "event=${{ github.event_name }}"
 
       - name: Upload telemetry artifact
         if: always()
@@ -88,3 +93,148 @@ jobs:
           echo "verify-gate status=${{ steps.gate.outputs.status }} duration_ms=${{ steps.gate.outputs.duration_ms }}"
           # Telemetry emit must not change pass/fail — only the gate scripts do.
           exit "$rc"
+
+  # Event-driven revert metrics: every merge emits ledger fields; rate recomputed now.
+  emit-merge-events:
+    name: emit-merge-events
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5.3.0
+        with:
+          python-version: "3.12"
+
+      - name: Emit pr.merged / revert.merged events
+        id: emit
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          GATE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/build-events
+          python3 tools/reverts/emit_merge_events.py \
+            --before "$BEFORE" \
+            --after "$AFTER" \
+            --gate-run-url "$GATE_RUN_URL" \
+            --log-file artifacts/build-events/events.jsonl \
+            | tee artifacts/build-events/emit-merge-events.out.json
+
+      - name: Check revert-rate budget (pause auto-merge same cycle on breach)
+        id: budget
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GATE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          set +e
+          python3 tools/reverts/check_budget_and_pause.py \
+            --ref HEAD \
+            --budget 0.10 \
+            --events-log artifacts/build-events/events.jsonl \
+            --evidence-url "$GATE_RUN_URL" \
+            --pause-sentinel artifacts/build-events/auto-merge-pause.json \
+            | tee artifacts/build-events/budget-check.out.json
+          RC=$?
+          set -e
+          # 0 = under budget; 2 = breached (escalation emitted + auto-merge paused)
+          if [[ "$RC" -eq 0 || "$RC" -eq 2 ]]; then
+            exit 0
+          fi
+          exit "$RC"
+
+      - name: Upload build-events artifact
+        if: always()
+        uses: actions/upload-artifact@v4.6.0
+        with:
+          name: mesh-build-events
+          path: artifacts/build-events/
+          if-no-files-found: warn
+
+  # After merges: if main is red, open a revert PR (never force-push / never push to main).
+  open-automated-revert:
+    name: open-automated-revert
+    needs: verify
+    if: github.event_name == 'push' && failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5.3.0
+        with:
+          python-version: "3.12"
+
+      - name: Identify revert target
+        id: target
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          python3 tools/reverts/identify_revert_target.py \
+            --before "$BEFORE" \
+            --after "$AFTER" > /tmp/revert_target.json
+          cat /tmp/revert_target.json
+          echo "action=$(python3 -c 'import json; print(json.load(open("/tmp/revert_target.json"))["action"])')" >> "$GITHUB_OUTPUT"
+          echo "sha=$(python3 -c 'import json; print(json.load(open("/tmp/revert_target.json"))["sha"])')" >> "$GITHUB_OUTPUT"
+          echo "kind=$(python3 -c 'import json; print(json.load(open("/tmp/revert_target.json"))["kind"])')" >> "$GITHUB_OUTPUT"
+          echo "confidence=$(python3 -c 'import json; print(json.load(open("/tmp/revert_target.json"))["confidence"])')" >> "$GITHUB_OUTPUT"
+          echo "pr=$(python3 -c 'import json; print(json.load(open("/tmp/revert_target.json")).get("pr") or "")')" >> "$GITHUB_OUTPUT"
+          python3 -c 'import json; print(json.load(open("/tmp/revert_target.json")).get("limitation") or "")' > /tmp/limitation.txt
+
+      - name: Skip when no reliable PR landing
+        if: steps.target.outputs.action != 'revert'
+        run: |
+          set -euo pipefail
+          echo "::warning::Automated revert skipped — cannot identify an offending PR landing."
+          cat /tmp/revert_target.json
+          echo "See REVERTS.md attribution limitation. Escalate to Blake / fixer without force-pushing main."
+
+      - name: Open automated-revert PR (emits revert.opened)
+        if: steps.target.outputs.action == 'revert'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GATE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p artifacts/build-events
+          LIMITATION="$(cat /tmp/limitation.txt)"
+          chmod +x tools/reverts/open_revert_pr.sh
+          tools/reverts/open_revert_pr.sh \
+            "${{ steps.target.outputs.sha }}" \
+            "$GATE_RUN_URL" \
+            "${{ steps.target.outputs.confidence }}" \
+            "$LIMITATION" \
+            "${{ steps.target.outputs.kind }}" \
+            "${{ steps.target.outputs.pr }}"
+
+      - name: Upload revert-opened events artifact
+        if: always()
+        uses: actions/upload-artifact@v4.6.0
+        with:
+          name: mesh-build-events-revert-opened
+          path: artifacts/build-events/
+          if-no-files-found: warn
