@@ -1,6 +1,6 @@
 -- detroit-transit-dim-gtfs-routes
 -- Kafka key is raw route_id; Confluent Flink requires the raw key column be named `key`.
-CREATE TABLE IF NOT EXISTS `detroit.transit.dim.gtfs_routes` (
+CREATE OR REPLACE TABLE `detroit.transit.dim.gtfs_routes` (
   `key` STRING NOT NULL,
   `route_id` STRING,
   `agency_id` STRING,

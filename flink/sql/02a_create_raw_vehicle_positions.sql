@@ -1,6 +1,6 @@
 -- detroit-transit-raw-vehicle-positions
 -- Append stream over plain JSON GTFS-RT envelopes. raw key requires DISTRIBUTED BY.
-CREATE TABLE IF NOT EXISTS `detroit.transit.raw.vehicle_positions` (
+CREATE OR REPLACE TABLE `detroit.transit.raw.vehicle_positions` (
   `key` STRING,
   `entity_id` STRING,
   `agency_id` STRING,

@@ -160,16 +160,14 @@ def create_statement(
     if get_code == 200:
         phase = _phase(get_body)
         print(f"exists: {name} phase={phase}", flush=True)
-        # Recreate failed/stopped statements so fixed SQL can land under the same name.
-        if phase in TERMINAL_BAD or phase in {"STOPPED", "STOPPING", "DEGRADED"}:
-            print(f"recreate: deleting {name} (phase={phase})", flush=True)
-            delete_statement(
-                rest=rest, org_id=org_id, env_id=env_id, auth=auth, name=name
-            )
-            # Brief pause so delete propagates before POST.
-            time.sleep(2)
-        else:
-            return phase, _detail(get_body)
+        # Always recreate so SQL/schema fixes (CREATE OR REPLACE, formats, etc.)
+        # land under the same statement name. Continuous enrich briefly restarts.
+        print(f"recreate: deleting {name} (phase={phase})", flush=True)
+        delete_statement(
+            rest=rest, org_id=org_id, env_id=env_id, auth=auth, name=name
+        )
+        # Brief pause so delete propagates before POST.
+        time.sleep(3)
 
     spec: dict = {
         "statement": sql,
