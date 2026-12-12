@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS `detroit.transit.enriched.vehicle_positions` (
   `enriched_ts` TIMESTAMP_LTZ(3),
   WATERMARK FOR `event_ts` AS `event_ts` - INTERVAL '30' SECOND
 ) WITH (
-  'value.format' = 'json',
+  'value.format' = 'json-registry',
+  'value.json-registry.id-encoding' = 'header',
   'key.format' = 'raw'
 );

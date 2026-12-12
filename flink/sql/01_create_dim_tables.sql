@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS `detroit.transit.dim.gtfs_routes` (
 ) WITH (
   'changelog.mode' = 'upsert',
   'key.format' = 'raw',
-  'value.format' = 'json',
+  'value.format' = 'json-registry',
   'value.fields-include' = 'ALL'
 );
 
@@ -37,6 +37,6 @@ CREATE TABLE IF NOT EXISTS `detroit.transit.dim.gtfs_stops` (
 ) WITH (
   'changelog.mode' = 'upsert',
   'key.format' = 'raw',
-  'value.format' = 'json',
+  'value.format' = 'json-registry',
   'value.fields-include' = 'ALL'
 );

@@ -5,7 +5,9 @@
 locals {
   flink_sql_dir = "${path.module}/../flink/sql"
 
-  flink_ddl_statements = var.enable_flink_statements ? {
+  flink_ddl_statements = (
+    var.enable_flink_statements && var.enable_flink_tf_statements
+    ) ? {
     "detroit-transit-dim-gtfs-routes"            = "01a_create_dim_gtfs_routes.sql"
     "detroit-transit-dim-gtfs-stops"             = "01b_create_dim_gtfs_stops.sql"
     "detroit-transit-raw-vehicle-positions"      = "02a_create_raw_vehicle_positions.sql"
@@ -65,7 +67,7 @@ resource "confluent_flink_statement" "ddl" {
 }
 
 resource "confluent_flink_statement" "enrich_vehicle_positions" {
-  count = var.enable_flink_statements ? 1 : 0
+  count = var.enable_flink_statements && var.enable_flink_tf_statements ? 1 : 0
 
   statement_name = "detroit-transit-enrich-vehicle-positions"
   statement = join(

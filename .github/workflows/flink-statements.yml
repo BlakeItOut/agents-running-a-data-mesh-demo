@@ -10,8 +10,10 @@
 # - Scrub credential files at end of job
 #
 # Deploy path:
-# 1) terraform apply → dim topics + Flink IAM (+ optional TF-managed statements)
-# 2) Flink Statements REST API create from flink/sql/ in dependency order (idempotent)
+# 1) terraform apply → dim topics + Flink IAM (statements default to API deploy;
+#    enable_flink_tf_statements=false so FAILED TF statements are not re-waited)
+# 2) Flink Statements REST API create from flink/sql/ in dependency order
+#    (recreates FAILED statements; SQL uses json-registry — plain 'json' is unsupported)
 # 3) Poll until continuous enrich statement is RUNNING (or report exact failure)
 # 4) Publish GTFS dims to compacted topics (Kafka creds from state)
 #

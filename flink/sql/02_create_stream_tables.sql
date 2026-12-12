@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS `detroit.transit.raw.vehicle_positions` (
   `event_time` AS TO_TIMESTAMP_LTZ(COALESCE(`timestamp`, `feed_timestamp`), 0),
   WATERMARK FOR `event_time` AS `event_time` - INTERVAL '30' SECOND
 ) WITH (
-  'value.format' = 'json',
+  'value.format' = 'json-registry',
   'key.format' = 'raw'
 );
 
@@ -55,7 +55,8 @@ CREATE TABLE IF NOT EXISTS `detroit.transit.enriched.vehicle_positions` (
   `enriched_ts` TIMESTAMP_LTZ(3),
   WATERMARK FOR `event_ts` AS `event_ts` - INTERVAL '30' SECOND
 ) WITH (
-  'value.format' = 'json',
+  'value.format' = 'json-registry',
+  'value.json-registry.id-encoding' = 'header',
   'key.format' = 'raw'
 );
 
@@ -75,6 +76,6 @@ CREATE TABLE IF NOT EXISTS `detroit.transit.service_alerts` (
   `feed` STRING,
   `key` STRING
 ) WITH (
-  'value.format' = 'json',
+  'value.format' = 'json-registry',
   'key.format' = 'raw'
 );
