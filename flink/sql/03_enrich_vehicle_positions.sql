@@ -9,6 +9,7 @@
 -- Pool:    detroit-transit-flink-pool (lfcp-mvx85ox) / catalog detroit-transit-mesh
 
 INSERT INTO `detroit.transit.enriched.vehicle_positions` (
+  `key`,
   `vehicle_id`,
   `trip_id`,
   `route_id`,
@@ -32,6 +33,7 @@ INSERT INTO `detroit.transit.enriched.vehicle_positions` (
   `enriched_ts`
 )
 SELECT
+  COALESCE(v.`vehicle_id`, v.`entity_id`, v.`key`) AS `key`,
   v.`vehicle_id`,
   v.`trip_id`,
   v.`route_id`,
@@ -59,6 +61,7 @@ SELECT
   CURRENT_TIMESTAMP AS `enriched_ts`
 FROM (
   SELECT
+    `key`,
     `vehicle_id`,
     `trip_id`,
     `route_id`,
@@ -79,8 +82,8 @@ FROM (
 ) AS v
 LEFT JOIN `detroit.transit.dim.gtfs_routes`
   FOR SYSTEM_TIME AS OF v.`proc_time` AS r
-  ON v.`route_id` = r.`route_id`
+  ON v.`route_id` = COALESCE(r.`route_id`, r.`key`)
 LEFT JOIN `detroit.transit.dim.gtfs_stops`
   FOR SYSTEM_TIME AS OF v.`proc_time` AS s
-  ON v.`stop_id` = s.`stop_id`
+  ON v.`stop_id` = COALESCE(s.`stop_id`, s.`key`)
 WHERE v.`is_deleted` IS DISTINCT FROM TRUE;

@@ -4,9 +4,11 @@
 --
 -- Bind Flink tables to the compacted topics declared in terraform/topics.tf.
 -- Skip these statements if the tables already exist in the catalog.
+-- Confluent Flink: raw key format requires the key column to be named `key`.
 
 CREATE TABLE IF NOT EXISTS `detroit.transit.dim.gtfs_routes` (
-  `route_id` STRING NOT NULL,
+  `key` STRING NOT NULL,
+  `route_id` STRING,
   `agency_id` STRING,
   `route_short_name` STRING,
   `route_long_name` STRING,
@@ -15,7 +17,7 @@ CREATE TABLE IF NOT EXISTS `detroit.transit.dim.gtfs_routes` (
   `route_url` STRING,
   `route_color` STRING,
   `route_text_color` STRING,
-  PRIMARY KEY (`route_id`) NOT ENFORCED
+  PRIMARY KEY (`key`) NOT ENFORCED
 ) WITH (
   'changelog.mode' = 'upsert',
   'key.format' = 'raw',
@@ -24,7 +26,8 @@ CREATE TABLE IF NOT EXISTS `detroit.transit.dim.gtfs_routes` (
 );
 
 CREATE TABLE IF NOT EXISTS `detroit.transit.dim.gtfs_stops` (
-  `stop_id` STRING NOT NULL,
+  `key` STRING NOT NULL,
+  `stop_id` STRING,
   `stop_code` STRING,
   `stop_name` STRING,
   `stop_desc` STRING,
@@ -33,7 +36,7 @@ CREATE TABLE IF NOT EXISTS `detroit.transit.dim.gtfs_stops` (
   `location_type` STRING,
   `parent_station` STRING,
   `wheelchair_boarding` STRING,
-  PRIMARY KEY (`stop_id`) NOT ENFORCED
+  PRIMARY KEY (`key`) NOT ENFORCED
 ) WITH (
   'changelog.mode' = 'upsert',
   'key.format' = 'raw',
