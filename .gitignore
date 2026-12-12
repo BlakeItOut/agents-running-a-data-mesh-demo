@@ -27,3 +27,16 @@ agents/venv/
 agents/dry-run-output/
 agents/**/__pycache__/
 agents/**/*.pyc
+
+# Ingest services
+ingest/**/__pycache__/
+ingest/**/*.pyc
+ingest/**/.pytest_cache/
+ingest/**/venv/
+ingest/**/out/
+
+# Local MCP / verification scratch (keep skill recipes; ignore captured evidence & local overrides)
+.cursor/mcp-confluent.local.yaml
+artifacts/verify-confluent/
+terraform/tfplan
+terraform/tfplan.json

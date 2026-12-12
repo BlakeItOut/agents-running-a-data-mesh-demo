@@ -1,106 +1,69 @@
-# Outputs for easy access to cluster details and agent integration
-
 output "environment_id" {
-  description = "The ID of the Confluent Cloud environment"
-  value       = confluent_environment.data_mesh_env.id
+  description = "Confluent Cloud environment ID"
+  value       = confluent_environment.detroit_transit.id
 }
 
 output "environment_name" {
-  description = "The name of the Confluent Cloud environment"
-  value       = confluent_environment.data_mesh_env.display_name
+  description = "Confluent Cloud environment display name"
+  value       = confluent_environment.detroit_transit.display_name
 }
 
 output "kafka_cluster_id" {
-  description = "The ID of the Kafka cluster"
-  value       = confluent_kafka_cluster.datagen_cluster.id
+  description = "Kafka cluster ID"
+  value       = confluent_kafka_cluster.detroit_transit.id
 }
 
 output "kafka_cluster_name" {
-  description = "The name of the Kafka cluster"
-  value       = confluent_kafka_cluster.datagen_cluster.display_name
+  description = "Kafka cluster display name"
+  value       = confluent_kafka_cluster.detroit_transit.display_name
 }
 
 output "kafka_bootstrap_endpoint" {
-  description = "The bootstrap endpoint for the Kafka cluster"
-  value       = confluent_kafka_cluster.datagen_cluster.bootstrap_endpoint
+  description = "Kafka bootstrap servers (BOOTSTRAP_SERVERS for MCP / clients)"
+  value       = confluent_kafka_cluster.detroit_transit.bootstrap_endpoint
 }
 
 output "kafka_rest_endpoint" {
-  description = "The REST endpoint for the Kafka cluster"
-  value       = confluent_kafka_cluster.datagen_cluster.rest_endpoint
-}
-
-output "schema_registry_id" {
-  description = "The ID of the Schema Registry cluster"
-  value       = data.confluent_schema_registry_cluster.schema_registry.id
-}
-
-output "schema_registry_rest_endpoint" {
-  description = "The REST endpoint for Schema Registry"
-  value       = data.confluent_schema_registry_cluster.schema_registry.rest_endpoint
-}
-
-output "schema_registry_api_key" {
-  description = "The API key for Schema Registry"
-  value       = confluent_api_key.schema_registry_api_key.id
-  sensitive   = true
-}
-
-output "schema_registry_api_secret" {
-  description = "The API secret for Schema Registry"
-  value       = confluent_api_key.schema_registry_api_key.secret
-  sensitive   = true
+  description = "Kafka REST endpoint"
+  value       = confluent_kafka_cluster.detroit_transit.rest_endpoint
 }
 
 output "cluster_admin_api_key" {
-  description = "The API key for cluster admin"
-  value       = confluent_api_key.cluster_admin_api_key.id
+  description = "Cluster admin API key (KAFKA_API_KEY)"
+  value       = confluent_api_key.detroit_transit_admin.id
   sensitive   = true
 }
 
 output "cluster_admin_api_secret" {
-  description = "The API secret for cluster admin"
-  value       = confluent_api_key.cluster_admin_api_key.secret
+  description = "Cluster admin API secret (KAFKA_API_SECRET)"
+  value       = confluent_api_key.detroit_transit_admin.secret
   sensitive   = true
 }
 
+output "flink_compute_pool_id" {
+  description = "Flink compute pool ID (FLINK_COMPUTE_POOL_ID)"
+  value       = confluent_flink_compute_pool.detroit_transit.id
+}
+
+output "flink_compute_pool_name" {
+  description = "Flink compute pool display name"
+  value       = confluent_flink_compute_pool.detroit_transit.display_name
+}
+
 output "topic_names" {
-  description = "List of all created topic names"
-  value       = [for topic in confluent_kafka_topic.datagen_topics : topic.topic_name]
-}
-
-output "connector_names" {
-  description = "Map of template names to connector names"
-  value = {
-    for template, connector in confluent_connector.datagen_connectors :
-    template => connector.config_nonsensitive["name"]
-  }
-}
-
-output "connector_ids" {
-  description = "Map of template names to connector IDs"
-  value = {
-    for template, connector in confluent_connector.datagen_connectors :
-    template => connector.id
-  }
-}
-
-output "service_account_ids" {
-  description = "Map of template names to service account IDs"
-  value = {
-    for template, sa in confluent_service_account.connector_sa :
-    template => sa.id
-  }
+  description = "Detroit transit Kafka topic names"
+  value       = sort([for t in confluent_kafka_topic.detroit_transit : t.topic_name])
 }
 
 output "quick_start_info" {
-  description = "Quick start information for connecting to the cluster"
+  description = "Non-sensitive connection summary for agents and local tooling"
   value = {
-    bootstrap_servers = confluent_kafka_cluster.datagen_cluster.bootstrap_endpoint
-    schema_registry   = data.confluent_schema_registry_cluster.schema_registry.rest_endpoint
-    environment_id    = confluent_environment.data_mesh_env.id
-    cluster_id        = confluent_kafka_cluster.datagen_cluster.id
-    total_topics      = length(confluent_kafka_topic.datagen_topics)
-    total_connectors  = length(confluent_connector.datagen_connectors)
+    environment_id    = confluent_environment.detroit_transit.id
+    environment_name  = confluent_environment.detroit_transit.display_name
+    cluster_id        = confluent_kafka_cluster.detroit_transit.id
+    cluster_name      = confluent_kafka_cluster.detroit_transit.display_name
+    bootstrap_servers = confluent_kafka_cluster.detroit_transit.bootstrap_endpoint
+    flink_pool_id     = confluent_flink_compute_pool.detroit_transit.id
+    topics            = sort([for t in confluent_kafka_topic.detroit_transit : t.topic_name])
   }
 }

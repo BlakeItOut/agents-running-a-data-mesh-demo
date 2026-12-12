@@ -4,23 +4,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This repository demonstrates autonomous agents transforming raw, stream-based data into a product-oriented, discoverable data mesh. The demo creates a realistic "raw data mess" in Confluent Cloud with 37 different datagen connectors producing continuous sample data across multiple domains (financial, e-commerce, gaming, fleet management, etc.), which agents will analyze and organize into structured data products.
+This repository demonstrates autonomous agents transforming raw, stream-based data into a product-oriented, discoverable data mesh. Platform tooling for agents includes Confluent MCP (`.cursor/mcp.json`), skills under `.cursor/skills/` (Confluent workflows, vendored pstack, `verify-confluent`), and a Detroit-transit Terraform scaffold. Claims that infrastructure works must be proven with live checks (plan, CLI, or MCP) — see `VERIFICATION.md`.
 
 ## Architecture
 
 ### Infrastructure Layer (Terraform)
 
-The entire data environment is provisioned via Terraform in the `terraform/` directory:
+The Confluent environment is declared under `terraform/` (Detroit-transit themed):
 
-- **Environment & Cluster**: Creates a Confluent Cloud environment with Stream Governance (ESSENTIALS package) and a Standard Kafka cluster (required for RBAC support)
-- **37 Kafka Topics**: One per datagen template, with configurable partitions (default: 6) and retention (default: 7 days)
-- **Schema Registry**: Managed service with Avro schemas for all topics, integrated via Stream Governance
-- **Service Accounts**: 38 total (1 admin + 37 connector-specific), following principle of least privilege
-- **RBAC Model**: Uses Confluent Cloud RBAC instead of ACLs
-  - `CloudClusterAdmin` role for admin service account
-  - `DeveloperWrite` role for connector write access
-  - `DeveloperRead` role for connector monitoring
-- **37 Datagen Connectors**: Continuously generate sample data at configurable intervals (default: 1 message/second)
+- **Environment & Cluster**: `detroit-transit-mesh` with Stream Governance (ESSENTIALS) and Standard Kafka cluster `detroit-transit-cluster`
+- **Flink compute pool**: `detroit-transit-flink-pool` for SQL enrichment and Streaming Agents
+- **Topics**: `detroit.transit.raw.vehicle_positions`, `detroit.transit.enriched.vehicle_positions`, `detroit.transit.service_alerts`, `detroit.transit.data_products`
+- **Admin service account**: `CloudClusterAdmin` for topic management via Kafka REST
+- **Discipline**: `terraform plan` is the change gate; do not apply without a reviewed plan
 
 ### Terraform File Structure
 
