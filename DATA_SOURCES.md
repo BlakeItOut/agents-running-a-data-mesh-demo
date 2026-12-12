@@ -180,3 +180,17 @@ Education sources are **not** live streams. Best role: dimension tables for “s
 - NCES CCD files: https://nces.ed.gov/ccd/files.asp  
 - NCES EDGE APIs: https://data-nces.opendata.arcgis.com/pages/use-apis  
 - Urban Education Data Portal: https://educationdata.urban.org/documentation/
+
+---
+
+## Portal dimension loader endpoints (pinned)
+
+Exact ArcGIS Feature Layer URLs used by `tools/dimensions/` loaders (BACKLOG portal dimension loaders). Recorded 2026-12-12. Re-verify if portal layer IDs move ([RISK.md](RISK.md)).
+
+| Dimension | Portal dataset | Feature Layer URL |
+| --- | --- | --- |
+| **Schools** (Detroit Educational Institutions / Primary and Secondary Schools; CEPI `ENTITY_CODE`) | [Primary and Secondary Schools](https://data.detroitmi.gov/datasets/detroitmi::primary-and-secondary-schools) | `https://services2.arcgis.com/qvkbeam7Wirps6zC/arcgis/rest/services/Primary_and_Secondary_Schools/FeatureServer/0` |
+| **DDOT bus stops** | [DDOT Bus Stops](https://data.detroitmi.gov/datasets/detroitmi::ddot-bus-stops) | `https://services2.arcgis.com/qvkbeam7Wirps6zC/ArcGIS/rest/services/DDOT_Bus_Stops/FeatureServer/0` |
+| **Parcels** (current tax year spatial spine) | [Parcels (Current)](https://data.detroitmi.gov/datasets/detroitmi::parcels-current) | `https://services2.arcgis.com/qvkbeam7Wirps6zC/ArcGIS/rest/services/Parcels_Current/FeatureServer/0` |
+
+Normalized JSON snapshots land under `data/dimensions/` (`schools.json`, `bus_stops.json`, `parcels.json.gz`) with `source_service_url` and `retrieved_at` in each envelope.

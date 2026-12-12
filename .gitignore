@@ -27,6 +27,8 @@ agents/venv/
 agents/dry-run-output/
 agents/**/__pycache__/
 agents/**/*.pyc
+tools/**/__pycache__/
+tools/**/*.pyc
 
 # Local MCP / verification scratch (keep skill recipes; ignore captured evidence & local overrides)
 .cursor/mcp-confluent.local.yaml
