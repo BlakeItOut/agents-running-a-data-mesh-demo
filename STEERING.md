@@ -14,16 +14,16 @@ A resident or planner describes a question in plain language and gets a governed
 ## Budget envelope
 
 ```
-ENVELOPE_USD = TBD
+ENVELOPE_USD = 400
 ```
 
-Single pre-authorized spend envelope through the submission deadline **Sun Dec 13, 2026 11:59 PM PST**. Blake sets the number; fill the line above when known. Rules live in [BUDGET.md](BUDGET.md).
+Single pre-authorized spend envelope: **$400 against the Confluent Cloud account credit**, through the submission deadline **Sun Dec 13, 2026 11:59 PM PST**. Rules live in [BUDGET.md](BUDGET.md).
 
 **Eligible spend:** Confluent Cloud for this project only, within Terraform scaffold defaults from PR #33 (Standard cluster, Flink compute pool max 5 CFU, AWS us-east-1). Outside that scope → escalate.
 
 **Value test:** Spend only when it serves a [BACKLOG.md](BACKLOG.md) item on the critical path to submission. No speculative or nice-to-have resources.
 
-**Per-action cap:** A single action costing more than **20% of the envelope** escalates instead of proceeding.
+**Per-action cap:** A single action costing more than **20% of the envelope ($80)** escalates instead of proceeding.
 
 ## Principles
 
