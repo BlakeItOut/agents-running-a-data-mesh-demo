@@ -158,10 +158,13 @@ def create_statement(
     if get_code == 200:
         phase = _phase(get_body)
         print(f"exists: {name} phase={phase}", flush=True)
-        # Keep successful dim DDL (CREATE TABLE IF NOT EXISTS). Recreate views /
-        # materialized enrich (and anything FAILED/STOPPED) so SQL fixes apply.
-        is_dim = name.startswith("detroit-transit-dim-")
-        if is_dim and phase in TERMINAL_OK:
+        # Keep successful dim DDL / VIEW (IF NOT EXISTS). Recreate enrich and
+        # anything FAILED/STOPPED so SQL fixes apply. Do not DROP VIEW objects
+        # via statement churn when they already COMPLETED.
+        is_stable_ddl = name.startswith("detroit-transit-dim-") or name.endswith(
+            "-view"
+        )
+        if is_stable_ddl and phase in TERMINAL_OK:
             return phase, _detail(get_body)
         print(f"recreate: deleting {name} (phase={phase})", flush=True)
         delete_statement(
