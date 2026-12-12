@@ -33,7 +33,7 @@ Single pre-authorized spend envelope: **$400 against the Confluent Cloud account
 
 ## Revert-rate budget
 
-Definitions, event types, and live ledger: [REVERTS.md](REVERTS.md).
+Definitions, event types, and live ledger: [REVERTS.md](REVERTS.md). *(Landed via #75 — authoritative for revert policy.)*
 
 ```
 REVERT_RATE_BUDGET_ROLLING_7D = 0.10   # 10%
@@ -70,3 +70,5 @@ REVERT_RATE_BUDGET_ROLLING_7D = 0.10   # 10%
 ## How work proceeds
 
 See [CYCLES.md](CYCLES.md) for the agent cycle protocol, [BACKLOG.md](BACKLOG.md) for ordered work, [BUDGET.md](BUDGET.md) for the spend ledger, [REVERTS.md](REVERTS.md) for revert metrics and ledger, and [VERIFY.md](VERIFY.md) for the verification gate every PR must pass and report.
+
+Maintenance while builders run: [GARDENING.md](GARDENING.md) (gardeners report, groom, and flag — they do not merge feature code or delete surfaces). Event names for ops/feed/billing wake-ups defer to the events backbone ([events/DESIGN.md](events/DESIGN.md) / PR #76 when landed); revert-rate policy defers to [REVERTS.md](REVERTS.md) / #75.

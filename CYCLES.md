@@ -55,6 +55,10 @@ If the **rolling 7-day revert rate** exceeds **10%** ([STEERING.md](STEERING.md)
 - Rolling 7-day revert rate **> 10%**: auto-merge paused; escalate to Blake.
 - A builder never merges its own PR; a verifier-passed PR merges automatically (unless auto-merge is paused for revert-rate).
 
+## Gardening (maintenance)
+
+Always-on hygiene cycles (stale PRs, CYCLELOG compression, doc-drift, backlog grooming, maturity re-check, feed freshness, dead-surface flags) live in [GARDENING.md](GARDENING.md). Gardeners never merge feature code and never delete history or cloud resources — they report, groom, and flag. Latest sweep: [GARDENING_SWEEP_1.md](GARDENING_SWEEP_1.md).
+
 ## References
 
 - Mission and principles: [STEERING.md](STEERING.md)
@@ -62,3 +66,4 @@ If the **rolling 7-day revert rate** exceeds **10%** ([STEERING.md](STEERING.md)
 - Spend ledger: [BUDGET.md](BUDGET.md)
 - Revert metrics / ledger: [REVERTS.md](REVERTS.md)
 - Gate: [VERIFY.md](VERIFY.md)
+- Gardening force: [GARDENING.md](GARDENING.md)
