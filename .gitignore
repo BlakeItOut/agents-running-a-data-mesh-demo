@@ -29,9 +29,11 @@ agents/**/__pycache__/
 agents/**/*.pyc
 
 # Ingest services
+data/
 ingest/**/__pycache__/
 ingest/**/*.pyc
 ingest/**/.pytest_cache/
+ingest/**/tests/.tmp/
 ingest/**/venv/
 ingest/**/out/
 

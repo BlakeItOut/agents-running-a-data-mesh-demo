@@ -1,0 +1,3 @@
+# Open311 poller uses the Python standard library only.
+# Test extras (optional):
+# pytest>=8.0
