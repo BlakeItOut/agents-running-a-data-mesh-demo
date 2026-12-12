@@ -66,10 +66,16 @@ jobs:
       - name: Install Confluent CLI
         run: |
           set -euo pipefail
-          # Pin a known release — unpinned installer can fail resolving ''/latest in Actions.
-          curl -fsSL --http1.1 https://cnfl.io/cli | sh -s -- -b /usr/local/bin v4.84.0
+          # Direct GitHub release tarball — cnfl.io installer tag resolution is flaky in Actions.
+          CLI_VER=4.84.0
+          curl -fsSL -o /tmp/confluent.tgz \
+            "https://github.com/confluentinc/cli/releases/download/v${CLI_VER}/confluent_${CLI_VER}_linux_amd64.tar.gz"
+          mkdir -p /tmp/confluent-cli
+          tar -xzf /tmp/confluent.tgz -C /tmp/confluent-cli
+          sudo install -m 0755 /tmp/confluent-cli/confluent/confluent /usr/local/bin/confluent
+          rm -rf /tmp/confluent.tgz /tmp/confluent-cli
           confluent version
-          # Cloud API key/secret already in env — CLI uses them without interactive login.
+          # Cloud API key/secret already in job env — CLI uses them without interactive login.
 
       - name: Restore terraform-state artifact
         env:
