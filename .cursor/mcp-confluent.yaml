@@ -1,0 +1,49 @@
+# Confluent official MCP server config (confluentinc/mcp-confluent).
+# All secrets and endpoints are ${ENV_VAR} placeholders — never commit real values.
+# Supply values via your shell, a local .env (gitignored), or Cursor secrets.
+# See README "Confluent MCP credentials" and .env.example.
+
+server:
+  transports: [stdio]
+  log_level: "${LOG_LEVEL:-info}"
+
+connections:
+  detroit-transit:
+    type: direct
+    description: "Detroit transit Confluent Cloud connection (API-key placeholders)"
+
+    kafka:
+      bootstrap_servers: "${BOOTSTRAP_SERVERS}"
+      auth:
+        type: api_key
+        key: "${KAFKA_API_KEY}"
+        secret: "${KAFKA_API_SECRET}"
+      rest_endpoint: "${KAFKA_REST_ENDPOINT}"
+      cluster_id: "${KAFKA_CLUSTER_ID}"
+      env_id: "${KAFKA_ENV_ID}"
+
+    schema_registry:
+      endpoint: "${SCHEMA_REGISTRY_ENDPOINT}"
+      auth:
+        type: api_key
+        key: "${SCHEMA_REGISTRY_API_KEY}"
+        secret: "${SCHEMA_REGISTRY_API_SECRET}"
+
+    confluent_cloud:
+      endpoint: "${CONFLUENT_CLOUD_REST_ENDPOINT:-https://api.confluent.cloud}"
+      auth:
+        type: api_key
+        key: "${CONFLUENT_CLOUD_API_KEY}"
+        secret: "${CONFLUENT_CLOUD_API_SECRET}"
+
+    flink:
+      endpoint: "${FLINK_REST_ENDPOINT}"
+      auth:
+        type: api_key
+        key: "${FLINK_API_KEY}"
+        secret: "${FLINK_API_SECRET}"
+      organization_id: "${FLINK_ORG_ID}"
+      environment_id: "${FLINK_ENV_ID}"
+      compute_pool_id: "${FLINK_COMPUTE_POOL_ID}"
+      catalog_name: "${FLINK_CATALOG_NAME:-detroit-transit-mesh}"
+      database_name: "${FLINK_DATABASE_NAME:-detroit-transit-cluster}"

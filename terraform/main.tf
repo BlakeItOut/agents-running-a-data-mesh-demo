@@ -10,12 +10,12 @@ terraform {
 }
 
 provider "confluent" {
-  cloud_api_key    = var.confluent_cloud_api_key != "" ? var.confluent_cloud_api_key : null
-  cloud_api_secret = var.confluent_cloud_api_secret != "" ? var.confluent_cloud_api_secret : null
+  cloud_api_key    = var.confluent_cloud_api_key
+  cloud_api_secret = var.confluent_cloud_api_secret
 }
 
-# Create Confluent Cloud Environment with Stream Governance
-resource "confluent_environment" "data_mesh_env" {
+# Detroit transit Confluent Cloud environment (Stream Governance for Schema Registry / Flink catalog)
+resource "confluent_environment" "detroit_transit" {
   display_name = var.environment_name
 
   stream_governance {
@@ -27,8 +27,8 @@ resource "confluent_environment" "data_mesh_env" {
   }
 }
 
-# Create Standard Kafka Cluster with RBAC support
-resource "confluent_kafka_cluster" "datagen_cluster" {
+# Standard Kafka cluster (RBAC-capable) for Detroit transit streams
+resource "confluent_kafka_cluster" "detroit_transit" {
   display_name = var.cluster_name
   availability = var.cluster_availability
   cloud        = var.cloud_provider
@@ -37,7 +37,7 @@ resource "confluent_kafka_cluster" "datagen_cluster" {
   standard {}
 
   environment {
-    id = confluent_environment.data_mesh_env.id
+    id = confluent_environment.detroit_transit.id
   }
 
   lifecycle {
@@ -45,30 +45,29 @@ resource "confluent_kafka_cluster" "datagen_cluster" {
   }
 }
 
-# Create cluster admin service account
-resource "confluent_service_account" "cluster_admin" {
+# Cluster admin service account — used for topic management via Kafka REST
+resource "confluent_service_account" "detroit_transit_admin" {
   display_name = "${var.cluster_name}-admin"
-  description  = "Service account for cluster administration"
+  description  = "Admin service account for Detroit transit Kafka cluster"
 }
 
-# Create API key for cluster admin
-resource "confluent_api_key" "cluster_admin_api_key" {
+resource "confluent_api_key" "detroit_transit_admin" {
   display_name = "${var.cluster_name}-admin-api-key"
-  description  = "API Key for cluster admin service account"
+  description  = "API key for Detroit transit cluster admin"
 
   owner {
-    id          = confluent_service_account.cluster_admin.id
-    api_version = confluent_service_account.cluster_admin.api_version
-    kind        = confluent_service_account.cluster_admin.kind
+    id          = confluent_service_account.detroit_transit_admin.id
+    api_version = confluent_service_account.detroit_transit_admin.api_version
+    kind        = confluent_service_account.detroit_transit_admin.kind
   }
 
   managed_resource {
-    id          = confluent_kafka_cluster.datagen_cluster.id
-    api_version = confluent_kafka_cluster.datagen_cluster.api_version
-    kind        = confluent_kafka_cluster.datagen_cluster.kind
+    id          = confluent_kafka_cluster.detroit_transit.id
+    api_version = confluent_kafka_cluster.detroit_transit.api_version
+    kind        = confluent_kafka_cluster.detroit_transit.kind
 
     environment {
-      id = confluent_environment.data_mesh_env.id
+      id = confluent_environment.detroit_transit.id
     }
   }
 
@@ -77,9 +76,8 @@ resource "confluent_api_key" "cluster_admin_api_key" {
   }
 }
 
-# Grant CloudClusterAdmin role to admin service account
-resource "confluent_role_binding" "cluster_admin_binding" {
-  principal   = "User:${confluent_service_account.cluster_admin.id}"
+resource "confluent_role_binding" "detroit_transit_admin" {
+  principal   = "User:${confluent_service_account.detroit_transit_admin.id}"
   role_name   = "CloudClusterAdmin"
-  crn_pattern = confluent_kafka_cluster.datagen_cluster.rbac_crn
+  crn_pattern = confluent_kafka_cluster.detroit_transit.rbac_crn
 }
