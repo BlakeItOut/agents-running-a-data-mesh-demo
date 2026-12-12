@@ -38,4 +38,12 @@ Larger than a one-file change; do not weaken existing checks when implementing.
 15. **Terraform plan / declared↔actual in CI:** extend beyond `validate` — plan evidence and/or Confluent CLI read-back job aligned with [VERIFICATION.md](VERIFICATION.md).
 16. **`GATE.md`:** short canonical map of jobs ↔ scripts ↔ STEERING claims (audit currently substitutes [GATE_AUDIT.md](GATE_AUDIT.md) because `GATE.md` was missing).
 
+## Data verification mismatches (from [DATA_VERIFICATION.md](DATA_VERIFICATION.md) / PR #74)
+
+Appended after sibling BACKLOG restructure (#68/#69/#75); do not drop these audit findings.
+
+17. **Data verification mismatch:** ODCS/ODPS for Detroit Transit Live (raw + enriched vehicle positions) still missing — live DDOT GTFS-RT shape matches the poller (PR #42) but has no Bitol contract; see [DATA_VERIFICATION.md](DATA_VERIFICATION.md) §1. (Extends item 5 with audit evidence.)
+18. **Data verification mismatch:** PR #52’s “38 records on `detroit.transit.raw.vehicle_positions`” is **not** proven by GitHub Actions — `ingest-pollers` has **0** workflow runs (dispatch was 403); only an agent-VM watermark log showed `retained_messages=38`. Run `ingest-pollers` from Actions, keep the run URL + count-only logs as durable evidence ([DATA_VERIFICATION.md](DATA_VERIFICATION.md) §4).
+19. **Data verification mismatch:** Separate **produce emit count** from **topic retained watermark**, and capture a pre-produce baseline — PR #52 equated “38 produced” with `retained_messages=38` without a producer log line or empty-topic baseline ([DATA_VERIFICATION.md](DATA_VERIFICATION.md) §4).
+
 See [CYCLES.md](CYCLES.md).
