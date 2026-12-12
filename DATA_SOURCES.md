@@ -194,3 +194,11 @@ Exact ArcGIS Feature Layer URLs used by `tools/dimensions/` loaders (BACKLOG por
 | **Parcels** (current tax year spatial spine) | [Parcels (Current)](https://data.detroitmi.gov/datasets/detroitmi::parcels-current) | `https://services2.arcgis.com/qvkbeam7Wirps6zC/ArcGIS/rest/services/Parcels_Current/FeatureServer/0` |
 
 Normalized JSON snapshots land under `data/dimensions/` (`schools.json`, `bus_stops.json`, `parcels.json.gz`) with `source_service_url` and `retrieved_at` in each envelope.
+
+### Static GTFS dimension mirror (Flink enrichment)
+
+| Dimension | Canonical producer | Mirror used by `tools/dimensions/load_gtfs_static.py` |
+| --- | --- | --- |
+| DDOT `routes.txt` / `stops.txt` | `https://www.detroitmi.gov/Portals/0/docs/deptoftransportation/pdfs/ddot_gtfs.zip` (often Cloudflare 403 from datacenters) | Mobility Database **mdb-464** latest: `https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-michigan-detroit-department-of-transportation-ddot-gtfs-464.zip?alt=media` |
+
+Snapshots: `data/dimensions/gtfs_routes.json`, `data/dimensions/gtfs_stops.json`. Kafka compacted topics: `detroit.transit.dim.gtfs_routes`, `detroit.transit.dim.gtfs_stops`.

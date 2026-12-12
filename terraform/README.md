@@ -7,7 +7,8 @@ Declares the Confluent Cloud footprint for this contest track:
 | Environment (Stream Governance ESSENTIALS) | `detroit-transit-mesh` |
 | Kafka cluster (Standard, SINGLE_ZONE) | `detroit-transit-cluster` |
 | Flink compute pool (`max_cfu = 5`) | `detroit-transit-flink-pool` |
-| Topics | `detroit.transit.raw.vehicle_positions`, `detroit.transit.enriched.vehicle_positions`, `detroit.transit.service_alerts`, `detroit.transit.data_products` |
+| Topics | `detroit.transit.raw.vehicle_positions`, `detroit.transit.enriched.vehicle_positions`, `detroit.transit.service_alerts`, `detroit.transit.data_products`, `detroit.transit.dim.gtfs_routes`, `detroit.transit.dim.gtfs_stops` |
+| Flink statements (optional, default on) | Dim/stream DDL + continuous `detroit-transit-enrich-vehicle-positions` |
 
 Region default: **AWS `us-east-1`**. Credentials: organization-level **Cloud API Keys** via `CONFLUENT_CLOUD_API_KEY` / `CONFLUENT_CLOUD_API_SECRET` (or `TF_VAR_*`). Never commit secrets or `*.tfstate`.
 

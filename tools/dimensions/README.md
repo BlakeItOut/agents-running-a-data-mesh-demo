@@ -13,9 +13,13 @@ python3 load_schools.py
 python3 load_bus_stops.py
 python3 load_parcels.py          # full current-tax-year spine (~380k rows → .json.gz)
 # python3 load_parcels.py --limit 1000   # smoke test only
+python3 load_gtfs_static.py      # DDOT routes.txt + stops.txt (MDB mdb-464 mirror)
+python3 publish_gtfs_dims.py --dry-run
+# python3 publish_gtfs_dims.py         # needs Kafka creds → dim topics
 ```
 
-stdlib only — no extra pip packages.
+Portal loaders are stdlib only. GTFS static loader is also stdlib.
+`publish_gtfs_dims.py` needs `confluent-kafka` (same as the DDOT poller).
 
 ## Outputs
 
@@ -24,5 +28,6 @@ stdlib only — no extra pip packages.
 | `load_schools.py` | `data/dimensions/schools.json` | Primary and Secondary Schools (`ENTITY_CODE` = CEPI) |
 | `load_bus_stops.py` | `data/dimensions/bus_stops.json` | DDOT Bus Stops |
 | `load_parcels.py` | `data/dimensions/parcels.json.gz` | Parcels (Current) centroids |
+| `load_gtfs_static.py` | `gtfs_routes.json`, `gtfs_stops.json` | DDOT static GTFS (Mobility Database mdb-464) |
 
 Re-running a loader overwrites its snapshot path (idempotent refresh).

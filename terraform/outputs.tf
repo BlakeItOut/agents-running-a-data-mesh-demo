@@ -51,8 +51,21 @@ output "flink_compute_pool_name" {
 }
 
 output "topic_names" {
-  description = "Detroit transit Kafka topic names"
-  value       = sort([for t in confluent_kafka_topic.detroit_transit : t.topic_name])
+  description = "Detroit transit Kafka topic names (stream + dimension)"
+  value = sort(concat(
+    [for t in confluent_kafka_topic.detroit_transit : t.topic_name],
+    [for t in confluent_kafka_topic.detroit_dims : t.topic_name],
+  ))
+}
+
+output "flink_rest_endpoint" {
+  description = "Flink region REST endpoint"
+  value       = data.confluent_flink_region.main.rest_endpoint
+}
+
+output "flink_enrich_statement_name" {
+  description = "Continuous enrichment Flink statement name (empty when disabled)"
+  value       = var.enable_flink_statements ? confluent_flink_statement.enrich_vehicle_positions[0].statement_name : null
 }
 
 output "quick_start_info" {
@@ -64,6 +77,10 @@ output "quick_start_info" {
     cluster_name      = confluent_kafka_cluster.detroit_transit.display_name
     bootstrap_servers = confluent_kafka_cluster.detroit_transit.bootstrap_endpoint
     flink_pool_id     = confluent_flink_compute_pool.detroit_transit.id
-    topics            = sort([for t in confluent_kafka_topic.detroit_transit : t.topic_name])
+    flink_rest        = data.confluent_flink_region.main.rest_endpoint
+    topics = sort(concat(
+      [for t in confluent_kafka_topic.detroit_transit : t.topic_name],
+      [for t in confluent_kafka_topic.detroit_dims : t.topic_name],
+    ))
   }
 }

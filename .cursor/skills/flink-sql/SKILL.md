@@ -54,11 +54,13 @@ Exact `WITH` options depend on Schema Registry subjects once schemas are registe
 ## Enrichment pattern
 
 1. **Read** raw vehicle positions (and optionally service alerts).
-2. **Enrich** with route/stop context, geofences, or alert joins in Flink SQL.
+2. **Enrich** with static GTFS routes/stops (`detroit.transit.dim.gtfs_*`) via processing-time temporal joins — see `flink/sql/03_enrich_vehicle_positions.sql`.
 3. **Write** to `detroit.transit.enriched.vehicle_positions`.
 4. Publish governed products to `detroit.transit.data_products` (stable contracts only).
 
-Keep enrichment **idempotent** and watermark-aware. Prefer explicit column lists over `SELECT *` in sinks.
+Service alerts: prefer the DDOT poller → `detroit.transit.service_alerts` path (scaffold); do not dual-write with Flink.
+
+Keep enrichment **idempotent** and watermark-aware. Prefer explicit column lists over `SELECT *` in sinks. Durable SQL lives under `flink/sql/`; Terraform deploys statements when `enable_flink_statements=true`.
 
 ## Statement hygiene
 
