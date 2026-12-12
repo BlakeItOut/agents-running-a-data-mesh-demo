@@ -1,0 +1,71 @@
+{
+  "source": "mock",
+  "schema_note": "Placeholder Stream Lineage / trust view. Nodes map to planned Kafka topics and pollers; replace with Confluent Stream Lineage export or MCP read-back for submission screenshots.",
+  "generated_at": "2026-12-12T01:10:00Z",
+  "trust": {
+    "overall": "mock",
+    "contracts": "pending",
+    "freshness_sla_seconds": 60,
+    "notes": "Illustrative until C1–C5; panel labeled MOCK."
+  },
+  "nodes": [
+    {
+      "id": "ddot-poller",
+      "label": "DDOT GTFS-RT poller",
+      "kind": "source",
+      "trust": "keyless public feed"
+    },
+    {
+      "id": "open311-poller",
+      "label": "Open311 agency 507",
+      "kind": "source",
+      "trust": "keyless public API"
+    },
+    {
+      "id": "portal-dims",
+      "label": "Portal ArcGIS dims",
+      "kind": "source",
+      "trust": "SCD / daily"
+    },
+    {
+      "id": "raw-vehicles",
+      "label": "detroit.transit.raw.vehicle_positions",
+      "kind": "topic",
+      "trust": "awaiting ingest"
+    },
+    {
+      "id": "enriched-vehicles",
+      "label": "detroit.transit.enriched.vehicle_positions",
+      "kind": "topic",
+      "trust": "awaiting Flink"
+    },
+    {
+      "id": "data-products",
+      "label": "detroit.transit.data_products",
+      "kind": "topic",
+      "trust": "awaiting contracts"
+    },
+    {
+      "id": "opportunity-scan",
+      "label": "Opportunity Scan ranks",
+      "kind": "product",
+      "trust": "mock ranks"
+    },
+    {
+      "id": "ui",
+      "label": "Opportunity Scan UI",
+      "kind": "consumer",
+      "trust": "mock files"
+    }
+  ],
+  "edges": [
+    { "from": "ddot-poller", "to": "raw-vehicles", "via": "HTTP poll → Kafka" },
+    { "from": "portal-dims", "to": "enriched-vehicles", "via": "Flink dim join" },
+    { "from": "raw-vehicles", "to": "enriched-vehicles", "via": "Flink enrich" },
+    { "from": "open311-poller", "to": "opportunity-scan", "via": "civic context" },
+    { "from": "enriched-vehicles", "to": "data-products", "via": "governed ports" },
+    { "from": "enriched-vehicles", "to": "opportunity-scan", "via": "composite score" },
+    { "from": "data-products", "to": "ui", "via": "future live bind" },
+    { "from": "opportunity-scan", "to": "ui", "via": "ranked feed" }
+  ]
+}

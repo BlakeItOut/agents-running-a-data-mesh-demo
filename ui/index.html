@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Detroit Opportunity Scan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="prompt-bar" role="banner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div class="brand-text">
+          <p class="brand-name">Detroit Opportunity Scan</p>
+          <p class="brand-sub">prompt → data product · <span class="mock-pill">MOCK DATA</span></p>
+        </div>
+      </div>
+      <form id="prompt-form" class="prompt-form" autocomplete="off">
+        <label class="sr-only" for="prompt-input">Describe an opportunity question</label>
+        <input
+          id="prompt-input"
+          name="prompt"
+          type="text"
+          placeholder="Where should Detroit clear blight before the next school week?"
+        />
+        <button type="submit">Scan</button>
+      </form>
+      <button type="button" id="lineage-toggle" class="ghost-btn" aria-expanded="false" aria-controls="lineage-panel">
+        Lineage / Trust
+      </button>
+    </header>
+
+    <main class="workspace">
+      <section class="zone map-zone" aria-labelledby="map-heading">
+        <div class="zone-head">
+          <h1 id="map-heading">Live map</h1>
+          <p class="zone-note">Placeholder map · layered pins from mock ingest shapes</p>
+        </div>
+        <div class="layer-toggles" id="layer-toggles" role="group" aria-label="Map layers"></div>
+        <div class="map-shell">
+          <svg id="map-svg" viewBox="0 0 640 520" role="img" aria-label="Detroit map with layered pins">
+            <defs>
+              <linearGradient id="mapWash" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#d8e4ea" />
+                <stop offset="55%" stop-color="#eef3f5" />
+                <stop offset="100%" stop-color="#c9d8c4" />
+              </linearGradient>
+              <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+                <feGaussianBlur stdDeviation="2.2" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+            <rect class="map-bg" width="640" height="520" rx="0" fill="url(#mapWash)" />
+            <g id="detroit-outline" class="city-outline"></g>
+            <g id="map-corridors" class="corridor-lines"></g>
+            <g id="map-pins"></g>
+          </svg>
+          <aside class="map-tooltip" id="map-tooltip" hidden></aside>
+        </div>
+        <ul class="map-legend" id="map-legend"></ul>
+      </section>
+
+      <section class="zone board-zone" aria-labelledby="board-heading">
+        <div class="zone-head">
+          <h2 id="board-heading">Current state</h2>
+          <p class="zone-note">One row per corridor / school cluster</p>
+        </div>
+        <div class="board-table-wrap">
+          <table class="board-table">
+            <thead>
+              <tr>
+                <th scope="col">Cluster</th>
+                <th scope="col">Corridor</th>
+                <th scope="col">Score</th>
+                <th scope="col">Signals</th>
+              </tr>
+            </thead>
+            <tbody id="board-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="zone feed-zone" aria-labelledby="feed-heading">
+        <div class="zone-head">
+          <h2 id="feed-heading">Ranked opportunities</h2>
+          <p class="zone-note">Agent cards with evidence · approve or dismiss</p>
+        </div>
+        <div id="feed-list" class="feed-list"></div>
+      </section>
+    </main>
+
+    <aside id="lineage-panel" class="lineage-panel" hidden>
+      <div class="lineage-head">
+        <div>
+          <h2>Lineage / Trust</h2>
+          <p class="zone-note">Placeholder Stream Lineage view — swap for Confluent Lineage when live</p>
+        </div>
+        <button type="button" id="lineage-close" class="ghost-btn">Close</button>
+      </div>
+      <div class="lineage-body">
+        <div id="trust-summary" class="trust-summary"></div>
+        <div id="lineage-graph" class="lineage-graph"></div>
+      </div>
+    </aside>
+
+    <div id="prompt-toast" class="prompt-toast" role="status" aria-live="polite" hidden></div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

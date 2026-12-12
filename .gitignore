@@ -34,8 +34,8 @@ tools/**/*.pyc
 **/__pycache__/
 **/*.pyc
 
-# Ingest services
-data/
+# Ingest services (poller FileSink output at repo root only — keep ui/data/ tracked)
+/data/
 ingest/**/__pycache__/
 ingest/**/*.pyc
 ingest/**/.pytest_cache/
