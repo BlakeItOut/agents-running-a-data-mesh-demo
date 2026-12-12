@@ -122,7 +122,8 @@ function pinTitle(layer, record) {
 
 function pinDetail(layer, record) {
   if (layer === "buses") {
-    return `${record.current_status || "IN_TRANSIT"} · ${Number(record.speed_mps || 0).toFixed(1)} m/s`;
+    const speed = record.speed ?? record.speed_mps ?? 0;
+    return `${record.current_status || "IN_TRANSIT"} · ${Number(speed).toFixed(1)} m/s`;
   }
   if (layer === "schools") return `${record.school_type} · ${record.operator || ""}`;
   if (layer === "civic") return record.address || record.description || "";
@@ -151,7 +152,7 @@ export function renderMapPins(datasets, activeLayers) {
     {
       id: "civic",
       records: datasets.open311.records || [],
-      lon: (r) => r.long,
+      lon: (r) => (typeof r.lon === "number" ? r.lon : r.long),
       lat: (r) => r.lat,
     },
     {

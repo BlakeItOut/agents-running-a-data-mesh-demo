@@ -1,0 +1,5 @@
+# DDOT GTFS-Realtime poller
+gtfs-realtime-bindings>=1.0.0,<4
+urllib3>=2.0.0,<3
+# Optional: only required when --sink kafka
+confluent-kafka>=2.3.0,<3

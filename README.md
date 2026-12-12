@@ -7,11 +7,25 @@ This repository equips Cursor / Grok Build agents with first-class Confluent too
 ## What's Inside
 
 - **Detroit-transit Terraform scaffold** — environment, Kafka cluster, Flink compute pool, and topics (raw/enriched vehicle positions, service alerts, data products)
+- **DDOT GTFS-Realtime poller** — keyless protobuf ingest for vehicles / trips / alerts with stdout, file, or Kafka sinks (`ingest/ddot_gtfsrt/`)
 - **Detroit Opportunity Scan UI** — one-screen scaffold (map, current-state board, ranked feed, prompt bar) on mock ingest-shaped JSON; run with `./ui/serve.sh` (see [ui/README.md](ui/README.md))
 - **Confluent MCP + agent skills** — official `mcp-confluent` config, CLI/Terraform/Flink/Streaming Agents skills, vendored [pstack](https://github.com/cursor/plugins/tree/main/pstack), and `verify-confluent`
 - **Autonomous Agent Pipeline** (under `agents/`) that discovers, analyzes, refines, evaluates, and implements data products
 - **Human-in-the-Loop Workflows** for refinement and approval at key decision points
 - **Verification** — Terraform plan (declared) vs Confluent CLI/MCP (actual); see [VERIFICATION.md](VERIFICATION.md)
+
+## DDOT GTFS-Realtime poller
+
+Poll DDOT's public GTFS-RT feeds, decode protobuf, and emit normalized JSON for the Terraform topic names (`detroit.transit.raw.vehicle_positions`, `detroit.transit.service_alerts`). Works with a file/stdout sink before the cluster exists.
+
+```bash
+cd ingest/ddot_gtfsrt
+python3 -m pip install -r requirements-dev.txt
+python3 -m ddot_gtfsrt --once --sink stdout          # one-shot JSON Lines
+python3 -m pytest                                    # fixture-based unit tests
+```
+
+Continuous file sink (default 30s interval) and Kafka wiring are documented in [ingest/ddot_gtfsrt/README.md](ingest/ddot_gtfsrt/README.md).
 
 ## Quick Start
 
