@@ -7,14 +7,15 @@
 | **main SHA** | `c2bc2be` (`Log live Flink enrich RUNNING after deploy 48986857055 (#67)`) |
 | **Deadline** | Sun Dec 13, 2026 11:59 PM PST (~30h remaining at sweep time) |
 | **Gardener posture** | Report / groom / flag only — no feature merges, no deletes |
+| **Doctrine note** | Ran under pre-compression idle threshold (**>12h**). [GARDENING.md](GARDENING.md) now compresses to **>30 minutes** idle, hourly doc/backlog, merge-triggered maturity, and `dataquality.*` consumption — apply that on sweep 2+. |
 
 BACKLOG items opened or reshaped by this sweep are listed under [§ Backlog deltas](#backlog-deltas) and applied in [BACKLOG.md](BACKLOG.md).
 
 ---
 
-## 1. Stale-PR sweep (`event.pr.idle_12h`)
+## 1. Stale-PR sweep (`github.pr.idle` — then `event.pr.idle_12h`)
 
-Open PRs at sweep time: **12**. Idle >12h: **10**. Fresh: **#68**, **#69**.
+Open PRs at sweep time: **12**. Idle >12h (doctrine at sweep time): **10**. Fresh: **#68**, **#69**. Under the compressed **30m** rule, nearly every open PR except brand-new heads would be stale — re-run on sweep 2.
 
 | PR | Idle | Title | Recommendation |
 | ---: | ---: | --- | --- |
@@ -33,7 +34,7 @@ Open PRs at sweep time: **12**. Idle >12h: **10**. Fresh: **#68**, **#69**.
 
 **Evidence:** `gh pr list` / GitHub API `updated_at` vs 2026-12-12T15:30Z UTC.
 
-Gardeners did **not** post live PR comments in this first sweep (findings live here). Follow-up automation should emit the status/close text onto each idle PR under trigger `event.pr.idle_12h`.
+Gardeners did **not** post live PR comments in this first sweep (findings live here). Follow-up automation should emit `gardening.findings.stale_pr` / status-close text onto each idle PR under `github.pr.idle` (**30m** threshold going forward).
 
 ---
 
@@ -100,6 +101,8 @@ See updated [BACKLOG.md](BACKLOG.md).
 ---
 
 ## 6. Feed-freshness watch
+
+**Doctrine update:** later sweeps consume `dataquality.*` from the events backbone rather than owning HTTP polls. This sweep still used direct checks because the backbone was not yet the gardener primary tool.
 
 ### Public feeds (2026-12-12T15:30Z)
 
