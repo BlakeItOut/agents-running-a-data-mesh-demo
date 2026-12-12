@@ -9,6 +9,7 @@ This repository equips Cursor / Grok Build agents with first-class Confluent too
 - **Detroit-transit Terraform scaffold** — environment, Kafka cluster, Flink compute pool, and topics (raw/enriched vehicle positions, service alerts, data products)
 - **DDOT GTFS-Realtime poller** — keyless protobuf ingest for vehicles / trips / alerts with stdout, file, or Kafka sinks (`ingest/ddot_gtfsrt/`)
 - **Confluent MCP + agent skills** — official `mcp-confluent` config, CLI/Terraform/Flink/Streaming Agents skills, vendored [pstack](https://github.com/cursor/plugins/tree/main/pstack), and `verify-confluent`
+- **Bitol ODPS/ODCS data product standards** — manifests and contracts as the shared language for prompt-to-product ([data-products/](data-products/README.md))
 - **Autonomous Agent Pipeline** (under `agents/`) that discovers, analyzes, refines, evaluates, and implements data products
 - **Human-in-the-Loop Workflows** for refinement and approval at key decision points
 - **Verification** — Terraform plan (declared) vs Confluent CLI/MCP (actual); see [VERIFICATION.md](VERIFICATION.md)
@@ -113,6 +114,7 @@ See [Architecture Documentation](docs/agents/ARCHITECTURE.md) for detailed flow 
 ### Project Information
 - [Vision and Status](docs/project/VISION_AND_STATUS.md) - Complete project vision and current progress
 - [Architecture](docs/agents/ARCHITECTURE.md) - Technical architecture and flow diagrams
+- [Data Products (ODPS/ODCS)](data-products/README.md) - Bitol standards, templates, and examples
 
 ### Historical
 - [Initial Specification](docs/historical/INITIAL_SPEC.md) - Original project spec

@@ -1,0 +1,145 @@
+# Annotated ODCS v3.x template — streaming output port (Kafka event stream)
+# Spec: https://bitol-io.github.io/open-data-contract-standard/v3.2.0/
+# Validate against: schema/odcs-json-schema-v3.2.0.json (bitol-io/open-data-contract-standard)
+#
+# Bind this contract from an ODPS outputPort via contractId == id below.
+# physicalType: topic + servers[].type: kafka is the Confluent streaming pattern.
+
+# --- Fundamentals ---
+apiVersion: v3.2.0
+kind: DataContract
+
+id: 00000000-0000-4000-8000-000000000020          # referenced by ODPS outputPorts[].contractId
+name: ${CONTRACT_NAME}                            # e.g. Enriched Vehicle Positions Stream
+version: 1.0.0
+status: draft                                     # draft | active | deprecated | …
+domain: ${DOMAIN}
+dataProduct: ${DATA_PRODUCT_NAME}                 # owning product display name
+tenant: ${TENANT}
+
+description:
+  purpose: >
+    ${PURPOSE}  # contract for one streaming dataset / topic
+  limitations: >
+    ${LIMITATIONS}
+  usage: >
+    Subscribe with a streaming consumer or Flink table; honor Schema Registry
+    compatibility and the SLA properties below.
+
+tags:
+  - streaming
+  - kafka
+  - event-stream
+
+# --- Servers: where the dataset is physically served ---
+servers:
+  - server: confluent-kafka
+    type: kafka
+    environment: ${ENV}                             # e.g. prod | staging | dev
+    host: ${KAFKA_BOOTSTRAP}                        # e.g. pkc-xxxxx.region.aws.confluent.cloud:9092
+    format: avro                                    # avro | json | protobuf | …
+    description: Confluent Cloud Kafka cluster for this output port
+    # customProperties:
+    #   - property: schemaRegistryUrl
+    #     value: ${SCHEMA_REGISTRY_URL}
+    #     vendor: confluent
+
+# --- Schema: one object with physicalType topic for an event stream ---
+schema:
+  - name: ${EVENT_NAME}                             # logical object name
+    physicalName: ${KAFKA_TOPIC}                    # Kafka topic name
+    logicalType: object
+    physicalType: topic
+    businessName: ${BUSINESS_NAME}
+    description: >
+      Event payload for ${EVENT_NAME}. Keys and partitioning should be documented
+      in customProperties when relevant.
+    dataGranularityDescription: One event per ${GRAIN} (e.g. vehicle update)
+    tags:
+      - event
+    properties:
+      - name: event_id
+        businessName: Event identifier
+        logicalType: string
+        physicalType: string
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        description: Unique id for this event instance
+        criticalDataElement: true
+        classification: public
+      - name: event_ts
+        businessName: Event timestamp
+        logicalType: timestamp
+        physicalType: long                          # e.g. epoch millis; adjust to your serde
+        required: true
+        description: Time the event occurred (UTC)
+        criticalDataElement: true
+        classification: public
+        # logicalTypeOptions:
+        #   format: "yyyy-MM-dd'T'HH:mm:ss.SSSZ"
+      - name: entity_id
+        businessName: Entity identifier
+        logicalType: string
+        physicalType: string
+        required: true
+        description: Business key of the entity this event describes
+        classification: public
+      # Add domain-specific fields below; keep required/critical flags intentional.
+      # - name: ${FIELD}
+      #   logicalType: string | integer | number | boolean | …
+      #   physicalType: ${PHYSICAL}
+      #   required: false
+    quality:
+      - type: library
+        metric: nullValues
+        mustBe: 0
+        dimension: completeness
+        severity: error
+        businessImpact: operational
+        description: Critical fields must not be null
+      # Library metrics allowed by ODCS: nullValues | missingValues | invalidValues |
+      # duplicateValues | rowCount. Streaming freshness belongs in slaProperties.latency.
+
+# --- SLA (streaming-oriented examples) ---
+slaProperties:
+  - id: latency
+    property: latency
+    value: 5
+    unit: s                                         # seconds for near-real-time streams
+    element: ${EVENT_NAME}.event_ts
+    driver: operational
+    description: Max acceptable publish latency from source event to this topic
+  - id: retention
+    property: retention
+    value: 7
+    unit: d
+    description: Kafka topic retention for this contract
+  - id: availability
+    property: generalAvailability
+    value: "2026-01-01T00:00:00Z"
+    description: When this contract became (or will become) generally available
+
+# --- Ownership ---
+team:
+  name: ${TEAM_NAME}
+  description: Contract owners (usually same domain team as the ODPS product)
+  members:
+    - username: owner@example.com
+      name: ${OWNER_NAME}
+      role: owner
+      dateIn: "2026-01-01"
+
+support:
+  - channel: "#data-products"
+    tool: slack
+    url: https://slack.example.com/archives/C00000000
+    scope: interactive
+
+# Optional access roles (platform-specific)
+# roles:
+#   - role: stream_reader
+#     access: read
+#     firstLevelApprovers: Data Product Owner
+
+contractCreatedTs: "2026-01-01T00:00:00Z"
