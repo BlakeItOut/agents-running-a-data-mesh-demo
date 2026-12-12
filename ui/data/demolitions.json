@@ -1,0 +1,54 @@
+{
+  "source": "mock",
+  "layer": "Demolition_Pipeline",
+  "producer": "portal_dimension_loader",
+  "schema_note": "Mirrors City of Detroit open-data demolition / blight-removal pipeline parcels used as Opportunity Scan enrichment (PLAN could-have). Replace with ArcGIS FeatureServer export when wired.",
+  "generated_at": "2026-12-12T01:10:00Z",
+  "records": [
+    {
+      "parcel_id": "16004567.001",
+      "address": "4821 Tireman Ave, Detroit, MI 48204",
+      "status": "scheduled",
+      "program": "Hardest Hit Fund",
+      "planned_date": "2026-12-18",
+      "latitude": 42.3489,
+      "longitude": -83.1456
+    },
+    {
+      "parcel_id": "13007812.004",
+      "address": "9120 Kercheval Ave, Detroit, MI 48214",
+      "status": "in_pipeline",
+      "program": "DLBA Demo",
+      "planned_date": "2027-01-09",
+      "latitude": 42.3621,
+      "longitude": -82.9914
+    },
+    {
+      "parcel_id": "22003119.002",
+      "address": "15720 Grand River Ave, Detroit, MI 48227",
+      "status": "scheduled",
+      "program": "Hardest Hit Fund",
+      "planned_date": "2026-12-22",
+      "latitude": 42.3964,
+      "longitude": -83.1988
+    },
+    {
+      "parcel_id": "09005440.007",
+      "address": "3401 Riopelle St, Detroit, MI 48207",
+      "status": "notice_issued",
+      "program": "City Demo",
+      "planned_date": "2027-02-01",
+      "latitude": 42.3468,
+      "longitude": -83.0312
+    },
+    {
+      "parcel_id": "18009901.003",
+      "address": "11844 E Outer Dr, Detroit, MI 48224",
+      "status": "in_pipeline",
+      "program": "DLBA Demo",
+      "planned_date": "2027-01-20",
+      "latitude": 42.4126,
+      "longitude": -82.9478
+    }
+  ]
+}

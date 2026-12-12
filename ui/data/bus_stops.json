@@ -1,0 +1,65 @@
+{
+  "source": "mock",
+  "layer": "DDOT_Bus_Stops",
+  "producer": "portal_dimension_loader",
+  "schema_note": "Mirrors ArcGIS DDOT bus-stop dimension loader output (BACKLOG #3). Coordinates are WGS84.",
+  "generated_at": "2026-12-12T01:10:00Z",
+  "records": [
+    {
+      "stop_id": "1102",
+      "stop_name": "Woodward & Warren",
+      "route_ids": ["4"],
+      "latitude": 42.3578,
+      "longitude": -83.0661
+    },
+    {
+      "stop_id": "8215",
+      "stop_name": "Dexter & Davison",
+      "route_ids": ["16"],
+      "latitude": 42.3914,
+      "longitude": -83.1092
+    },
+    {
+      "stop_id": "3019",
+      "stop_name": "Grand River & Trumbull",
+      "route_ids": ["3"],
+      "latitude": 42.3375,
+      "longitude": -83.0728
+    },
+    {
+      "stop_id": "4805",
+      "stop_name": "Van Dyke & Canfield",
+      "route_ids": ["48"],
+      "latitude": 42.3601,
+      "longitude": -83.0094
+    },
+    {
+      "stop_id": "5314",
+      "stop_name": "MLK & Cass",
+      "route_ids": ["53"],
+      "latitude": 42.3312,
+      "longitude": -83.0559
+    },
+    {
+      "stop_id": "7033",
+      "stop_name": "Seven Mile & Livernois",
+      "route_ids": ["7"],
+      "latitude": 42.4338,
+      "longitude": -83.1402
+    },
+    {
+      "stop_id": "1708",
+      "stop_name": "Eight Mile & Gratiot",
+      "route_ids": ["17"],
+      "latitude": 42.4455,
+      "longitude": -83.0201
+    },
+    {
+      "stop_id": "2911",
+      "stop_name": "Linwood & Clairmount",
+      "route_ids": ["29"],
+      "latitude": 42.3846,
+      "longitude": -83.1004
+    }
+  ]
+}

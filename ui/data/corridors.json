@@ -1,0 +1,92 @@
+{
+  "source": "mock",
+  "product": "detroit.opportunity.scan.corridor_scores",
+  "schema_note": "Composite current-state board rows: one per corridor / school cluster. Scores are mock until Flink Opportunity Scan (C7) lands.",
+  "generated_at": "2026-12-12T01:10:00Z",
+  "records": [
+    {
+      "id": "woodward-midtown",
+      "name": "Woodward / Midtown",
+      "corridor": "Woodward (Route 4)",
+      "school_cluster": "Cass Tech · DSA · WSU",
+      "opportunity_score": 91,
+      "transit_score": 94,
+      "civic_pressure": 62,
+      "demo_pressure": 28,
+      "open_311_nearby": 2,
+      "vehicles_nearby": 2,
+      "schools_nearby": 3,
+      "summary": "High transit density near major schools; sidewalk and lighting 311 pressure."
+    },
+    {
+      "id": "van-dyke-eastside",
+      "name": "Van Dyke / Eastside",
+      "corridor": "Van Dyke (Route 48)",
+      "school_cluster": "MLK Senior High",
+      "opportunity_score": 84,
+      "transit_score": 78,
+      "civic_pressure": 71,
+      "demo_pressure": 55,
+      "open_311_nearby": 2,
+      "vehicles_nearby": 1,
+      "schools_nearby": 1,
+      "summary": "Strong school access; street-light and dump-site signals near demo parcels."
+    },
+    {
+      "id": "grand-river-northwest",
+      "name": "Grand River / Northwest",
+      "corridor": "Grand River (Route 3)",
+      "school_cluster": "Mark Twain K-8",
+      "opportunity_score": 76,
+      "transit_score": 72,
+      "civic_pressure": 58,
+      "demo_pressure": 64,
+      "open_311_nearby": 1,
+      "vehicles_nearby": 1,
+      "schools_nearby": 1,
+      "summary": "Corridor has scheduled demolitions that could unlock safer walk sheds."
+    },
+    {
+      "id": "seven-mile-north",
+      "name": "Seven Mile / North End",
+      "corridor": "Seven Mile (Route 7)",
+      "school_cluster": "Renaissance High",
+      "opportunity_score": 69,
+      "transit_score": 81,
+      "civic_pressure": 44,
+      "demo_pressure": 41,
+      "open_311_nearby": 0,
+      "vehicles_nearby": 1,
+      "schools_nearby": 1,
+      "summary": "Reliable RT coverage; lower civic volume in the mock window."
+    },
+    {
+      "id": "east-english-village",
+      "name": "East English Village",
+      "corridor": "Eight Mile / Gratiot edge",
+      "school_cluster": "EEV Prep · Wright Academy",
+      "opportunity_score": 73,
+      "transit_score": 66,
+      "civic_pressure": 39,
+      "demo_pressure": 48,
+      "open_311_nearby": 0,
+      "vehicles_nearby": 1,
+      "schools_nearby": 2,
+      "summary": "School cluster with moderate transit reach; demo pipeline nearby."
+    },
+    {
+      "id": "tireman-southwest",
+      "name": "Tireman / Southwest",
+      "corridor": "Dexter / Tireman edge",
+      "school_cluster": "Neighborhood K-8 catchment",
+      "opportunity_score": 88,
+      "transit_score": 70,
+      "civic_pressure": 86,
+      "demo_pressure": 72,
+      "open_311_nearby": 2,
+      "vehicles_nearby": 1,
+      "schools_nearby": 0,
+      "summary": "Highest civic + demo co-occurrence; candidate for what-if clearance scenario."
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "source": "mock",
+  "topic": "detroit.transit.raw.vehicle_positions",
+  "producer": "ddot_gtfs_rt_poller",
+  "schema_note": "Mirrors decoded GTFS-RT VehiclePosition fields written by the DDOT poller (BACKLOG #2). Swap this file for a live topic export without changing UI field names.",
+  "generated_at": "2026-12-12T01:10:00Z",
+  "records": [
+    {
+      "vehicle_id": "DDOT-1042",
+      "trip_id": "t-16001",
+      "route_id": "16",
+      "route_name": "Dexter",
+      "latitude": 42.3514,
+      "longitude": -83.0732,
+      "bearing": 182.0,
+      "speed_mps": 6.2,
+      "current_status": "IN_TRANSIT_TO",
+      "stop_id": "8215",
+      "event_ts": "2026-12-12T01:09:42Z"
+    },
+    {
+      "vehicle_id": "DDOT-1188",
+      "trip_id": "t-04012",
+      "route_id": "4",
+      "route_name": "Woodward",
+      "latitude": 42.3681,
+      "longitude": -83.0668,
+      "bearing": 8.0,
+      "speed_mps": 9.1,
+      "current_status": "IN_TRANSIT_TO",
+      "stop_id": "1102",
+      "event_ts": "2026-12-12T01:09:51Z"
+    },
+    {
+      "vehicle_id": "DDOT-2210",
+      "trip_id": "t-07033",
+      "route_id": "7",
+      "route_name": "Seven Mile",
+      "latitude": 42.4336,
+      "longitude": -83.1214,
+      "bearing": 270.0,
+      "speed_mps": 11.4,
+      "current_status": "STOPPED_AT",
+      "stop_id": "7033",
+      "event_ts": "2026-12-12T01:09:33Z"
+    },
+    {
+      "vehicle_id": "DDOT-0931",
+      "trip_id": "t-17008",
+      "route_id": "17",
+      "route_name": "Eight Mile",
+      "latitude": 42.4452,
+      "longitude": -83.0418,
+      "bearing": 90.0,
+      "speed_mps": 7.8,
+      "current_status": "IN_TRANSIT_TO",
+      "stop_id": "1708",
+      "event_ts": "2026-12-12T01:09:47Z"
+    },
+    {
+      "vehicle_id": "DDOT-1455",
+      "trip_id": "t-29021",
+      "route_id": "29",
+      "route_name": "Linwood",
+      "latitude": 42.3802,
+      "longitude": -83.0975,
+      "bearing": 175.0,
+      "speed_mps": 5.4,
+      "current_status": "IN_TRANSIT_TO",
+      "stop_id": "2911",
+      "event_ts": "2026-12-12T01:09:55Z"
+    },
+    {
+      "vehicle_id": "DDOT-1672",
+      "trip_id": "t-03019",
+      "route_id": "3",
+      "route_name": "Grand River",
+      "latitude": 42.3418,
+      "longitude": -83.1186,
+      "bearing": 225.0,
+      "speed_mps": 8.0,
+      "current_status": "IN_TRANSIT_TO",
+      "stop_id": "3019",
+      "event_ts": "2026-12-12T01:09:40Z"
+    },
+    {
+      "vehicle_id": "DDOT-2004",
+      "trip_id": "t-48005",
+      "route_id": "48",
+      "route_name": "Van Dyke",
+      "latitude": 42.3924,
+      "longitude": -83.0112,
+      "bearing": 0.0,
+      "speed_mps": 4.6,
+      "current_status": "STOPPED_AT",
+      "stop_id": "4805",
+      "event_ts": "2026-12-12T01:09:28Z"
+    },
+    {
+      "vehicle_id": "DDOT-0817",
+      "trip_id": "t-53014",
+      "route_id": "53",
+      "route_name": "MLK",
+      "latitude": 42.3296,
+      "longitude": -83.0521,
+      "bearing": 300.0,
+      "speed_mps": 3.2,
+      "current_status": "IN_TRANSIT_TO",
+      "stop_id": "5314",
+      "event_ts": "2026-12-12T01:09:58Z"
+    }
+  ]
+}
