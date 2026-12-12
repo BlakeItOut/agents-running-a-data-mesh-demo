@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS `detroit.transit.raw.vehicle_positions` (
 );
 
 CREATE TABLE IF NOT EXISTS `detroit.transit.enriched.vehicle_positions` (
+  `key` STRING,
   `vehicle_id` STRING,
   `trip_id` STRING,
   `route_id` STRING,
