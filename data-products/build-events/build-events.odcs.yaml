@@ -1,0 +1,200 @@
+# Build Events stream contract (ODCS v3.2.0)
+# Spec: https://bitol-io.github.io/open-data-contract-standard/v3.2.0/
+# Bound from ODPS outputPorts[].contractId == id below.
+# Physical topic (intended): detroit.mesh.build.events
+
+apiVersion: v3.2.0
+kind: DataContract
+
+id: 9e4d2b81-3e5f-4c0b-ad6f-2b3c4d5e6f70
+name: Streamhouse Build Events Stream
+version: 0.1.0
+status: draft
+domain: platform
+dataProduct: Streamhouse Build Events
+tenant: streamhouse-builders-day
+
+description:
+  purpose: >
+    Contract for the build control-plane event envelope published to
+    detroit.mesh.build.events (and mirrored by GitHub Actions side effects).
+  limitations: >
+    JSON primary encoding until Schema Registry Avro landing; Avro-ready field
+    definitions live in schemas/event-envelope.avsc. pr_number may be null for
+    non-PR events (e.g. budget.spent).
+  usage: >
+    Subscribe as a streaming consumer or Flink table. Filter on type. Honor
+    idempotency via event_id. See schemas/event-envelope.schema.json.
+
+tags:
+  - streaming
+  - kafka
+  - event-stream
+  - build
+  - cycles
+
+servers:
+  - server: confluent-kafka
+    type: kafka
+    environment: builders-day
+    host: "${KAFKA_BOOTSTRAP}"
+    format: json
+    description: >
+      Confluent Cloud Kafka cluster (bootstrap from terraform output
+      kafka_bootstrap_endpoint). Topic detroit.mesh.build.events.
+    customProperties:
+      - property: schemaRegistryCompatible
+        value: "true"
+        description: Avro schema provided for future Schema Registry registration
+      - property: intendedTopic
+        value: detroit.mesh.build.events
+        vendor: confluent
+
+schema:
+  - name: BuildEvent
+    physicalName: detroit.mesh.build.events
+    logicalType: object
+    physicalType: topic
+    businessName: Build control-plane event
+    description: >
+      One control-plane event for the Streamhouse build loop. Envelope fields
+      are Avro-ready (see schemas/event-envelope.avsc).
+    dataGranularityDescription: One event per build/control-plane occurrence
+    tags:
+      - event
+      - envelope
+    properties:
+      - name: event_id
+        businessName: Event identifier
+        logicalType: string
+        physicalType: string
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        description: UUID (or deterministic idempotency key) for this event instance
+        criticalDataElement: true
+        classification: public
+        examples:
+          - "b7e1c2a0-4f3d-4a91-9c2e-8d1f0a6b5c4e"
+      - name: type
+        businessName: Event type
+        logicalType: string
+        physicalType: string
+        required: true
+        description: >
+          Event type discriminant. Allowed values: pr.opened, pr.merged,
+          pr.closed, gate.passed, gate.failed, cycle.started, cycle.completed,
+          cycle.escalated, budget.spent.
+        criticalDataElement: true
+        classification: public
+        # Allowed values (enforced in JSON Schema + Avro enum):
+        # pr.opened, pr.merged, pr.closed, gate.passed, gate.failed,
+        # cycle.started, cycle.completed, cycle.escalated, budget.spent
+        quality:
+          - type: library
+            metric: nullValues
+            mustBe: 0
+            dimension: completeness
+            severity: error
+            businessImpact: operational
+            description: type must be present; enum enforced by event-envelope.schema.json
+      - name: occurred_at
+        businessName: Occurrence timestamp
+        logicalType: timestamp
+        physicalType: string
+        required: true
+        description: UTC time the event occurred (ISO-8601 / RFC 3339)
+        criticalDataElement: true
+        classification: public
+        logicalTypeOptions:
+          format: "yyyy-MM-dd'T'HH:mm:ss.SSSZ"
+        examples:
+          - "2026-12-12T01:30:00.000Z"
+      - name: repo
+        businessName: Repository full name
+        logicalType: string
+        physicalType: string
+        required: true
+        description: GitHub repository full name (owner/name)
+        classification: public
+        examples:
+          - BlakeItOut/agents-running-a-data-mesh-demo
+      - name: pr_number
+        businessName: Pull request number
+        logicalType: integer
+        physicalType: int
+        required: false
+        description: PR number when the event is PR-scoped; null/omitted otherwise
+        classification: public
+      - name: actor
+        businessName: Actor
+        logicalType: string
+        physicalType: string
+        required: true
+        description: GitHub login or system actor that caused the event
+        classification: public
+        examples:
+          - BlakeItOut
+          - github-actions[bot]
+      - name: payload
+        businessName: Event payload
+        logicalType: object
+        physicalType: string
+        required: true
+        description: >
+          Type-specific JSON object (serialized as JSON object in JSON encoding;
+          UTF-8 JSON string in Avro). Must not contain secrets. Common keys:
+          title, gate_results, failing_checks, backlog_item, amount_usd,
+          evidence_url.
+        classification: public
+        # Nested shape is documented in event-envelope.schema.json (additionalProperties).
+    quality:
+      - type: library
+        metric: nullValues
+        mustBe: 0
+        dimension: completeness
+        severity: error
+        businessImpact: operational
+        description: Critical envelope fields (event_id, type, occurred_at, repo, actor, payload) must not be null
+      - type: library
+        metric: duplicateValues
+        mustBe: 0
+        dimension: uniqueness
+        severity: warning
+        businessImpact: operational
+        description: event_id should be unique within the retention window
+
+slaProperties:
+  - id: latency
+    property: latency
+    value: 60
+    unit: s
+    element: BuildEvent.occurred_at
+    driver: operational
+    description: Max acceptable delay from GitHub/gate occurrence to event side effect
+  - id: retention
+    property: retention
+    value: 30
+    unit: d
+    description: Intended Kafka topic retention for build events
+  - id: availability
+    property: generalAvailability
+    value: "2026-12-12T00:00:00Z"
+    description: Draft availability for Builders Day event layer
+
+team:
+  name: Streamhouse Build Platform
+  description: Contract owners for the build event stream
+  members:
+    - username: BlakeItOut
+      name: Blake
+      role: owner
+      dateIn: "2026-12-12"
+
+support:
+  - channel: GitHub Issues
+    tool: ticket
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/issues
+    scope: issues
+
+contractCreatedTs: "2026-12-12T00:00:00Z"

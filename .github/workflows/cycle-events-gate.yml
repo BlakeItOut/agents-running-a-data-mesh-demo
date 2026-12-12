@@ -1,0 +1,248 @@
+# Materialize gate.passed / gate.failed / cycle.escalated from verify-gate completion.
+# Requires `.github/workflows/verify-gate.yml` on the default branch (see open PR #40).
+# Secrets: GITHUB_TOKEN only.
+name: cycle-events-gate
+
+on:
+  workflow_run:
+    workflows: ["verify-gate"]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  actions: read
+
+jobs:
+  gate-outcome:
+    name: gate-outcome
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Resolve PR number for workflow_run
+        id: pr
+        uses: actions/github-script@v7.0.1
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            let prNumber = null;
+            if (run.pull_requests && run.pull_requests.length > 0) {
+              prNumber = run.pull_requests[0].number;
+            } else {
+              // Fork PRs / missing association: look up by head SHA.
+              const { data: prs } = await github.rest.pulls.list({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                state: 'open',
+                head: `${run.head_repository.owner.login}:${run.head_branch}`,
+                per_page: 5,
+              });
+              const match = prs.find(p => p.head.sha === run.head_sha) || prs[0];
+              if (match) prNumber = match.number;
+            }
+            if (!prNumber) {
+              core.setFailed('Could not resolve PR for workflow_run');
+              return;
+            }
+            core.setOutput('number', String(prNumber));
+            core.setOutput('conclusion', run.conclusion || 'unknown');
+            core.setOutput('run_url', run.html_url || '');
+            core.setOutput('run_id', String(run.id));
+
+      - name: Checkout scripts
+        uses: actions/checkout@v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Handle gate.passed
+        if: steps.pr.outputs.conclusion == 'success'
+        uses: actions/github-script@v7.0.1
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          RUN_URL: ${{ steps.pr.outputs.run_url }}
+        with:
+          script: |
+            const pr = Number(process.env.PR_NUMBER);
+            const marker = '<!-- build-event:gate.passed -->';
+            try {
+              await github.rest.issues.removeLabel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr,
+                name: 'gate-failed',
+              });
+            } catch (err) {
+              if (err.status !== 404) throw err;
+            }
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: pr,
+              per_page: 100,
+            });
+            // Allow a fresh passed comment per successful run by including run id.
+            const runMarker = `${marker} run:${process.env.RUN_URL}`;
+            if (!comments.some(c => (c.body || '').includes(runMarker))) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr,
+                body: [
+                  runMarker,
+                  '**build-event:** `gate.passed` — verify-gate is green.',
+                  process.env.RUN_URL ? `Run: ${process.env.RUN_URL}` : '',
+                ].filter(Boolean).join('\n'),
+              });
+            }
+
+      - name: Handle gate.failed / second-failure escalation
+        if: steps.pr.outputs.conclusion == 'failure'
+        uses: actions/github-script@v7.0.1
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          RUN_URL: ${{ steps.pr.outputs.run_url }}
+          RUN_ID: ${{ steps.pr.outputs.run_id }}
+        with:
+          script: |
+            const pr = Number(process.env.PR_NUMBER);
+            const runUrl = process.env.RUN_URL || '';
+            const runId = process.env.RUN_ID || '';
+
+            // Collect failed jobs from the verify-gate run.
+            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: Number(runId),
+              per_page: 50,
+            });
+            const failing = jobs
+              .filter(j => j.conclusion === 'failure' || j.conclusion === 'timed_out')
+              .map(j => j.name);
+            const failingList = failing.length ? failing.map(n => `- \`${n}\``).join('\n') : '- (see workflow run)';
+
+            const { data: prData } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pr,
+            });
+            const labels = new Set((prData.labels || []).map(l => l.name));
+            const alreadyFailed = labels.has('gate-failed');
+            const alreadyEscalated = labels.has('cycle-escalated');
+
+            // Ensure labels exist (no-op if present).
+            for (const label of [
+              { name: 'gate-failed', color: 'B60205', description: 'verify-gate failed for this PR' },
+              { name: 'cycle-escalated', color: 'D93F0B', description: 'second gate failure; human exception queue' },
+            ]) {
+              try {
+                await github.rest.issues.getLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  name: label.name,
+                });
+              } catch (err) {
+                if (err.status !== 404) throw err;
+                await github.rest.issues.createLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  ...label,
+                });
+              }
+            }
+
+            const failMarker = `<!-- build-event:gate.failed run:${runId} -->`;
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: pr,
+              per_page: 100,
+            });
+            if (!comments.some(c => (c.body || '').includes(failMarker))) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr,
+                body: [
+                  failMarker,
+                  '**build-event:** `gate.failed`',
+                  '',
+                  'Failing checks:',
+                  failingList,
+                  runUrl ? `\nRun: ${runUrl}` : '',
+                ].join('\n'),
+              });
+            }
+
+            if (!alreadyFailed) {
+              // First failure for this PR.
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr,
+                labels: ['gate-failed'],
+              });
+              core.info('First gate failure — labeled gate-failed');
+              return;
+            }
+
+            // Second (or later) failure while gate-failed still present → escalate once.
+            if (alreadyEscalated) {
+              core.info('Already escalated; skipping duplicate issue');
+              return;
+            }
+
+            const issueTitle = `cycle.escalated: PR #${pr} failed verify-gate twice`;
+            const { data: existing } = await github.rest.search.issuesAndPullRequests({
+              q: `repo:${context.repo.owner}/${context.repo.repo} is:issue in:title "${issueTitle}"`,
+            });
+            let issueUrl = existing.items?.[0]?.html_url;
+            if (!issueUrl) {
+              const body = [
+                '## Escalation (`cycle.escalated`)',
+                '',
+                'The same PR failed the verification gate **twice**.',
+                'Per CYCLES.md, stop cycling on this unit and escalate to the human exception queue.',
+                '',
+                '### Evidence',
+                '',
+                `- PR: [#${pr} ${prData.title}](${prData.html_url})`,
+                '- Failing checks:',
+                failingList,
+                runUrl ? `- Workflow run: ${runUrl}` : '',
+                '',
+                'Assignee: @BlakeItOut',
+              ].filter(Boolean).join('\n');
+
+              const { data: issue } = await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: issueTitle,
+                body,
+                assignees: ['BlakeItOut'],
+                labels: ['cycle-escalated'],
+              });
+              issueUrl = issue.html_url;
+            }
+
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: pr,
+              labels: ['cycle-escalated'],
+            });
+
+            const escMarker = '<!-- build-event:cycle.escalated -->';
+            if (!comments.some(c => (c.body || '').includes(escMarker))) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr,
+                body: [
+                  escMarker,
+                  '**build-event:** `cycle.escalated` — second gate failure.',
+                  `Escalation issue: ${issueUrl}`,
+                ].join('\n'),
+              });
+            }

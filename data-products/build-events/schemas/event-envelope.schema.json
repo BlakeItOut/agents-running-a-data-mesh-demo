@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/data-products/build-events/schemas/event-envelope.schema.json",
+  "title": "BuildEventEnvelope",
+  "description": "Control-plane event envelope for Streamhouse build cycles. Avro-ready field set; JSON encoding is primary until Schema Registry Avro lands. Intended Kafka topic: detroit.mesh.build.events.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event_id", "type", "occurred_at", "repo", "actor", "payload"],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique id for this event instance (UUID or deterministic idempotency key)."
+    },
+    "type": {
+      "type": "string",
+      "description": "Event type discriminant.",
+      "enum": [
+        "pr.opened",
+        "pr.merged",
+        "pr.closed",
+        "gate.passed",
+        "gate.failed",
+        "cycle.started",
+        "cycle.completed",
+        "cycle.escalated",
+        "budget.spent"
+      ]
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC time the event occurred (RFC 3339)."
+    },
+    "repo": {
+      "type": "string",
+      "minLength": 3,
+      "pattern": "^[^/]+/[^/]+$",
+      "description": "GitHub repository full name (owner/name)."
+    },
+    "pr_number": {
+      "type": ["integer", "null"],
+      "minimum": 1,
+      "description": "Pull request number when PR-scoped; null otherwise."
+    },
+    "actor": {
+      "type": "string",
+      "minLength": 1,
+      "description": "GitHub login or system actor that caused the event."
+    },
+    "payload": {
+      "type": "object",
+      "description": "Type-specific payload. Must not contain secrets.",
+      "additionalProperties": true,
+      "properties": {
+        "title": { "type": "string" },
+        "gate_results": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "enum": ["PASS", "FAIL", "SKIP"]
+          }
+        },
+        "failing_checks": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "backlog_item": { "type": "string" },
+        "amount_usd": { "type": "number" },
+        "evidence_url": { "type": "string", "format": "uri" },
+        "failure_count": { "type": "integer", "minimum": 1 }
+      }
+    }
+  },
+  "examples": [
+    {
+      "event_id": "b7e1c2a0-4f3d-4a91-9c2e-8d1f0a6b5c4e",
+      "type": "pr.merged",
+      "occurred_at": "2026-12-12T01:30:00.000Z",
+      "repo": "BlakeItOut/agents-running-a-data-mesh-demo",
+      "pr_number": 42,
+      "actor": "BlakeItOut",
+      "payload": {
+        "title": "Add DDOT GTFS-Realtime ingest poller",
+        "gate_results": {
+          "ODPS/ODCS": "SKIP",
+          "Terraform": "PASS",
+          "DDOT feeds": "PASS"
+        },
+        "backlog_item": "Dimension loaders for City of Detroit open data portal ArcGIS layers"
+      }
+    }
+  ]
+}

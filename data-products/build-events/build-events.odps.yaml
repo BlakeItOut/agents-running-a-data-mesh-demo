@@ -1,0 +1,134 @@
+# Build Events — the mesh's own event stream (ODPS v1.1.0)
+# Spec: https://bitol-io.github.io/open-data-product-standard/v1.1.0/
+# Intended Kafka topic (once Confluent cluster is up): detroit.mesh.build.events
+
+apiVersion: v1.1.0
+kind: DataProduct
+
+id: 8f3c1a70-2d4e-4b9a-9c5e-1a2b3c4d5e6f
+name: Streamhouse Build Events
+version: 0.1.0
+status: draft
+domain: platform
+tenant: streamhouse-builders-day
+type: sourceAligned
+
+description:
+  purpose: >
+    Publish the build's own control-plane events so agent cycles are driven by
+    the mesh instead of polling: PR lifecycle, verification-gate outcomes,
+    cycle start/complete/escalate, and budget spend signals.
+  limitations: >
+    Draft product. Events are first materialized by GitHub Actions into repo
+    artifacts (CYCLELOG, labels, issues). Kafka publish to
+    detroit.mesh.build.events requires the Confluent cluster from the Terraform
+    scaffold. Not a substitute for GitHub's native webhook delivery guarantees.
+  usage: >
+    Consume the `build-events` output port as a Kafka eventStream (or the
+    GitHub-Actions side effects until the cluster is live). Filter on `type`
+    for cycle automation. Envelope schema:
+    data-products/build-events/schemas/event-envelope.schema.json.
+
+tags:
+  - streaming
+  - build
+  - cycles
+  - platform
+  - confluent
+  - github-actions
+
+customProperties:
+  - property: maturity
+    value: M2
+  - property: intendedKafkaTopic
+    value: detroit.mesh.build.events
+    vendor: confluent
+  - property: eventTypes
+    value: >-
+      pr.opened,pr.merged,pr.closed,gate.passed,gate.failed,cycle.started,cycle.completed,cycle.escalated,budget.spent
+
+context:
+  instructions: >
+    This product is the event layer for CYCLES.md. Prefer the build-events
+    output port. Do not invent event types outside the declared enum on the
+    ODCS contract. Escalation (cycle.escalated) is how humans enter the loop —
+    open a GitHub issue assigned to BlakeItOut; do not poll for status.
+  verifiedStatements:
+    - question: "What Kafka topic will carry build events?"
+      answer: "detroit.mesh.build.events (declared here; provisioned after Confluent standup)."
+    - question: "How does a red gate reach a human?"
+      answer: >-
+        gate.failed twice for the same PR emits cycle.escalated and opens an
+        escalation issue assigned to BlakeItOut.
+  constraints:
+    - id: honor-envelope
+      constraint: "Every event must carry event_id, type, occurred_at, repo, actor, and payload."
+    - id: no-secret-payloads
+      constraint: "Never put credentials or API secrets in payload."
+
+outputPorts:
+  - name: build-events
+    description: >
+      Control-plane build events for PR lifecycle, gate results, cycles, and
+      budget signals. Publishable to Kafka topic detroit.mesh.build.events.
+    type: eventStream
+    version: 0.1.0
+    contractId: 9e4d2b81-3e5f-4c0b-ad6f-2b3c4d5e6f70
+    tags:
+      - kafka
+      - github-actions
+      - cycles
+    customProperties:
+      - property: kafkaTopic
+        value: detroit.mesh.build.events
+        vendor: confluent
+      - property: valueFormat
+        value: json
+        vendor: confluent
+      - property: schemaPath
+        value: data-products/build-events/schemas/event-envelope.schema.json
+      - property: avroSchemaPath
+        value: data-products/build-events/schemas/event-envelope.avsc
+    context:
+      instructions: >
+        Key by event_id. Partition by repo (single-repo builds may use a fixed
+        key). Treat pr_number as optional (null for non-PR budget events).
+      constraints:
+        - constraint: "Do not publish undeclared type values."
+
+managementPorts:
+  - name: build-events-catalog
+    content: discoverability
+    type: rest
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/tree/main/data-products/build-events
+    description: Canonical ODPS/ODCS and envelope schemas in this repository
+  - name: build-events-cyclelog
+    content: observability
+    type: rest
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/blob/main/CYCLELOG.md
+    description: Append-only cycle completion log derived from cycle.completed events
+
+team:
+  name: Streamhouse Build Platform
+  description: Owns the event-driven agent cycle loop
+  members:
+    - username: BlakeItOut
+      name: Blake
+      role: owner
+      dateIn: "2026-12-12"
+
+support:
+  - channel: GitHub Issues
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/issues
+    description: Escalation queue (cycle.escalated → issue assigned to BlakeItOut)
+    tool: ticket
+    scope: issues
+
+authoritativeDefinitions:
+  - type: canonicalUrl
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/blob/main/data-products/build-events/build-events.odps.yaml
+  - type: businessDefinition
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/blob/main/CYCLES.md
+    description: Agent cycle protocol these events drive
+
+productCreatedTs: "2026-12-12T00:00:00Z"

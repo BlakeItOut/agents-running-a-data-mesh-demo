@@ -1,0 +1,58 @@
+{
+  "type": "record",
+  "name": "BuildEvent",
+  "namespace": "detroit.mesh.build",
+  "doc": "Avro-ready envelope for detroit.mesh.build.events. Mirrors event-envelope.schema.json.",
+  "fields": [
+    {
+      "name": "event_id",
+      "type": "string",
+      "doc": "Unique id for this event instance."
+    },
+    {
+      "name": "type",
+      "type": {
+        "type": "enum",
+        "name": "BuildEventType",
+        "symbols": [
+          "pr_opened",
+          "pr_merged",
+          "pr_closed",
+          "gate_passed",
+          "gate_failed",
+          "cycle_started",
+          "cycle_completed",
+          "cycle_escalated",
+          "budget_spent"
+        ],
+        "doc": "Avro enums cannot contain dots; map pr.opened ↔ pr_opened at the serde boundary."
+      }
+    },
+    {
+      "name": "occurred_at",
+      "type": "string",
+      "doc": "RFC 3339 UTC timestamp string (logical timestamp-millis optional later)."
+    },
+    {
+      "name": "repo",
+      "type": "string",
+      "doc": "GitHub repository full name (owner/name)."
+    },
+    {
+      "name": "pr_number",
+      "type": ["null", "int"],
+      "default": null,
+      "doc": "PR number when PR-scoped; null otherwise."
+    },
+    {
+      "name": "actor",
+      "type": "string",
+      "doc": "GitHub login or system actor."
+    },
+    {
+      "name": "payload",
+      "type": "string",
+      "doc": "Type-specific payload as a UTF-8 JSON object string (no secrets)."
+    }
+  ]
+}

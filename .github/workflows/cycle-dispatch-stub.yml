@@ -1,0 +1,98 @@
+# DISABLED BY DEFAULT — manual workflow_dispatch only.
+# Performs a cycle agent dispatch once secrets/vars exist.
+# See events/DESIGN.md. Do not wire pull_request / workflow_run triggers here yet.
+name: cycle-dispatch-stub
+
+on:
+  workflow_dispatch:
+    inputs:
+      enable:
+        description: "Must be true to run; default leaves the stub inert."
+        required: true
+        type: boolean
+        default: false
+      backlog_item:
+        description: "BACKLOG item text for the next cycle prompt"
+        required: false
+        type: string
+        default: ""
+      pr_number:
+        description: "Optional related PR number"
+        required: false
+        type: string
+        default: ""
+      mode:
+        description: "Dispatch mode"
+        required: true
+        type: choice
+        options:
+          - dry-run
+          - repository_dispatch
+          - cursor_cloud_agents
+        default: dry-run
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  dispatch:
+    name: dispatch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Hard disable unless both the input and the repo variable opt in.
+    if: ${{ inputs.enable == true && vars.CYCLE_DISPATCH_ENABLED == 'true' }}
+    steps:
+      - name: Require placeholder secrets by mode
+        env:
+          MODE: ${{ inputs.mode }}
+          # Named placeholders only — values come from repo secrets when set.
+          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+          CYCLE_DISPATCH_TOKEN: ${{ secrets.CYCLE_DISPATCH_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "mode=${MODE}"
+          echo "backlog_item=${{ inputs.backlog_item }}"
+          echo "pr_number=${{ inputs.pr_number }}"
+          case "${MODE}" in
+            dry-run)
+              echo "DRY-RUN: would dispatch next cycle; no external calls."
+              ;;
+            repository_dispatch)
+              if [[ -z "${CYCLE_DISPATCH_TOKEN}" ]]; then
+                echo "CYCLE_DISPATCH_TOKEN secret is not set; refusing to dispatch."
+                exit 1
+              fi
+              echo "Secret present (value not printed). repository_dispatch call not implemented in stub."
+              echo "Wire POST /repos/{owner}/{repo}/dispatches per events/DESIGN.md when enabling."
+              exit 1
+              ;;
+            cursor_cloud_agents)
+              if [[ -z "${CURSOR_API_KEY}" ]]; then
+                echo "CURSOR_API_KEY secret is not set; refusing to dispatch."
+                exit 1
+              fi
+              echo "Secret present (value not printed). Cursor Cloud Agents API call not implemented in stub."
+              echo "Wire the Cloud Agents create-run API per events/DESIGN.md when enabling."
+              exit 1
+              ;;
+            *)
+              echo "Unknown mode"
+              exit 1
+              ;;
+          esac
+
+  disabled-notice:
+    name: disabled-notice
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    if: ${{ inputs.enable != true || vars.CYCLE_DISPATCH_ENABLED != 'true' }}
+    steps:
+      - name: Explain why the stub did not dispatch
+        run: |
+          set -euo pipefail
+          echo "cycle-dispatch-stub is disabled by default."
+          echo "To enable later: set repository variable CYCLE_DISPATCH_ENABLED=true,"
+          echo "add CURSOR_API_KEY and/or CYCLE_DISPATCH_TOKEN as repo secrets,"
+          echo "then re-run workflow_dispatch with enable=true."
+          echo "See events/DESIGN.md."

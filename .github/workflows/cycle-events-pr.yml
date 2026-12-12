@@ -1,0 +1,226 @@
+# Materialize build-event side effects from pull_request lifecycle.
+# Events: pr.opened, pr.merged, pr.closed, cycle.completed, cycle.started (via cycle-ready).
+# Secrets: GITHUB_TOKEN only.
+name: cycle-events-pr
+
+on:
+  pull_request:
+    types: [opened, synchronize, closed]
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: cycle-events-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  ensure-labels:
+    name: ensure-labels
+    if: github.event.action == 'opened'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ensure cycle labels exist
+        uses: actions/github-script@v7.0.1
+        with:
+          script: |
+            const labels = [
+              { name: 'gate-failed', color: 'B60205', description: 'verify-gate failed for this PR' },
+              { name: 'cycle-ready', color: '0E8A16', description: 'next BACKLOG item ready to spawn a cycle' },
+              { name: 'cycle-escalated', color: 'D93F0B', description: 'second gate failure; human exception queue' },
+            ];
+            for (const label of labels) {
+              try {
+                await github.rest.issues.getLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  name: label.name,
+                });
+              } catch (err) {
+                if (err.status !== 404) throw err;
+                await github.rest.issues.createLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  name: label.name,
+                  color: label.color,
+                  description: label.description,
+                });
+              }
+            }
+            const marker = '<!-- build-event:pr.opened -->';
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.payload.pull_request.number,
+              per_page: 100,
+            });
+            if (!comments.some(c => (c.body || '').includes(marker))) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.payload.pull_request.number,
+                body: [
+                  marker,
+                  '**build-event:** `pr.opened` — cycle tracking armed.',
+                  'Gate failures label `gate-failed`; a second failure opens an escalation issue for @BlakeItOut.',
+                  'On merge, CYCLELOG is appended and a named next BACKLOG item gets `cycle-ready`.',
+                ].join('\n'),
+              });
+            }
+
+  on-merge-bookkeeping:
+    name: on-merge-bookkeeping
+    if: github.event.action == 'closed' && github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4.2.2
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Append CYCLELOG + detect next backlog (idempotent)
+        id: bookkeep
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_USER: ${{ github.event.pull_request.user.login }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          python3 <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, ".github/scripts")
+          import cycle_events as ce
+
+          pr = int(os.environ["PR_NUMBER"])
+          title = os.environ.get("PR_TITLE") or f"PR #{pr}"
+          body = os.environ.get("PR_BODY") or ""
+          repo = os.environ["REPO"]
+          actor = os.environ.get("PR_USER") or "unknown"
+
+          results = ce.parse_gate_results(body)
+          row = ce.build_cyclelog_row(pr_number=pr, title=title, gate_results=results)
+          path = Path("CYCLELOG.md")
+          wrote = ce.append_cyclelog_entry(path, row, pr)
+
+          next_item = ce.extract_next_backlog_item(body)
+          event = ce.make_event(
+              "cycle.completed" if wrote else "pr.merged",
+              repo=repo,
+              actor=actor,
+              pr_number=pr,
+              payload={
+                  "title": title,
+                  "gate_results": results,
+                  "backlog_item": next_item,
+                  "cyclelog_appended": wrote,
+              },
+              event_id=f"pr-merged-{pr}-cyclelog",
+          )
+          Path("build-event.json").write_text(ce.event_json_line(event) + "\n", encoding="utf-8")
+
+          out = Path(os.environ["GITHUB_OUTPUT"])
+          with out.open("a", encoding="utf-8") as fh:
+              fh.write(f"cyclelog_wrote={'true' if wrote else 'false'}\n")
+              fh.write(f"next_item<<EOF\n{next_item or ''}\nEOF\n")
+              fh.write(f"has_next={'true' if next_item else 'false'}\n")
+          print(json.dumps(event, indent=2))
+          PY
+
+      - name: Commit CYCLELOG to main when changed
+        if: steps.bookkeep.outputs.cyclelog_wrote == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CYCLELOG.md
+          if git diff --cached --quiet; then
+            echo "No CYCLELOG change to commit"
+            exit 0
+          fi
+          git commit -m "cyclelog: append entry for PR #${{ github.event.pull_request.number }} [skip ci]"
+          # Idempotent push: if another runner won the race, re-pull and skip duplicate.
+          if ! git push origin HEAD:main; then
+            git pull --rebase origin main
+            if grep -E "\|\s*#?${{ github.event.pull_request.number }}\s*\|" CYCLELOG.md; then
+              echo "CYCLELOG already contains PR #${{ github.event.pull_request.number }} after rebase; done"
+              exit 0
+            fi
+            git push origin HEAD:main
+          fi
+
+      - name: Label/comment cycle-ready for next BACKLOG item
+        if: steps.bookkeep.outputs.has_next == 'true'
+        uses: actions/github-script@v7.0.1
+        env:
+          NEXT_ITEM: ${{ steps.bookkeep.outputs.next_item }}
+        with:
+          script: |
+            const marker = '<!-- build-event:cycle-ready -->';
+            const nextItem = process.env.NEXT_ITEM;
+            const pr = context.payload.pull_request.number;
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: pr,
+              labels: ['cycle-ready'],
+            });
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: pr,
+              per_page: 100,
+            });
+            if (!comments.some(c => (c.body || '').includes(marker))) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr,
+                body: [
+                  marker,
+                  '**build-event:** `cycle.started` trigger armed (`cycle-ready`).',
+                  '',
+                  `Next BACKLOG item for the following cycle: **${nextItem}**`,
+                  '',
+                  'Automatic agent dispatch stays disabled until `events/DESIGN.md` secrets are configured;',
+                  'see `.github/workflows/cycle-dispatch-stub.yml` (workflow_dispatch only).',
+                ].join('\n'),
+              });
+            }
+
+  on-closed-unmerged:
+    name: on-closed-unmerged
+    if: github.event.action == 'closed' && github.event.pull_request.merged == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Comment pr.closed (idempotent)
+        uses: actions/github-script@v7.0.1
+        with:
+          script: |
+            const marker = '<!-- build-event:pr.closed -->';
+            const pr = context.payload.pull_request.number;
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: pr,
+              per_page: 100,
+            });
+            if (comments.some(c => (c.body || '').includes(marker))) {
+              console.log('pr.closed comment already present');
+              return;
+            }
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: pr,
+              body: `${marker}\n**build-event:** \`pr.closed\` (not merged). No CYCLELOG append.`,
+            });

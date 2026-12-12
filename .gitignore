@@ -27,6 +27,8 @@ agents/venv/
 agents/dry-run-output/
 agents/**/__pycache__/
 agents/**/*.pyc
+__pycache__/
+*.py[cod]
 
 # Ingest services
 data/
