@@ -16,7 +16,9 @@ A resident or planner describes a question in plain language and gets a governed
 - **Contracts first.** Every product is an ODPS v1.1.0 manifest with ODCS contracts on its ports, validated against Bitol's official schemas.
 - **Prove it works against the real artifact, not the diff.** Gate checks run on what lands in the tree.
 - **Declared state ↔ actual state.** Terraform (declared) is always reconciled with Confluent CLI/MCP read-backs (actual).
-- **Human gates are explicit and few.** (1) Terraform plan review before any apply. (2) The competition's business-problem narrative — only Blake writes that.
+- **Event-driven loop.** A merged PR spawns the next backlog cycle; a red gate wakes a fixer. No agent waits to be launched by hand once the loop is running.
+- **Human out of the loop by default.** A PR that passes the full verification gate merges without waiting for Blake. Human gates are only: spending money (Terraform apply), irreversible actions, and judgment calls no contract can settle (e.g. the business-problem narrative — only Blake writes that).
+- **Escalation is the only human interface.** Same backlog item fails the gate twice → stop cycling on it and escalate with evidence. Everything else stays silent — no status reports, no asking permission for work the gate already authorizes.
 - **No secrets in the repo, ever.**
 
 ## How work proceeds
