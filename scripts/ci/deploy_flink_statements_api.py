@@ -231,7 +231,7 @@ def wait_statement(
             if want_running and last == "RUNNING":
                 print(f"OK {name} phase=RUNNING", flush=True)
                 return last
-            if (not want_running) and last in TERMINAL_OK:
+            if (not want_running) and last == "COMPLETED":
                 print(f"OK {name} phase={last}", flush=True)
                 return last
         print(f"wait {name} phase={last}", flush=True)

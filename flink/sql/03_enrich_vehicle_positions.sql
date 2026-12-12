@@ -1,5 +1,6 @@
 -- detroit-transit-enrich-vehicle-positions
 -- Adopt the existing enriched Kafka topic as a materialized table (keeps topic; no DROP).
+-- Confluent Flink SQL dialect does not support PROCTIME(); use a regular join to upsert dims.
 CREATE OR ALTER MATERIALIZED TABLE `detroit.transit.enriched.vehicle_positions` (
   `key` STRING,
   `vehicle_id` STRING,
@@ -51,31 +52,9 @@ SELECT
     CURRENT_TIMESTAMP
   ) AS `event_ts`,
   CURRENT_TIMESTAMP AS `enriched_ts`
-FROM (
-  SELECT
-    `key`,
-    `vehicle_id`,
-    `trip_id`,
-    `route_id`,
-    `stop_id`,
-    `latitude`,
-    `longitude`,
-    `bearing`,
-    `speed`,
-    `current_status`,
-    `agency_id`,
-    `entity_id`,
-    `feed_timestamp`,
-    `ingest_ts`,
-    `timestamp`,
-    `is_deleted`,
-    PROCTIME() AS `proc_time`
-  FROM `detroit_transit_raw_vehicle_positions_typed`
-) AS v
-LEFT JOIN `detroit.transit.dim.gtfs_routes`
-  FOR SYSTEM_TIME AS OF v.`proc_time` AS r
+FROM `detroit_transit_raw_vehicle_positions_typed` AS v
+LEFT JOIN `detroit.transit.dim.gtfs_routes` AS r
   ON v.`route_id` = COALESCE(r.`route_id`, r.`key`)
-LEFT JOIN `detroit.transit.dim.gtfs_stops`
-  FOR SYSTEM_TIME AS OF v.`proc_time` AS s
+LEFT JOIN `detroit.transit.dim.gtfs_stops` AS s
   ON v.`stop_id` = COALESCE(s.`stop_id`, s.`key`)
 WHERE v.`is_deleted` IS DISTINCT FROM TRUE;
