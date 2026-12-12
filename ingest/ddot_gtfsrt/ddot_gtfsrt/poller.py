@@ -1,0 +1,177 @@
+"""Poll loop: fetch → decode → normalize → sink, with per-feed outage isolation."""
+
+from __future__ import annotations
+
+import logging
+import signal
+import time
+from dataclasses import dataclass, field
+from typing import Any, Callable
+
+from .config import PollerConfig
+from .decode import FeedDecodeError, decode_feed_message
+from .fetch import FeedFetchError, FeedFetcher
+from .normalize import iter_normalized_records
+from .sinks import RecordSink, build_sink
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class FeedStats:
+    polls: int = 0
+    successes: int = 0
+    fetch_failures: int = 0
+    decode_failures: int = 0
+    records_emitted: int = 0
+    last_error: str | None = None
+    consecutive_failures: int = 0
+
+
+@dataclass
+class PollerStats:
+    cycles: int = 0
+    by_feed: dict[str, FeedStats] = field(default_factory=dict)
+
+    def for_feed(self, feed: str) -> FeedStats:
+        if feed not in self.by_feed:
+            self.by_feed[feed] = FeedStats()
+        return self.by_feed[feed]
+
+
+class DdotPoller:
+    """DDOT GTFS-Realtime poller service."""
+
+    def __init__(
+        self,
+        config: PollerConfig,
+        *,
+        fetcher: FeedFetcher | None = None,
+        sink: RecordSink | None = None,
+        sleeper: Callable[[float], None] = time.sleep,
+    ) -> None:
+        self.config = config
+        self.fetcher = fetcher or FeedFetcher(
+            timeout_seconds=config.http_timeout_seconds,
+            max_retries=config.max_retries,
+            backoff_base_seconds=config.backoff_base_seconds,
+            backoff_max_seconds=config.backoff_max_seconds,
+            user_agent=config.user_agent,
+        )
+        self.sink = sink or build_sink(config)
+        self._sleeper = sleeper
+        self.stats = PollerStats()
+        self._stop = False
+
+    def request_stop(self, *_args: Any) -> None:
+        logger.info("Stop requested; finishing current cycle")
+        self._stop = True
+
+    def poll_feed(self, feed: str) -> int:
+        """Poll one feed. Returns number of records emitted. Never raises for outages."""
+        stats = self.stats.for_feed(feed)
+        stats.polls += 1
+        url = self.config.url_for(feed)
+
+        try:
+            fetched = self.fetcher.fetch(url)
+        except FeedFetchError as exc:
+            stats.fetch_failures += 1
+            stats.consecutive_failures += 1
+            stats.last_error = str(exc)
+            logger.error(
+                "Feed outage (fetch) feed=%s url=%s consecutive=%s error=%s",
+                feed,
+                url,
+                stats.consecutive_failures,
+                exc,
+            )
+            return 0
+
+        try:
+            decoded = decode_feed_message(fetched.body, feed=feed)
+        except FeedDecodeError as exc:
+            stats.decode_failures += 1
+            stats.consecutive_failures += 1
+            stats.last_error = str(exc)
+            logger.error(
+                "Feed outage (decode) feed=%s consecutive=%s error=%s",
+                feed,
+                stats.consecutive_failures,
+                exc,
+            )
+            return 0
+
+        emitted = 0
+        for envelope in iter_normalized_records(decoded):
+            self.sink.emit(envelope)
+            emitted += 1
+
+        self.sink.flush()
+        stats.successes += 1
+        stats.records_emitted += emitted
+        stats.consecutive_failures = 0
+        stats.last_error = None
+        logger.info(
+            "Polled feed=%s entities=%s emitted=%s attempts=%s feed_ts=%s",
+            feed,
+            decoded.entity_count,
+            emitted,
+            fetched.attempts,
+            decoded.feed_timestamp,
+        )
+        return emitted
+
+    def run_cycle(self) -> int:
+        total = 0
+        self.stats.cycles += 1
+        for feed in self.config.feeds:
+            if self._stop:
+                break
+            total += self.poll_feed(feed)
+        return total
+
+    def run(self) -> PollerStats:
+        logger.info(
+            "Starting DDOT poller feeds=%s interval=%ss sink=%s once=%s",
+            ",".join(self.config.feeds),
+            self.config.interval_seconds,
+            self.config.sink,
+            self.config.once,
+        )
+        try:
+            while not self._stop:
+                self.run_cycle()
+                if self.config.once or self._stop:
+                    break
+                self._sleeper(self.config.interval_seconds)
+        finally:
+            try:
+                self.sink.close()
+            except Exception:
+                logger.exception("Error closing sink")
+            self._log_summary()
+        return self.stats
+
+    def _log_summary(self) -> None:
+        for feed, stats in self.stats.by_feed.items():
+            logger.info(
+                "Summary feed=%s polls=%s ok=%s fetch_fail=%s decode_fail=%s "
+                "records=%s last_error=%s",
+                feed,
+                stats.polls,
+                stats.successes,
+                stats.fetch_failures,
+                stats.decode_failures,
+                stats.records_emitted,
+                stats.last_error,
+            )
+
+
+def install_signal_handlers(poller: DdotPoller) -> None:
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            signal.signal(sig, poller.request_stop)
+        except (ValueError, OSError):
+            # Not available on this platform / non-main thread
+            pass
