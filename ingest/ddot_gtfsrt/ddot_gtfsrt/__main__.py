@@ -12,9 +12,12 @@ from .poller import DdotPoller, install_signal_handlers
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(
         level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+        format="%(asctime)s %(levelname)s %(name)s trace_id=%(otelTraceID)s span_id=%(otelSpanID)s %(message)s",
         stream=sys.stderr,
     )
+    from .otel_setup import configure
+
+    configure()
     config = config_from_args(argv)
     poller = DdotPoller(config)
     install_signal_handlers(poller)

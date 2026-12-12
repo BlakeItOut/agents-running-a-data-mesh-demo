@@ -1,0 +1,149 @@
+# mesh.telemetry — observability signals as a data product (ODPS v1.1.0)
+# Spec: https://bitol-io.github.io/open-data-product-standard/v1.1.0/
+# Signal model and emitters: OBSERVABILITY.md
+
+apiVersion: v1.1.0
+kind: DataProduct
+
+id: a1b2c3d4-e5f6-4789-a012-3456789abcde
+name: Mesh Telemetry
+version: 0.1.0
+status: draft
+domain: platform
+tenant: streamhouse-builders-day
+type: sourceAligned
+
+synonyms:
+  - synonym: mesh.telemetry
+    source: product-id
+  - synonym: Build observability signals
+    description: Traces, metrics, and structured logs from mesh cycles and ingest
+
+description:
+  purpose: >
+    Publish OpenTelemetry signals produced by the mesh itself — agent cycles,
+    verify-gate checks, ingest pollers, and token accounting — as a governed
+    data product so operators and agents can observe build health without a
+    separate monitoring silo.
+  limitations: >
+    Draft product. Today signals land as repo workflow artifacts (JSON lines)
+    and optionally OTLP/HTTP when OTEL_EXPORTER_OTLP_ENDPOINT is set. No
+    always-on collector is required; local runs and CI are no-op without an
+    endpoint. Token cost fields are estimates, not Confluent Cloud billing.
+  usage: >
+    Consume the `telemetry-signals` output port (eventStream). Discriminate
+    on envelope.event_type (trace.span | metric.point | log.record). Correlate
+    with trace_id / span_id. See OBSERVABILITY.md for emitters and backends.
+
+tags:
+  - observability
+  - opentelemetry
+  - platform
+  - streaming
+  - mesh
+
+customProperties:
+  - property: maturity
+    value: M2
+  - property: productKey
+    value: mesh.telemetry
+
+context:
+  instructions: >
+    This product is the mesh's own telemetry. Prefer reading structured
+    envelopes from the bound ODCS contract. Do not invent a separate metrics
+    schema — use event_type metric.point with attributes for names and values.
+    When wiring a real backend, set only OTEL_* environment variables; do not
+    add product-specific exporter code. Align envelope fields with
+    data-products/build-events/ when that product lands (see TODO on the ODCS).
+  verifiedStatements:
+    - id: what-signals
+      question: "What signals does mesh.telemetry publish?"
+      answer: >
+        Traces (cycle → agent run → gate checks → PR outcome), metrics
+        (cycle duration, gate pass/fail counts, tokens_in/out, est_cost_usd,
+        budget burn vs BUDGET.md), and structured logs correlated by trace_id.
+    - id: where-today
+      question: "Where do signals go today?"
+      answer: >
+        Local/CI JSON log files (workflow artifacts) and optional OTLP/HTTP
+        when OTEL_EXPORTER_OTLP_ENDPOINT is configured.
+  constraints:
+    - id: no-collector-required
+      constraint: >
+        Emitters must no-op cleanly when no OTLP endpoint is set so local
+        runs and tests never require a collector.
+    - id: env-only-backends
+      constraint: >
+        Production backends (Collector, Grafana Cloud, Honeycomb) plug in via
+        standard OTEL_* environment variables only — no new exporter code.
+
+outputPorts:
+  - name: telemetry-signals
+    description: >
+      Unified telemetry event stream: spans, metric points, and structured
+      log records sharing one envelope (see ODCS schema).
+    type: eventStream
+    version: 0.1.0
+    contractId: b2c3d4e5-f6a7-4890-b123-456789abcdef
+    tags:
+      - otel
+      - traces
+      - metrics
+      - logs
+    customProperties:
+      - property: kafkaTopic
+        value: mesh.telemetry.signals
+        vendor: confluent
+      - property: valueFormat
+        value: json
+      - property: deliveryToday
+        value: file-artifact-and-optional-otlp
+    context:
+      instructions: >
+        One envelope per signal. Key by trace_id when present. Metric points
+        carry name/value/unit in payload; spans carry name/status/duration_ms;
+        logs carry severity and body.
+      constraints:
+        - constraint: "Do not drop trace_id when correlating logs to spans."
+
+managementPorts:
+  - name: mesh-telemetry-catalog
+    content: discoverability
+    type: rest
+    url: https://catalog.example.com/products/a1b2c3d4-e5f6-4789-a012-3456789abcde
+    description: Catalog entry for mesh.telemetry (placeholder until catalog is live)
+  - name: mesh-telemetry-observe
+    content: observability
+    type: rest
+    url: https://observe.example.com/products/a1b2c3d4-e5f6-4789-a012-3456789abcde
+    description: Dashboards for gate duration, burn, and ingest poll health (placeholder)
+
+team:
+  name: Streamhouse Platform
+  description: Owns mesh build loop, verify-gate, and observability product
+  members:
+    - username: platform-owner@example.com
+      name: Platform Data Product Owner
+      role: owner
+      dateIn: "2026-12-12"
+
+support:
+  - channel: "#streamhouse-builders-day"
+    url: https://slack.example.com/archives/C0MESH
+    description: Interactive support for mesh telemetry consumers
+    tool: slack
+    scope: interactive
+
+authoritativeDefinitions:
+  - type: businessDefinition
+    url: https://opentelemetry.io/docs/concepts/signals/
+    description: OpenTelemetry signals (traces, metrics, logs)
+  - type: canonicalUrl
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/blob/main/data-products/telemetry/mesh.telemetry.odps.yaml
+    description: Canonical ODPS manifest for mesh.telemetry
+  - type: implementation
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/blob/main/OBSERVABILITY.md
+    description: Emitter map and backend plug-in notes
+
+productCreatedTs: "2026-12-12T00:00:00Z"

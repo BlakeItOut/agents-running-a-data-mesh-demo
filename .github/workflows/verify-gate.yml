@@ -1,0 +1,90 @@
+name: verify-gate
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+env:
+  OTEL_SERVICE_NAME: verify-gate
+
+jobs:
+  verify:
+    name: verify-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - name: Set up Python
+        uses: actions/setup-python@v5.3.0
+        with:
+          python-version: "3.12"
+
+      - name: Install verify deps
+        run: python3 -m pip install --quiet -r tools/verify/requirements.txt
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3.1.2
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+
+      - name: Run verification gate
+        id: gate
+        run: |
+          set -uo pipefail
+          START_NS="$(date +%s%N)"
+          set +e
+          tools/verify/run_all.sh
+          GATE_RC=$?
+          set -e
+          END_NS="$(date +%s%N)"
+          DURATION_MS=$(( (END_NS - START_NS) / 1000000 ))
+          if [[ "$GATE_RC" -eq 0 ]]; then
+            STATUS=PASS
+          else
+            STATUS=FAIL
+          fi
+          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+          echo "duration_ms=$DURATION_MS" >> "$GITHUB_OUTPUT"
+          echo "gate_rc=$GATE_RC" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Emit gate telemetry
+        env:
+          # Optional: set repo secret OTEL_EXPORTER_OTLP_ENDPOINT to export OTLP/HTTP.
+          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
+          OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/telemetry
+          python3 tools/telemetry/emit.py \
+            --name verify-gate \
+            --status "${{ steps.gate.outputs.status }}" \
+            --duration-ms "${{ steps.gate.outputs.duration_ms }}" \
+            --log-file artifacts/telemetry/telemetry.jsonl \
+            --attr "gate_rc=${{ steps.gate.outputs.gate_rc }}" \
+            --attr "workflow=${{ github.workflow }}" \
+            --attr "run_id=${{ github.run_id }}" \
+            --attr "sha=${{ github.sha }}"
+
+      - name: Upload telemetry artifact
+        if: always()
+        uses: actions/upload-artifact@v4.6.0
+        with:
+          name: mesh-telemetry
+          path: artifacts/telemetry/
+          if-no-files-found: warn
+
+      - name: Enforce gate result
+        if: always()
+        run: |
+          set -euo pipefail
+          rc="${{ steps.gate.outputs.gate_rc }}"
+          echo "verify-gate status=${{ steps.gate.outputs.status }} duration_ms=${{ steps.gate.outputs.duration_ms }}"
+          # Telemetry emit must not change pass/fail — only the gate scripts do.
+          exit "$rc"

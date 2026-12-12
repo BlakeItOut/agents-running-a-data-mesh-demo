@@ -12,6 +12,7 @@ from .config import PollerConfig
 from .decode import FeedDecodeError, decode_feed_message
 from .fetch import FeedFetchError, FeedFetcher
 from .normalize import iter_normalized_records
+from .otel_setup import get_tracer, poll_cycle_counter, records_emitted_counter
 from .sinks import RecordSink, build_sink
 
 logger = logging.getLogger(__name__)
@@ -69,67 +70,85 @@ class DdotPoller:
 
     def poll_feed(self, feed: str) -> int:
         """Poll one feed. Returns number of records emitted. Never raises for outages."""
+        tracer = get_tracer(__name__)
+        emitted_metric = records_emitted_counter()
         stats = self.stats.for_feed(feed)
         stats.polls += 1
         url = self.config.url_for(feed)
 
-        try:
-            fetched = self.fetcher.fetch(url)
-        except FeedFetchError as exc:
-            stats.fetch_failures += 1
-            stats.consecutive_failures += 1
-            stats.last_error = str(exc)
-            logger.error(
-                "Feed outage (fetch) feed=%s url=%s consecutive=%s error=%s",
+        with tracer.start_as_current_span("ddot.poll_feed") as span:
+            span.set_attribute("feed", feed)
+            span.set_attribute("http.url", url)
+            try:
+                fetched = self.fetcher.fetch(url)
+            except FeedFetchError as exc:
+                stats.fetch_failures += 1
+                stats.consecutive_failures += 1
+                stats.last_error = str(exc)
+                span.set_attribute("error", True)
+                span.set_attribute("error.type", "fetch")
+                logger.error(
+                    "Feed outage (fetch) feed=%s url=%s consecutive=%s error=%s",
+                    feed,
+                    url,
+                    stats.consecutive_failures,
+                    exc,
+                )
+                return 0
+
+            try:
+                decoded = decode_feed_message(fetched.body, feed=feed)
+            except FeedDecodeError as exc:
+                stats.decode_failures += 1
+                stats.consecutive_failures += 1
+                stats.last_error = str(exc)
+                span.set_attribute("error", True)
+                span.set_attribute("error.type", "decode")
+                logger.error(
+                    "Feed outage (decode) feed=%s consecutive=%s error=%s",
+                    feed,
+                    stats.consecutive_failures,
+                    exc,
+                )
+                return 0
+
+            emitted = 0
+            for envelope in iter_normalized_records(decoded):
+                self.sink.emit(envelope)
+                emitted += 1
+
+            self.sink.flush()
+            stats.successes += 1
+            stats.records_emitted += emitted
+            stats.consecutive_failures = 0
+            stats.last_error = None
+            emitted_metric.add(emitted, {"feed": feed})
+            span.set_attribute("records_emitted", emitted)
+            span.set_attribute("entities", decoded.entity_count)
+            logger.info(
+                "Polled feed=%s entities=%s emitted=%s attempts=%s feed_ts=%s",
                 feed,
-                url,
-                stats.consecutive_failures,
-                exc,
+                decoded.entity_count,
+                emitted,
+                fetched.attempts,
+                decoded.feed_timestamp,
             )
-            return 0
-
-        try:
-            decoded = decode_feed_message(fetched.body, feed=feed)
-        except FeedDecodeError as exc:
-            stats.decode_failures += 1
-            stats.consecutive_failures += 1
-            stats.last_error = str(exc)
-            logger.error(
-                "Feed outage (decode) feed=%s consecutive=%s error=%s",
-                feed,
-                stats.consecutive_failures,
-                exc,
-            )
-            return 0
-
-        emitted = 0
-        for envelope in iter_normalized_records(decoded):
-            self.sink.emit(envelope)
-            emitted += 1
-
-        self.sink.flush()
-        stats.successes += 1
-        stats.records_emitted += emitted
-        stats.consecutive_failures = 0
-        stats.last_error = None
-        logger.info(
-            "Polled feed=%s entities=%s emitted=%s attempts=%s feed_ts=%s",
-            feed,
-            decoded.entity_count,
-            emitted,
-            fetched.attempts,
-            decoded.feed_timestamp,
-        )
-        return emitted
+            return emitted
 
     def run_cycle(self) -> int:
-        total = 0
-        self.stats.cycles += 1
-        for feed in self.config.feeds:
-            if self._stop:
-                break
-            total += self.poll_feed(feed)
-        return total
+        tracer = get_tracer(__name__)
+        cycles = poll_cycle_counter()
+        cycles.add(1, {"service": "ddot_gtfsrt"})
+        with tracer.start_as_current_span("ddot.poll_cycle") as span:
+            total = 0
+            self.stats.cycles += 1
+            for feed in self.config.feeds:
+                if self._stop:
+                    break
+                total += self.poll_feed(feed)
+            span.set_attribute("records_emitted", total)
+            span.set_attribute("feeds", ",".join(self.config.feeds))
+            return total
 
     def run(self) -> PollerStats:
         logger.info(

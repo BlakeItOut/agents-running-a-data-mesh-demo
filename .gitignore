@@ -40,5 +40,6 @@ ingest/**/out/
 # Local MCP / verification scratch (keep skill recipes; ignore captured evidence & local overrides)
 .cursor/mcp-confluent.local.yaml
 artifacts/verify-confluent/
+artifacts/telemetry/
 terraform/tfplan
 terraform/tfplan.json
