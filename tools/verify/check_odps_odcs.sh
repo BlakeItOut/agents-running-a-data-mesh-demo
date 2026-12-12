@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Validate ODPS / ODCS YAML against Bitol published JSON Schemas.
+# Validate ODPS / ODCS YAML against pinned Bitol schemas, then maturity evidence.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -10,4 +10,13 @@ if ! python3 -c "import yaml, jsonschema" 2>/dev/null; then
   python3 -m pip install --user -q -r tools/verify/requirements.txt
 fi
 
-exec python3 tools/verify/check_odps_odcs.py
+set +e
+python3 tools/verify/check_odps_odcs.py
+schema_rc=$?
+python3 .github/scripts/check_contracts.py
+maturity_rc=$?
+set -e
+
+if [[ "$schema_rc" -ne 0 || "$maturity_rc" -ne 0 ]]; then
+  exit 1
+fi
