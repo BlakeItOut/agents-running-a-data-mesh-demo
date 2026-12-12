@@ -1,0 +1,203 @@
+# Wire DDOT + Open311 ingest pollers to the live Confluent cluster.
+#
+# Credentials: download the private ``terraform-state`` workflow artifact, read
+# sensitive outputs (cluster_admin_api_key / cluster_admin_api_secret) on the
+# runner only, and never echo/commit/log those values.
+#
+# Open311 provisional topic (PR #44): detroit.civic.raw.open311_requests
+# — not among the four Terraform topics, so this workflow runs Open311 in
+# file-sink mode only (no invented Kafka topic / no Terraform change here).
+#
+# Manual: Actions → ingest-pollers → Run workflow
+#   gh workflow run ingest-pollers.yml
+# Optional schedule: every 30 minutes (disable by commenting the cron).
+
+name: ingest-pollers
+
+on:
+  workflow_dispatch:
+    inputs:
+      ddot_feeds:
+        description: "DDOT feeds to poll (comma-separated)"
+        required: false
+        type: string
+        default: "vehicles"
+      run_open311:
+        description: "Also run Open311 poller (file sink; no live Kafka topic yet)"
+        required: false
+        type: boolean
+        default: true
+  schedule:
+    # Optional cadence — comment out to disable scheduled runs.
+    - cron: "*/30 * * * *"
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+  STATE_ARTIFACT: terraform-state
+  RAW_TOPIC: detroit.transit.raw.vehicle_positions
+  OPEN311_TOPIC_PROVISIONAL: detroit.civic.raw.open311_requests
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  produce-and-verify:
+    name: produce-and-verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Set up Python
+        uses: actions/setup-python@v5.3.0
+        with:
+          python-version: "3.12"
+
+      - name: Install poller + verify dependencies
+        run: |
+          set -euo pipefail
+          python3 -m pip install --upgrade pip
+          python3 -m pip install -r ingest/ddot_gtfsrt/requirements.txt
+          python3 -m pip install -r ingest/open311/requirements.txt
+
+      - name: Restore terraform-state artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tf-state-restore
+          ARTIFACT_ID="$(
+            gh api \
+              -H "Accept: application/vnd.github+json" \
+              "/repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${STATE_ARTIFACT}&per_page=20" \
+              --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | reverse | .[0].id // empty'
+          )"
+          if [[ -z "${ARTIFACT_ID}" ]]; then
+            echo "::error::No '${STATE_ARTIFACT}' artifact found. Run terraform apply first."
+            exit 1
+          fi
+          echo "Downloading '${STATE_ARTIFACT}' artifact id=${ARTIFACT_ID} (contents not logged)."
+          gh api \
+            -H "Accept: application/vnd.github+json" \
+            "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}/zip" \
+            > /tmp/tf-state-restore/state.zip
+          unzip -qo /tmp/tf-state-restore/state.zip -d /tmp/tf-state-restore/out
+          FOUND="$(find /tmp/tf-state-restore/out -type f -name 'terraform.tfstate' | head -n 1 || true)"
+          if [[ -z "${FOUND}" ]]; then
+            echo "::error::Artifact ${ARTIFACT_ID} had no terraform.tfstate"
+            exit 1
+          fi
+          cp -f "${FOUND}" /tmp/tf-state-restore/terraform.tfstate
+          chmod 600 /tmp/tf-state-restore/terraform.tfstate
+          echo "STATE_PATH=/tmp/tf-state-restore/terraform.tfstate" >> "$GITHUB_ENV"
+          echo "Restored terraform.tfstate from artifact (path only; secrets not logged)."
+
+      - name: Load Kafka credentials from Terraform state (runner-only)
+        id: load_creds
+        run: |
+          set -euo pipefail
+          # Writes KAFKA_* to a 0600 env file. Script never prints secret values.
+          # Secrets stay in /tmp/kafka-creds.env and are sourced per step — not
+          # written to GITHUB_ENV (avoids broader leakage surfaces).
+          python3 scripts/ci/load_kafka_env_from_tfstate.py \
+            --state "${STATE_PATH}" \
+            --out /tmp/kafka-creds.env
+          set -a
+          # shellcheck disable=SC1091
+          source /tmp/kafka-creds.env
+          set +a
+          echo "::add-mask::${KAFKA_API_KEY}"
+          echo "::add-mask::${KAFKA_API_SECRET}"
+          # Non-secret bootstrap only into GITHUB_ENV for summaries.
+          echo "KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BOOTSTRAP_SERVERS}" >> "$GITHUB_ENV"
+          echo "BOOTSTRAP_SERVERS=${BOOTSTRAP_SERVERS}" >> "$GITHUB_ENV"
+          echo "Kafka credentials loaded (masked; values not printed)."
+          echo "bootstrap=${KAFKA_BOOTSTRAP_SERVERS}"
+
+      - name: Run DDOT GTFS-RT poller (Kafka producer → raw vehicle_positions)
+        env:
+          DDOT_SINK: kafka
+          DDOT_FEEDS: ${{ github.event.inputs.ddot_feeds || 'vehicles' }}
+        run: |
+          set -euo pipefail
+          set -a
+          # shellcheck disable=SC1091
+          source /tmp/kafka-creds.env
+          set +a
+          echo "Producing DDOT feed(s)=${DDOT_FEEDS} to Kafka topic ${RAW_TOPIC}"
+          echo "bootstrap=${KAFKA_BOOTSTRAP_SERVERS}"
+          cd ingest/ddot_gtfsrt
+          python3 -m ddot_gtfsrt \
+            --once \
+            --sink kafka \
+            --feeds "${DDOT_FEEDS}" \
+            --kafka-bootstrap "${KAFKA_BOOTSTRAP_SERVERS}" \
+            --kafka-api-key "${KAFKA_API_KEY}" \
+            --kafka-api-secret "${KAFKA_API_SECRET}"
+          echo "DDOT poller finished (producer mode)."
+
+      - name: Run Open311 poller (file sink — provisional topic not in Terraform)
+        if: ${{ github.event_name == 'schedule' || github.event.inputs.run_open311 != 'false' }}
+        run: |
+          set -euo pipefail
+          echo "Open311 PR #44 topic convention: ${OPEN311_TOPIC_PROVISIONAL}"
+          echo "That topic is NOT among the four live Terraform topics; skipping Kafka produce."
+          echo "Running Open311 once with --sink file (no invented infrastructure)."
+          mkdir -p out/open311 data/open311
+          python3 -m ingest.open311 \
+            --once \
+            --sink file \
+            --output-dir out/open311 \
+            --state-path data/open311/state.json
+          # Count envelopes only — do not dump request bodies into logs.
+          COUNT="$(find out/open311 -type f -name '*.jsonl' -print0 2>/dev/null | xargs -0 cat 2>/dev/null | wc -l | tr -d ' ')"
+          echo "open311_file_sink_records=${COUNT}"
+          if [[ "${COUNT}" -lt 1 ]]; then
+            echo "::warning::Open311 file sink wrote 0 records (API may have returned only already-seen ids)."
+          fi
+
+      - name: Verify raw topic has messages (counts only)
+        env:
+          VERIFY_TOPIC: ${{ env.RAW_TOPIC }}
+          VERIFY_TIMEOUT_SECONDS: "60"
+          VERIFY_MIN_MESSAGES: "1"
+        run: |
+          set -euo pipefail
+          set -a
+          # shellcheck disable=SC1091
+          source /tmp/kafka-creds.env
+          set +a
+          # Brief pause so produce completions are visible to a new consumer group.
+          sleep 5
+          python3 scripts/ci/verify_topic_message_count.py \
+            --topic "${VERIFY_TOPIC}" \
+            --bootstrap "${KAFKA_BOOTSTRAP_SERVERS}" \
+            --api-key "${KAFKA_API_KEY}" \
+            --api-secret "${KAFKA_API_SECRET}" \
+            --timeout-seconds "${VERIFY_TIMEOUT_SECONDS}" \
+            --min-messages "${VERIFY_MIN_MESSAGES}"
+
+      - name: Job summary (non-secret)
+        if: always()
+        run: |
+          set -euo pipefail
+          {
+            echo "## ingest-pollers"
+            echo
+            echo "- Bootstrap: \`${KAFKA_BOOTSTRAP_SERVERS:-unset}\`"
+            echo "- DDOT Kafka target: \`${RAW_TOPIC}\`"
+            echo "- Open311 convention (PR #44): \`${OPEN311_TOPIC_PROVISIONAL}\` (not in Terraform; file sink only)"
+            echo "- Credentials: loaded from \`${STATE_ARTIFACT}\` sensitive outputs on the runner (masked; not logged)"
+            echo
+            echo "Verification logs message **counts only** (see verify_count / verify_pass steps)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Scrub credential files
+        if: always()
+        run: |
+          set -euo pipefail
+          rm -f /tmp/kafka-creds.env /tmp/tf-state-restore/terraform.tfstate
+          rm -rf /tmp/tf-state-restore
