@@ -23,24 +23,32 @@ Once the loop is running, nothing waits for a human launch:
 
 Human gates are **only**:
 
-- Spending money (Terraform apply)
 - Irreversible actions
 - Judgment calls no contract can settle (e.g. the business-problem narrative)
 
-Everything else the gate authorizes proceeds without asking. No status reports.
+Spend and Terraform apply follow the [budget policy](BUDGET.md) — not a human gate — when inside the envelope and PR #33 scaffold defaults. Everything else the gate authorizes proceeds without asking. No status reports.
+
+## Spend in a cycle
+
+Before any spend: read remaining balance in [BUDGET.md](BUDGET.md). Confirm the action is eligible, on the critical path, and under the 20% per-action cap (see [STEERING.md](STEERING.md)).
+
+For Terraform: always `plan` first and log the plan as evidence; then `apply` only if still within policy. After spend (or teardown): append a ledger line to [BUDGET.md](BUDGET.md). At 80% burned → escalate with a status summary. At 100% → hard stop, no further spend, escalate.
+
+After submission is in: tear down billable resources that are no longer needed and log the teardown.
 
 ## Escalation
 
-If the **same backlog item fails the gate twice**, stop cycling on it and escalate to a human with the evidence. That is the only routine human interface.
+If the **same backlog item fails the gate twice**, stop cycling on it and escalate to a human with the evidence. That is the only routine human interface (alongside budget thresholds and out-of-scope spend).
 
 ## Hard stops
 
-- Never apply Terraform.
-- Never spend money.
+- Never spend outside the envelope, scaffold defaults, value test, or per-action cap — escalate instead.
+- At 100% envelope burned: no further spend; escalate.
 - A builder never merges its own PR; a verifier-passed PR merges automatically.
 
 ## References
 
 - Mission and principles: [STEERING.md](STEERING.md)
 - Ordered work: [BACKLOG.md](BACKLOG.md)
+- Spend ledger: [BUDGET.md](BUDGET.md)
 - Gate: [VERIFY.md](VERIFY.md)

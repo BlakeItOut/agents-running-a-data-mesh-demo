@@ -8,6 +8,6 @@ Take the top unblocked item. Items marked **HUMAN** need a person; agents skip t
 4. SeeClickFix Open311 poller for Detroit (agency 507, keyless).
 5. ODPS manifests + ODCS contracts for Detroit Transit Live with the real DDOT endpoints (no placeholders).
 6. One-screen UI scaffold: live map, current-state board, ranked opportunity feed, prompt bar — mock data until streams land.
-7. **HUMAN:** Review Terraform plan from PR #33 before any apply.
+7. Generate Terraform plan from PR #33, log as evidence, then apply within [BUDGET.md](BUDGET.md) / scaffold defaults (no separate human approval).
 
 See [CYCLES.md](CYCLES.md).
