@@ -60,8 +60,11 @@ env:
   TF_INPUT: "0"
   WORKING_DIR: terraform
   STATE_ARTIFACT: terraform-state
-  FLINK_COMPUTE_POOL_ID: lfcp-mvx85ox
-  FLINK_ENV_ID: env-n9y8kv
+  # Do NOT set FLINK_* here — the Confluent Terraform provider treats those as
+  # optional provider Flink credentials and errors if only a subset is present.
+  DETROIT_FLINK_POOL_ID: lfcp-mvx85ox
+  DETROIT_FLINK_ENV_ID: env-n9y8kv
+  DETROIT_KAFKA_CLUSTER_ID: lkc-81owqp7
   ENRICH_STATEMENT: detroit-transit-enrich-vehicle-positions
   PYTHONUNBUFFERED: "1"
 
@@ -146,6 +149,11 @@ jobs:
         working-directory: terraform
         run: |
           set -euo pipefail
+          # Confluent provider errors if any subset of FLINK_* provider env vars
+          # is present. Keep terraform on cloud_api_key/secret only.
+          unset FLINK_API_KEY FLINK_API_SECRET FLINK_REST_ENDPOINT FLINK_ORG_ID \
+            FLINK_ENV_ID FLINK_COMPUTE_POOL_ID FLINK_PRINCIPAL_ID \
+            ORGANIZATION_ID ENVIRONMENT_ID || true
           terraform init -input=false -no-color
           set +e
           terraform plan -input=false -no-color -out=tfplan -detailed-exitcode 2>&1 | tee plan.txt
@@ -238,9 +246,9 @@ jobs:
           curl -sL --http1.1 https://cnfl.io/cli | sh -s -- -b /usr/local/bin
           confluent version
           confluent environment list >/dev/null
-          confluent environment use "${FLINK_ENV_ID}"
+          confluent environment use "${DETROIT_FLINK_ENV_ID}"
           confluent flink compute-pool list
-          confluent flink statement list --compute-pool "${FLINK_COMPUTE_POOL_ID}" | tee flink-statements.txt
+          confluent flink statement list --compute-pool "${DETROIT_FLINK_POOL_ID}" | tee flink-statements.txt
 
       - name: Deploy Flink statements via Statements API (idempotent) + wait RUNNING
         if: env.MODE == 'deploy' || env.MODE == 'verify'
@@ -292,13 +300,13 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          ENV_ID="${FLINK_ENV_ID:-env-n9y8kv}"
-          CLUSTER_ID="lkc-81owqp7"
-          POOL_ID="${FLINK_COMPUTE_POOL_ID:-lfcp-mvx85ox}"
+          ENV_ID="${FLINK_ENV_ID:-${DETROIT_FLINK_ENV_ID}}"
+          CLUSTER_ID="${DETROIT_KAFKA_CLUSTER_ID}"
+          POOL_ID="${FLINK_COMPUTE_POOL_ID:-${DETROIT_FLINK_POOL_ID}}"
           ENRICH="${FLINK_ENRICH_STATEMENT_NAME:-detroit-transit-enrich-vehicle-positions}"
           LINEAGE_CLUSTER="https://confluent.cloud/environments/${ENV_ID}/clusters/${CLUSTER_ID}/stream-lineage"
           LINEAGE_ENRICHED="https://confluent.cloud/environments/${ENV_ID}/clusters/${CLUSTER_ID}/topics/detroit.transit.enriched.vehicle_positions"
-          FLINK_STMT="https://confluent.cloud/environments/${ENV_ID}/flink/statements/${ENRICH}?computePoolId=${POOL_ID}"
+          STMT_URL="https://confluent.cloud/environments/${ENV_ID}/flink/statements/${ENRICH}?computePoolId=${POOL_ID}"
           PHASES="(see artifact)"
           if [[ -f artifacts/verify-confluent/flink-enrichment/statement-phases.json ]]; then
             PHASES="$(cat artifacts/verify-confluent/flink-enrichment/statement-phases.json)"
@@ -326,7 +334,7 @@ jobs:
             echo
             echo "1. **Cluster Stream Lineage (preferred for submission):** [${LINEAGE_CLUSTER}](${LINEAGE_CLUSTER})"
             echo "2. **Enriched topic page → Explore Stream Lineage:** [${LINEAGE_ENRICHED}](${LINEAGE_ENRICHED})"
-            echo "3. **Flink statement detail:** [${FLINK_STMT}](${FLINK_STMT})"
+            echo "3. **Flink statement detail:** [${STMT_URL}](${STMT_URL})"
             echo
             echo "Credentials: Kafka + Flink API keys loaded from \`${STATE_ARTIFACT}\` sensitive outputs on the runner (masked; scrubbed)."
           } >> "$GITHUB_STEP_SUMMARY"
