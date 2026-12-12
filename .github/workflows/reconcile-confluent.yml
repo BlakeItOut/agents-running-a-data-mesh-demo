@@ -282,9 +282,15 @@ jobs:
           summary = {
               "environment_id": environment.get("id"),
               "environment_name": environment.get("display_name"),
-              "stream_governance": (environment.get("stream_governance") or {}).get("package")
-              if isinstance(environment.get("stream_governance"), dict)
-              else environment.get("stream_governance"),
+              "stream_governance": (
+                  (environment.get("stream_governance_config") or environment.get("stream_governance") or {})
+                  .get("package")
+                  if isinstance(
+                      environment.get("stream_governance_config") or environment.get("stream_governance"),
+                      dict,
+                  )
+                  else environment.get("stream_governance_config") or environment.get("stream_governance")
+              ),
               "cluster_id": cluster.get("id"),
               "cluster_name": (cluster.get("spec") or {}).get("display_name"),
               "cluster_availability": (cluster.get("spec") or {}).get("availability"),

@@ -2,7 +2,7 @@
 
 **Scope:** Read-only compare of Terraform / [BUDGET.md](BUDGET.md) (declared) against live Confluent Cloud (actual). **No infrastructure changes** in this pass.
 
-**When:** 2026-12-12 (agent run). Live Kafka/Flink reads used the PR #52 in-runner credential pattern (`terraform-state` artifact → `scripts/ci/load_*_env_from_tfstate.py`; secrets masked, never printed or committed). Terraform plan + Cloud CLI describes via `.github/workflows/reconcile-confluent.yml` (Cloud API keys on the runner only).
+**When:** 2026-12-12 (agent run). Live Kafka/Flink reads used the PR #52 in-runner credential pattern (`terraform-state` artifact → `scripts/ci/load_*_env_from_tfstate.py`; secrets masked, never printed or committed). Terraform plan + Cloud Management / Kafka REST via `.github/workflows/reconcile-confluent.yml` (Cloud API keys on the runner only). Green evidence: run [48992559015](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/48992559015) / artifact `reconcile-confluent-48992559015`.
 
 **Expected live IDs (task):** environment `env-n9y8kv`, cluster `lkc-81owqp7`, Flink pool `lfcp-mvx85ox`, admin SA `sa-kgmr6qm`, topics `detroit.transit.{raw.vehicle_positions,enriched.vehicle_positions,service_alerts,data_products}`.
 
@@ -15,7 +15,7 @@
 | Field | Value |
 | --- | --- |
 | Workflow | `reconcile-confluent` (plan only; never apply) |
-| Evidence run | [48992326106](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/48992326106) artifact `reconcile-confluent-48992326106` |
+| Evidence run | [48992559015](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/48992559015) artifact `reconcile-confluent-48992559015` (also confirmed on [48992326106](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/48992326106)) |
 | State source | private Actions artifact `terraform-state` (serial **40** at reconcile start) |
 | Summary | **`Plan: 0 to add, 1 to change, 0 to destroy.`** |
 | Zero drift? | **No** (`plan_rc=2`) |
@@ -32,13 +32,13 @@ This plan result independently confirms the Kafka REST **drift** on the enriched
 
 ### Environment `env-n9y8kv` (`confluent_environment.detroit_transit`)
 
-| Attribute | Declared (Terraform) | Actual | Verdict |
+| Attribute | Declared (Terraform) | Actual (Cloud REST) | Verdict |
 | --- | --- | --- | --- |
-| id | (computed) | `env-n9y8kv` (tfstate output + task) | **match** (identity) |
-| display_name | `detroit-transit-mesh` | `detroit-transit-mesh` (tfstate) | **match** |
-| stream_governance.package | `ESSENTIALS` | `ESSENTIALS` (tfstate) | **match** |
+| id | (computed) | `env-n9y8kv` | **match** |
+| display_name | `detroit-transit-mesh` | `detroit-transit-mesh` | **match** |
+| stream_governance.package | `ESSENTIALS` | `stream_governance_config.package=ESSENTIALS` | **match** |
 
-**Evidence:** `terraform-state` outputs `environment_id` / `environment_name`; state attrs `stream_governance=[{package:ESSENTIALS}]`. Cloud CLI describe attached in reconcile artifact `environment.json` (when workflow completes).
+**Evidence:** reconcile artifact `environment.json` (run 48992559015).
 
 **BUDGET:** On-plan (A3 Essentials = $0 base).
 
@@ -46,15 +46,15 @@ This plan result independently confirms the Kafka REST **drift** on the enriched
 
 ### Kafka cluster `lkc-81owqp7` (`confluent_kafka_cluster.detroit_transit`)
 
-| Attribute | Declared | Actual | Verdict |
+| Attribute | Declared | Actual (Cloud REST) | Verdict |
 | --- | --- | --- | --- |
 | id | (computed) | `lkc-81owqp7` | **match** |
 | display_name | `detroit-transit-cluster` | `detroit-transit-cluster` | **match** |
 | cloud / region | `AWS` / `us-east-1` | `AWS` / `us-east-1` | **match** |
 | availability | `SINGLE_ZONE` | `SINGLE_ZONE` | **match** |
-| type | `standard {}` | Standard (bootstrap `…public.confluent.cloud:9092`) | **match** |
+| type | `standard {}` | `spec.config.kind=Standard` (`max_ecku=10`) | **match** |
 
-**Evidence:** tfstate resource attributes; bootstrap/REST endpoints in non-sensitive outputs. CLI: reconcile artifact `cluster.json`.
+**Evidence:** reconcile artifact `cluster.json`.
 
 **BUDGET:** On-plan **A1** (Standard eCKU) + **A2** (network/storage). Primary continuous burn while the cluster exists.
 
@@ -62,28 +62,29 @@ This plan result independently confirms the Kafka REST **drift** on the enriched
 
 ### Flink compute pool `lfcp-mvx85ox` (`confluent_flink_compute_pool.detroit_transit`)
 
-| Attribute | Declared | Actual | Verdict |
+| Attribute | Declared | Actual (Cloud REST) | Verdict |
 | --- | --- | --- | --- |
 | id | (computed) | `lfcp-mvx85ox` | **match** |
 | display_name | `detroit-transit-flink-pool` | `detroit-transit-flink-pool` | **match** |
 | cloud / region | `AWS` / `us-east-1` | `AWS` / `us-east-1` | **match** |
-| max_cfu | `5` | `5` (tfstate) | **match** |
+| max_cfu | `5` | `5` | **match** |
+| status | (computed) | `PROVISIONED`, `current_cfu=1` | **match** (pool attrs); note live CFU draw |
 
-**Evidence:** tfstate `max_cfu=5`. Live CFU utilization via CLI in reconcile artifact `flink-pool.json`. Flink Statements API (Flink API key from state, PR #52 pattern) lists statements on this pool (see below).
+**Evidence:** reconcile artifact `flink-pool.json`. Flink Statements API (Flink API key from state) lists statements on this pool (see below).
 
-**BUDGET:** Pool presence itself $0; spend is **B1/B2** CFU when statements run. Live enrich statement is `CREATE OR ALTER MATERIALIZED TABLE` (completed) — see Lightning / materialization note under Budget.
+**BUDGET:** Pool presence itself $0; **`current_cfu=1` means active CFU burn** (B1 and/or materialization-related). Enrich statement is `CREATE OR ALTER MATERIALIZED TABLE` (COMPLETED) — see Lightning / materialization note under Budget.
 
 ---
 
 ### Admin service account `sa-kgmr6qm` (`confluent_service_account.detroit_transit_admin`)
 
-| Attribute | Declared | Actual | Verdict |
+| Attribute | Declared | Actual (Cloud REST) | Verdict |
 | --- | --- | --- | --- |
 | id | (computed) | `sa-kgmr6qm` | **match** |
 | display_name | `detroit-transit-cluster-admin` | `detroit-transit-cluster-admin` | **match** |
 | role | `CloudClusterAdmin` on cluster | binding `rb-W8583G` in state | **match** (declared) |
 
-**Evidence:** tfstate; CLI `service-account.json` from reconcile workflow.
+**Evidence:** reconcile artifact `service-account.json`.
 
 **BUDGET:** Not a separate billable line (IAM).
 
@@ -173,7 +174,7 @@ Present in state and `.tf` when `enable_flink_statements=true`:
 | --- | --- | --- |
 | Environment + Essentials SG | Yes (`env-n9y8kv`) | A3 ≈ $0 |
 | Standard Kafka `SINGLE_ZONE` AWS `us-east-1` | Yes (`lkc-81owqp7`) | **A1/A2 continuous** (~$0.75/eCKU-hour basis) |
-| Flink pool `max_cfu=5` | Yes (`lfcp-mvx85ox`, max_cfu=5) | Pool $0; CFU/CCU when used |
+| Flink pool `max_cfu=5` | Yes (`lfcp-mvx85ox`, max_cfu=5, **PROVISIONED**, `current_cfu=1`) | Pool $0; **live CFU draw ≈1** → B1/B3 burn clock |
 | Four transit topics | Yes + **2 dim topics** (TF) + **3 typed topics** (not TF) | A2 storage; typed topics extra |
 | Streaming Agents / Lightning (when used) | **Materialized table** on enriched topic (Lightning-class) | Map spend to **B3** (and/or amend plan); not a free B1 continuous INSERT |
 | Managed connectors (C2 optional) | None observed in topic/connector inventory this pass | C2 unused |
@@ -192,12 +193,14 @@ BUDGET path-to-zero expects **Sat noon** remaining ~$260 (cumulative burn ~$140)
 
 ---
 
-## Summary counts (pre–plan-artifact)
+## Summary counts
 
 | Verdict | Count (this pass) |
 | --- | ---: |
-| match | Environment, cluster, Flink pool max_cfu, admin SA, 3/4 stream topics, 2 dim topics (vs current TF) |
-| drift | `detroit.transit.enriched.vehicle_positions` `retention.ms` |
+| match | Environment (ESSENTIALS), Standard cluster SINGLE_ZONE AWS us-east-1, Flink pool max_cfu=5 PROVISIONED, admin SA, 3/4 stream topics, 2 dim topics (vs current TF) |
+| drift | `detroit.transit.enriched.vehicle_positions` `retention.ms` (**terraform plan + Kafka REST**) |
 | unplanned | 3 typed topics; Flink statements/materialized table (vs TF resources) |
+
+**Terraform zero-drift:** **false** (`Plan: 0 to add, 1 to change, 0 to destroy.`).
 
 Follow-ups for every discrepancy are listed in [BACKLOG.md](BACKLOG.md).
