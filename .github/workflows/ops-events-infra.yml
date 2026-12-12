@@ -1,0 +1,128 @@
+# Emit infra.* events from terraform workflow_run (planned / applied) and key audits.
+# Follows PR #46 plumbing: Actions materialize envelopes; Kafka when creds present.
+name: ops-events-infra
+
+on:
+  workflow_run:
+    workflows: ["terraform"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      event_type:
+        description: "Manual infra event type"
+        required: true
+        type: choice
+        options:
+          - infra.terraform.planned
+          - infra.terraform.applied
+          - infra.key.created
+          - infra.key.deleted
+          - infra.key.orphan_detected
+      key_id:
+        description: "API key id (for key.* events; never paste secrets)"
+        required: false
+        type: string
+        default: ""
+      plan_summary:
+        description: "Non-sensitive plan summary"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  from-terraform-run:
+    name: from-terraform-run
+    if: github.event_name == 'workflow_run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: Emit infra.terraform.planned / applied
+        env:
+          REPO: ${{ github.repository }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          RUN_NAME: ${{ github.event.workflow_run.name }}
+          DISPLAY_TITLE: ${{ github.event.workflow_run.display_title }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/ops-events
+          python3 <<'PY'
+          import os, sys
+          from pathlib import Path
+          sys.path.insert(0, ".github/scripts")
+          import ops_events as oe
+          title = (os.environ.get("DISPLAY_TITLE") or "").lower()
+          # terraform.yml modes appear in job/run naming; default to planned unless apply is evident.
+          if "apply" in title:
+              et = "infra.terraform.applied"
+          else:
+              et = "infra.terraform.planned"
+          if (os.environ.get("CONCLUSION") or "").lower() not in {"success", "failure"}:
+              print("NOTICE: skipping non-terminal conclusion")
+              raise SystemExit(0)
+          ev = oe.make_event(
+              et,
+              repo=os.environ["REPO"],
+              actor="github-actions[bot]",
+              source="ops-events-infra",
+              payload={
+                  "evidence_url": os.environ.get("RUN_URL") or "",
+                  "plan_summary": os.environ.get("DISPLAY_TITLE") or "",
+                  "gardener": "infra",
+                  "verdict": "pass" if os.environ.get("CONCLUSION") == "success" else "fail",
+              },
+              event_id=f"{et}-{os.environ.get('RUN_URL','')[-16:]}",
+          )
+          path = Path("artifacts/ops-events/ops-events.jsonl")
+          oe.append_event_jsonl(path, ev)
+          print(oe.event_json_line(ev))
+          PY
+      - uses: actions/upload-artifact@v4.6.0
+        if: always()
+        with:
+          name: ops-events-infra-${{ github.run_id }}
+          path: artifacts/ops-events/
+          if-no-files-found: warn
+
+  manual:
+    name: manual
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: Emit requested infra event
+        env:
+          REPO: ${{ github.repository }}
+          EVENT_TYPE: ${{ inputs.event_type }}
+          KEY_ID: ${{ inputs.key_id }}
+          PLAN_SUMMARY: ${{ inputs.plan_summary }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/ops-events
+          python3 tools/ops_events/emit.py \
+            --type "$EVENT_TYPE" \
+            --repo "$REPO" \
+            --actor "${GITHUB_ACTOR:-github-actions[bot]}" \
+            --source ops-events-infra \
+            --no-kafka \
+            --payload "$(python3 - <<'PY'
+          import json, os
+          print(json.dumps({
+            "key_id": os.environ.get("KEY_ID") or None,
+            "plan_summary": os.environ.get("PLAN_SUMMARY") or "",
+            "gardener": "infra",
+          }))
+          PY
+          )"
+      - uses: actions/upload-artifact@v4.6.0
+        if: always()
+        with:
+          name: ops-events-infra-manual-${{ github.run_id }}
+          path: artifacts/ops-events/
+          if-no-files-found: warn

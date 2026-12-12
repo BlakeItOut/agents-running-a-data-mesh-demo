@@ -7,6 +7,8 @@ locals {
     "detroit.transit.enriched.vehicle_positions",
     "detroit.transit.service_alerts",
     "detroit.transit.data_products",
+    # Ops event backbone (gardeners/builders). Dedicated topic — not data_products.
+    "detroit.transit.ops.events",
   ])
 
   detroit_dim_topics = toset([

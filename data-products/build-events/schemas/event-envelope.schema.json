@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/data-products/build-events/schemas/event-envelope.schema.json",
+  "title": "OpsEventEnvelope",
+  "description": "Operational event envelope for the Streamhouse ops backbone (extends PR #46 build-events). Canonical Kafka topic: detroit.transit.ops.events. Gardeners/builders consume these events — never clocks or dashboards.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event_id", "type", "family", "occurred_at", "repo", "actor", "source", "topic", "payload"],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique id for this event instance (UUID or deterministic idempotency key)."
+    },
+    "type": {
+      "type": "string",
+      "description": "Namespaced event type discriminant (family.resource.action).",
+      "enum": [
+        "github.pr.opened",
+        "github.pr.merged",
+        "github.pr.closed",
+        "github.gate.passed",
+        "github.gate.failed",
+        "github.revert.opened",
+        "github.revert.merged",
+        "github.main.went_red",
+        "github.main.went_green",
+        "billing.grokbuild.cycle_usage",
+        "billing.grokbuild.usage_snapshot",
+        "billing.confluent.spend_snapshot",
+        "billing.budget.spent",
+        "billing.budget.threshold_crossed",
+        "billing.runrate",
+        "billing.runrate_below_target",
+        "dataquality.feed.checked",
+        "dataquality.contract.validation_failed",
+        "dataquality.topic.freshness_breached",
+        "dataquality.billing_drift_detected",
+        "agent.cycle.started",
+        "agent.cycle.completed",
+        "agent.cycle.escalated",
+        "infra.terraform.planned",
+        "infra.terraform.applied",
+        "infra.key.created",
+        "infra.key.deleted",
+        "infra.key.orphan_detected"
+      ]
+    },
+    "family": {
+      "type": "string",
+      "enum": ["github", "billing", "dataquality", "agent", "infra"],
+      "description": "Top-level family derived from type."
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC time the event occurred (RFC 3339)."
+    },
+    "repo": {
+      "type": "string",
+      "minLength": 3,
+      "pattern": "^[^/]+/[^/]+$",
+      "description": "GitHub repository full name (owner/name)."
+    },
+    "pr_number": {
+      "type": ["integer", "null"],
+      "minimum": 1,
+      "description": "Pull request number when PR-scoped; null otherwise."
+    },
+    "actor": {
+      "type": "string",
+      "minLength": 1,
+      "description": "GitHub login, agent id, or system actor that caused the event."
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Emitter id (workflow name, tools.ops_events.emit, agent self-report, …)."
+    },
+    "topic": {
+      "type": "string",
+      "const": "detroit.transit.ops.events",
+      "description": "Canonical landing topic for all ops events."
+    },
+    "payload": {
+      "type": "object",
+      "description": "Type-specific payload. Must not contain secrets.",
+      "additionalProperties": true,
+      "properties": {
+        "title": { "type": "string" },
+        "gate_results": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "enum": ["PASS", "FAIL", "SKIP"]
+          }
+        },
+        "failing_checks": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "backlog_item": { "type": "string" },
+        "amount_usd": { "type": "number" },
+        "burned_usd": { "type": "number" },
+        "remaining_usd": { "type": "number" },
+        "threshold_usd": { "type": "number" },
+        "threshold_pct": { "type": "number" },
+        "evidence_url": { "type": "string" },
+        "failure_count": { "type": "integer", "minimum": 1 },
+        "tokens_in": { "type": "integer", "minimum": 0 },
+        "tokens_out": { "type": "integer", "minimum": 0 },
+        "model": { "type": "string" },
+        "est_cost_usd": { "type": "number" },
+        "credit_grant_balance_usd": { "type": "number" },
+        "included_usage_pct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "layer": { "type": "integer", "minimum": 1, "maximum": 3 },
+        "delivery": {
+          "type": "string",
+          "enum": ["push", "polled"],
+          "description": "Push = true agent emit; polled = edge poller (never pretend polled is a stream)."
+        },
+        "staleness_note": { "type": "string" },
+        "drift_pct": { "type": "number" },
+        "figure_a": { "type": "number" },
+        "figure_b": { "type": "number" },
+        "figure_a_label": { "type": "string" },
+        "figure_b_label": { "type": "string" },
+        "costs_amount_usd": { "type": "number" },
+        "metrics_proxy_note": { "type": "string" },
+        "tokens_per_hour_rolling_1h": { "type": "number" },
+        "tokens_per_hour_since_midnight_pt": { "type": "number" },
+        "usd_per_hour": { "type": "number" },
+        "reservoir_remaining_tokens_est": { "type": "number" },
+        "hours_to_deadline": { "type": "number" },
+        "required_tokens_per_hour": { "type": "number" },
+        "variance_pct": { "type": "number" },
+        "blended_usd_per_1k_tokens": { "type": "number" },
+        "signal": { "type": "string" },
+        "consecutive_below": { "type": "integer", "minimum": 1 },
+        "trigger": { "type": "string", "enum": ["layer1", "layer2"] },
+        "sourcing": {
+          "type": "string",
+          "enum": ["api", "self-reported", "snapshot", "derived"],
+          "description": "How the numeric fields were obtained (billing honesty)."
+        },
+        "feed_id": { "type": "string" },
+        "liveness": { "type": "string", "enum": ["live", "degraded", "down"] },
+        "freshness": { "type": "string", "enum": ["fresh", "stale", "unknown"] },
+        "verdict": { "type": "string", "enum": ["pass", "fail", "warn"] },
+        "topic_name": { "type": "string" },
+        "key_id": { "type": "string" },
+        "plan_summary": { "type": "string" },
+        "gardener": { "type": "string" },
+        "consecutive_failures": { "type": "integer", "minimum": 1 }
+      }
+    }
+  },
+  "examples": [
+    {
+      "event_id": "b7e1c2a0-4f3d-4a91-9c2e-8d1f0a6b5c4e",
+      "type": "github.pr.merged",
+      "family": "github",
+      "occurred_at": "2026-12-12T15:30:00.000Z",
+      "repo": "BlakeItOut/agents-running-a-data-mesh-demo",
+      "pr_number": 46,
+      "actor": "BlakeItOut",
+      "source": "cycle-events-pr",
+      "topic": "detroit.transit.ops.events",
+      "payload": {
+        "title": "Replace cycle polling with build-events layer",
+        "gate_results": {
+          "ODPS/ODCS": "PASS",
+          "Terraform": "PASS",
+          "DDOT feeds": "PASS"
+        },
+        "backlog_item": "Ops event backbone for all operational context"
+      }
+    },
+    {
+      "event_id": "c8f2d3b1-5e4e-4b02-ad3f-9e2a1b7c6d5f",
+      "type": "billing.budget.threshold_crossed",
+      "family": "billing",
+      "occurred_at": "2026-12-13T20:00:00.000Z",
+      "repo": "BlakeItOut/agents-running-a-data-mesh-demo",
+      "pr_number": null,
+      "actor": "ops-events-billing",
+      "source": "ops-events-billing",
+      "topic": "detroit.transit.ops.events",
+      "payload": {
+        "burned_usd": 320,
+        "remaining_usd": 80,
+        "threshold_usd": 320,
+        "threshold_pct": 0.8,
+        "sourcing": "derived",
+        "gardener": "budget"
+      }
+    }
+  ]
+}

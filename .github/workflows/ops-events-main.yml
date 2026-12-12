@@ -1,0 +1,69 @@
+# Emit github.main.went_red / github.main.went_green from CI on main.
+name: ops-events-main
+
+on:
+  workflow_run:
+    workflows: ["verify-gate"]
+    types: [completed]
+  # Also watch push CI conclusions via check_suite when available
+  check_suite:
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  main-health:
+    name: main-health
+    if: >
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.event == 'push') ||
+      (github.event_name == 'check_suite' &&
+       github.event.check_suite.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: Emit main went_red / went_green
+        env:
+          REPO: ${{ github.repository }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion || github.event.check_suite.conclusion }}
+          RUN_URL: ${{ github.event.workflow_run.html_url || '' }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/ops-events
+          python3 <<'PY'
+          import os, sys
+          from pathlib import Path
+          sys.path.insert(0, ".github/scripts")
+          import ops_events as oe
+          conclusion = (os.environ.get("CONCLUSION") or "").lower()
+          if conclusion == "success":
+              et = "github.main.went_green"
+          elif conclusion in {"failure", "timed_out", "cancelled"}:
+              et = "github.main.went_red"
+          else:
+              print(f"NOTICE: ignoring conclusion={conclusion!r}")
+              raise SystemExit(0)
+          ev = oe.make_event(
+              et,
+              repo=os.environ["REPO"],
+              actor="github-actions[bot]",
+              source="ops-events-main",
+              payload={
+                  "evidence_url": os.environ.get("RUN_URL") or "",
+                  "gardener": "gate-fixer" if et.endswith("went_red") else None,
+              },
+          )
+          path = Path("artifacts/ops-events/ops-events.jsonl")
+          oe.append_event_jsonl(path, ev)
+          print(oe.event_json_line(ev))
+          PY
+      - uses: actions/upload-artifact@v4.6.0
+        if: always()
+        with:
+          name: ops-events-main-${{ github.run_id }}
+          path: artifacts/ops-events/
+          if-no-files-found: warn

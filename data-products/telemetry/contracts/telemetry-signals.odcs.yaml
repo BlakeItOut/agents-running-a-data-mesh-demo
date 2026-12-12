@@ -2,9 +2,9 @@
 # Spec: https://bitol-io.github.io/open-data-contract-standard/v3.2.0/
 # Bound from ODPS outputPort telemetry-signals via contractId == id below.
 #
-# TODO(build-events): Align this envelope with data-products/build-events/
-# when that product exists on main. Shared fields should include event_id,
-# event_ts, event_type, source, and correlation ids (trace_id / span_id).
+# Envelope alignment with data-products/build-events/ (ops backbone):
+# event_id↔event_id, event_ts↔occurred_at, event_type↔type, source↔source.
+# See OBSERVABILITY.md. Ops events land on detroit.transit.ops.events.
 
 apiVersion: v3.2.0
 kind: DataContract

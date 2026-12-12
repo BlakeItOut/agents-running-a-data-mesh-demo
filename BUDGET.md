@@ -106,6 +106,39 @@ If actual cumulative burn at a checkpoint is **> 120% of planned cumulative burn
 
 ---
 
+## Run Rate (token-first — Grok Build / agent fleet)
+
+Confluent $400 is the **cloud envelope** (ledger above). Separately, **agent token burn** is managed as a **run rate** so the fleet finishes the backlog before the deadline without idling while reservoir remains ([STEERING.md](STEERING.md) fleet rule).
+
+**Deadline:** Sun Dec 13, 2026 11:59 PM PST.
+
+**Events:** `billing.runrate` (on every Layer 1 `cycle_usage` and every Layer 2 snapshot **delta** — not a heartbeat); `billing.runrate_below_target` when `variance_pct < 0` for **two consecutive** emissions → launch more agents. Spec: [data-products/build-events/BILLING_SOURCES.md](data-products/build-events/BILLING_SOURCES.md).
+
+### Reservoir estimate (assumptions — amend via PR)
+
+| Assumption | Value | Notes |
+| --- | ---: | --- |
+| Blended USD per 1k tokens | **$0.02** | Converts credit-grant USD → token estimate (`BLENDED_USD_PER_1K_TOKENS` in `.github/scripts/ops_events.py`). **Estimate**, not a vendor invoice rate. |
+| Tokens per USD | **50,000** | `1000 / 0.02` |
+| Included allowance remaining | from Layer 2 `included_usage_pct` × total included allowance when known; else **0** until a dashboard snapshot supplies figures | Grok Build has **no** billing API — dashboard/snapshot only |
+| Credit-grant balance | Layer 2 `credit_grant_balance_usd` | Same |
+| `reservoir_remaining_tokens_est` | included remaining + (credit-grant USD × tokens/USD) | Updated on each `billing.runrate` |
+
+### Target vs actual (budget gardener updates on each `billing.runrate`)
+
+| Field | Target / formula | Latest actual | As-of |
+| --- | --- | ---: | --- |
+| `hours_to_deadline` | countdown to Sun Dec 13 11:59 PM PST | _(pending first runrate event)_ | — |
+| `required_tokens_per_hour` | `reservoir_remaining_tokens_est / hours_to_deadline` | _(pending)_ | — |
+| `tokens_per_hour_rolling_1h` | ≥ required (variance ≥ 0) | _(pending)_ | — |
+| `tokens_per_hour_since_midnight_pt` | observe | _(pending)_ | — |
+| `usd_per_hour` | observe (agent est_cost; out of Confluent envelope) | _(pending)_ | — |
+| `variance_pct` | `(actual - required) / required` — keep ≥ 0 | _(pending)_ | — |
+
+The **budget gardener** rewrites the "Latest actual" column on each `billing.runrate` event (event-driven; never a clock). Two consecutive negative variances escalate via `billing.runrate_below_target`.
+
+---
+
 ## Before / after every spend
 
 1. **Before:** confirm the charge maps to a planned line; confirm phase window; read remaining balance; confirm the action is ≤ **$80**.
