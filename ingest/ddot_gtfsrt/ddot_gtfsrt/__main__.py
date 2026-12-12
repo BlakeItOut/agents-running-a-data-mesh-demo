@@ -1,0 +1,30 @@
+"""CLI entry: python -m ddot_gtfsrt"""
+
+from __future__ import annotations
+
+import logging
+import sys
+
+from .config import config_from_args
+from .poller import DdotPoller, install_signal_handlers
+
+
+def main(argv: list[str] | None = None) -> int:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+        stream=sys.stderr,
+    )
+    config = config_from_args(argv)
+    poller = DdotPoller(config)
+    install_signal_handlers(poller)
+    stats = poller.run()
+    # Non-zero if every configured feed failed on the last cycle with no successes overall
+    any_success = any(s.successes > 0 for s in stats.by_feed.values())
+    if not any_success and stats.by_feed:
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

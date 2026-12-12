@@ -6,12 +6,13 @@ import argparse
 import os
 from dataclasses import dataclass
 
+from .topics import AGENCY_ID, DEFAULT_BASE_URL
 
-DEFAULT_BASE_URL = "https://seeclickfix.com/open311/v2/507/requests.json"
-DEFAULT_AGENCY_ID = "507"
+
 DEFAULT_INTERVAL_SECONDS = 60.0
 DEFAULT_STATE_PATH = "data/open311/state.json"
-DEFAULT_SINK_PATH = "data/open311/requests.jsonl"
+DEFAULT_OUTPUT_DIR = "out"
+DEFAULT_SINK = "file"
 DEFAULT_PAGE_SIZE = 100
 DEFAULT_MAX_RETRIES = 5
 DEFAULT_TIMEOUT_SECONDS = 30.0
@@ -20,10 +21,11 @@ DEFAULT_TIMEOUT_SECONDS = 30.0
 @dataclass(frozen=True)
 class Config:
     base_url: str = DEFAULT_BASE_URL
-    agency_id: str = DEFAULT_AGENCY_ID
+    agency_id: str = AGENCY_ID
     interval_seconds: float = DEFAULT_INTERVAL_SECONDS
     state_path: str = DEFAULT_STATE_PATH
-    sink_path: str = DEFAULT_SINK_PATH
+    sink: str = DEFAULT_SINK
+    output_dir: str = DEFAULT_OUTPUT_DIR
     page_size: int = DEFAULT_PAGE_SIZE
     max_retries: int = DEFAULT_MAX_RETRIES
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS
@@ -51,8 +53,8 @@ def load_config(argv: list[str] | None = None) -> Config:
     )
     parser.add_argument(
         "--agency-id",
-        default=_env("OPEN311_AGENCY_ID", DEFAULT_AGENCY_ID),
-        help=f"Agency id stamped on records (default: {DEFAULT_AGENCY_ID})",
+        default=_env("OPEN311_AGENCY_ID", AGENCY_ID),
+        help=f"Agency id stamped on records (default: {AGENCY_ID})",
     )
     parser.add_argument(
         "--interval-seconds",
@@ -66,9 +68,15 @@ def load_config(argv: list[str] | None = None) -> Config:
         help=f"Path to persistent state file (default: {DEFAULT_STATE_PATH})",
     )
     parser.add_argument(
-        "--sink-path",
-        default=_env("OPEN311_SINK_PATH", DEFAULT_SINK_PATH),
-        help=f"JSONL file sink path (default: {DEFAULT_SINK_PATH})",
+        "--sink",
+        choices=("file", "stdout"),
+        default=_env("OPEN311_SINK", DEFAULT_SINK),
+        help=f"Output sink (default: {DEFAULT_SINK})",
+    )
+    parser.add_argument(
+        "--output-dir",
+        default=_env("OPEN311_OUTPUT_DIR", DEFAULT_OUTPUT_DIR),
+        help=f"Directory for file sink JSONL (default: {DEFAULT_OUTPUT_DIR})",
     )
     parser.add_argument(
         "--page-size",
@@ -110,7 +118,8 @@ def load_config(argv: list[str] | None = None) -> Config:
         agency_id=args.agency_id,
         interval_seconds=args.interval_seconds,
         state_path=args.state_path,
-        sink_path=args.sink_path,
+        sink=args.sink,
+        output_dir=args.output_dir,
         page_size=args.page_size,
         max_retries=args.max_retries,
         timeout_seconds=args.timeout_seconds,

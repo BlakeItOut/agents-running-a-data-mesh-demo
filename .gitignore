@@ -28,12 +28,14 @@ agents/dry-run-output/
 agents/**/__pycache__/
 agents/**/*.pyc
 
-# Ingest poller runtime state / sinks (local only)
+# Ingest services
 data/
 ingest/**/__pycache__/
 ingest/**/*.pyc
-ingest/**/tests/.tmp/
 ingest/**/.pytest_cache/
+ingest/**/tests/.tmp/
+ingest/**/venv/
+ingest/**/out/
 
 # Local MCP / verification scratch (keep skill recipes; ignore captured evidence & local overrides)
 .cursor/mcp-confluent.local.yaml

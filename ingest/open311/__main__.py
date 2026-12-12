@@ -8,14 +8,15 @@ import sys
 from .client import Open311Client
 from .config import load_config
 from .poller import Open311Poller
-from .producer import FileSink
+from .sinks import build_sink
 from .state import PollerState
 
 
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(
         level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+        stream=sys.stderr,
     )
     config = load_config(argv)
     client = Open311Client(
@@ -25,11 +26,11 @@ def main(argv: list[str] | None = None) -> int:
         page_size=config.page_size,
     )
     state = PollerState(config.state_path, agency_id=config.agency_id)
-    producer = FileSink(config.sink_path)
+    sink = build_sink(config.sink, output_dir=config.output_dir)
     poller = Open311Poller(
         client,
         state,
-        producer,
+        sink,
         agency_id=config.agency_id,
         status=config.status,
         max_pages=config.max_pages,
@@ -39,4 +40,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())

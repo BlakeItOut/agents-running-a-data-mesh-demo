@@ -15,8 +15,9 @@ if str(ROOT) not in sys.path:
 from ingest.open311.client import Open311Client, Open311ClientError
 from ingest.open311.normalize import normalize_request
 from ingest.open311.poller import Open311Poller, process_requests
-from ingest.open311.producer import FileSink
+from ingest.open311.sinks.file import FileSink
 from ingest.open311.state import PollerState
+from ingest.open311.topics import FEED_REQUESTS, TOPIC_OPEN311_REQUESTS
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "requests_sample.json"
 
@@ -27,10 +28,20 @@ def load_fixture() -> list[dict]:
 
 class MemorySink:
     def __init__(self) -> None:
-        self.records: list[dict] = []
+        self.envelopes: list[dict] = []
 
-    def send(self, record: dict) -> None:
-        self.records.append(record)
+    def emit(self, envelope: dict) -> None:
+        self.envelopes.append(envelope)
+
+    def flush(self) -> None:
+        return None
+
+    def close(self) -> None:
+        return None
+
+    @property
+    def records(self) -> list[dict]:
+        return [env["record"] for env in self.envelopes]
 
 
 class NormalizeTests(unittest.TestCase):
@@ -61,13 +72,16 @@ class StateAndDedupeTests(unittest.TestCase):
         self.assertEqual(len(sink.records), len(fixture))
         self.assertTrue(all(r["event_type"] == "created" for r in sink.records))
         self.assertEqual(len(state.requests), len(fixture))
+        self.assertEqual(sink.envelopes[0]["topic"], TOPIC_OPEN311_REQUESTS)
+        self.assertEqual(sink.envelopes[0]["feed"], FEED_REQUESTS)
+        self.assertEqual(sink.envelopes[0]["key"], sink.records[0]["service_request_id"])
 
     def test_second_pass_skips_unchanged(self) -> None:
         fixture = load_fixture()
         state = PollerState(Path("/tmp/unused-open311-state.json"))
         sink = MemorySink()
         process_requests(fixture, state, sink, ingested_at="2026-12-12T00:00:00Z")
-        sink.records.clear()
+        sink.envelopes.clear()
         stats = process_requests(fixture, state, sink, ingested_at="2026-12-12T00:01:00Z")
         self.assertEqual(stats["created"], 0)
         self.assertEqual(stats["updated"], 0)
@@ -79,7 +93,7 @@ class StateAndDedupeTests(unittest.TestCase):
         state = PollerState(Path("/tmp/unused-open311-state.json"))
         sink = MemorySink()
         process_requests(fixture, state, sink, ingested_at="2026-12-12T00:00:00Z")
-        sink.records.clear()
+        sink.envelopes.clear()
 
         changed = dict(fixture[0])
         changed["status"] = "closed"
@@ -121,16 +135,37 @@ class StatePersistenceTests(unittest.TestCase):
 
 
 class FileSinkTests(unittest.TestCase):
-    def test_file_sink_appends_jsonl(self) -> None:
-        path = Path(__file__).parent / ".tmp" / "out.jsonl"
-        if path.exists():
-            path.unlink()
-        sink = FileSink(path)
-        sink.send({"service_request_id": "1", "event_type": "created"})
-        sink.send({"service_request_id": "2", "event_type": "updated"})
+    def test_file_sink_appends_jsonl_by_topic(self) -> None:
+        out_dir = Path(__file__).parent / ".tmp" / "out"
+        if out_dir.exists():
+            for child in out_dir.glob("*.jsonl"):
+                child.unlink()
+        sink = FileSink(out_dir)
+        sink.emit(
+            {
+                "topic": TOPIC_OPEN311_REQUESTS,
+                "feed": FEED_REQUESTS,
+                "key": "1",
+                "record": {"service_request_id": "1", "event_type": "created"},
+            }
+        )
+        sink.emit(
+            {
+                "topic": TOPIC_OPEN311_REQUESTS,
+                "feed": FEED_REQUESTS,
+                "key": "2",
+                "record": {"service_request_id": "2", "event_type": "updated"},
+            }
+        )
+        sink.close()
+        path = out_dir / "detroit.civic.raw.open311_requests.jsonl"
         lines = path.read_text(encoding="utf-8").strip().splitlines()
         self.assertEqual(len(lines), 2)
-        self.assertEqual(json.loads(lines[0])["service_request_id"], "1")
+        first = json.loads(lines[0])
+        self.assertEqual(first["topic"], TOPIC_OPEN311_REQUESTS)
+        self.assertEqual(first["feed"], FEED_REQUESTS)
+        self.assertEqual(first["key"], "1")
+        self.assertEqual(first["service_request_id"], "1")
         self.assertEqual(json.loads(lines[1])["event_type"], "updated")
 
 
@@ -230,13 +265,11 @@ class PollerIntegrationTests(unittest.TestCase):
             state_path.unlink()
 
         state = PollerState(state_path)
-        # Seed prior state so the next poll is incremental.
         state.mark_emitted(str(fixture[0]["service_request_id"]), fixture[0]["updated_datetime"])
         state.save()
         state.load()
 
         client = MagicMock()
-        # Return a new request plus an update to the seeded one.
         updated = dict(fixture[0])
         updated["updated_datetime"] = "2026-12-12T15:00:00-05:00"
         updated["status"] = "closed"

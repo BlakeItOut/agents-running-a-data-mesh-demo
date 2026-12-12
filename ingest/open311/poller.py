@@ -9,8 +9,9 @@ from typing import Any
 
 from .client import Open311Client
 from .normalize import normalize_request
-from .producer import Producer
+from .sinks.base import RecordSink
 from .state import PollerState
+from .topics import FEED_REQUESTS, TOPIC_OPEN311_REQUESTS
 
 logger = logging.getLogger(__name__)
 
@@ -19,12 +20,21 @@ def _utcnow_iso() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
+def _envelope(record: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "topic": TOPIC_OPEN311_REQUESTS,
+        "feed": FEED_REQUESTS,
+        "key": record["service_request_id"],
+        "record": record,
+    }
+
+
 class Open311Poller:
     def __init__(
         self,
         client: Open311Client,
         state: PollerState,
-        producer: Producer,
+        sink: RecordSink,
         *,
         agency_id: str = "507",
         status: str | None = None,
@@ -32,7 +42,7 @@ class Open311Poller:
     ) -> None:
         self.client = client
         self.state = state
-        self.producer = producer
+        self.sink = sink
         self.agency_id = agency_id
         self.status = status
         self.max_pages = max_pages
@@ -77,13 +87,14 @@ class Open311Poller:
                 event_type=event_type,
                 ingested_at=ingested_at,
             )
-            self.producer.send(record)
+            self.sink.emit(_envelope(record))
             self.state.mark_emitted(str(request_id), updated_stamp)
             if event_type == "created":
                 created += 1
             else:
                 updated += 1
 
+        self.sink.flush()
         self.state.last_poll_at = ingested_at
         self.state.save()
 
@@ -104,22 +115,25 @@ class Open311Poller:
 
     def run(self, *, interval_seconds: float, once: bool = False) -> None:
         self.state.load()
-        while True:
-            try:
-                self.poll_once()
-            except Exception:
-                logger.exception("Open311 poll cycle failed; will retry after interval")
+        try:
+            while True:
+                try:
+                    self.poll_once()
+                except Exception:
+                    logger.exception("Open311 poll cycle failed; will retry after interval")
+                    if once:
+                        raise
                 if once:
-                    raise
-            if once:
-                return
-            time.sleep(interval_seconds)
+                    return
+                time.sleep(interval_seconds)
+        finally:
+            self.sink.close()
 
 
 def process_requests(
     raw_requests: list[dict[str, Any]],
     state: PollerState,
-    producer: Producer,
+    sink: RecordSink,
     *,
     agency_id: str = "507",
     ingested_at: str | None = None,
@@ -150,12 +164,13 @@ def process_requests(
             event_type=event_type,
             ingested_at=stamp,
         )
-        producer.send(record)
+        sink.emit(_envelope(record))
         state.mark_emitted(str(request_id), updated_stamp)
         if event_type == "created":
             created += 1
         else:
             updated += 1
+    sink.flush()
     state.last_poll_at = stamp
     state.save()
     return {

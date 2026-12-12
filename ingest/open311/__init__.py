@@ -2,13 +2,13 @@
 
 from .normalize import normalize_request
 from .poller import Open311Poller
-from .producer import FileSink, Producer
+from .sinks import FileSink, RecordSink
 from .state import PollerState
 
 __all__ = [
     "FileSink",
     "Open311Poller",
     "PollerState",
-    "Producer",
+    "RecordSink",
     "normalize_request",
 ]
