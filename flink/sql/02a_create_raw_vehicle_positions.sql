@@ -1,31 +1,22 @@
--- detroit-transit-raw-vehicle-positions
--- Append stream over plain JSON GTFS-RT envelopes. raw key requires DISTRIBUTED BY.
-CREATE OR REPLACE TABLE `detroit.transit.raw.vehicle_positions` (
-  `key` STRING,
-  `entity_id` STRING,
-  `agency_id` STRING,
-  `is_deleted` BOOLEAN,
-  `feed_timestamp` BIGINT,
-  `ingest_ts` STRING,
-  `vehicle_id` STRING,
-  `trip_id` STRING,
-  `route_id` STRING,
-  `stop_id` STRING,
-  `latitude` DOUBLE,
-  `longitude` DOUBLE,
-  `bearing` DOUBLE,
-  `speed` DOUBLE,
-  `timestamp` BIGINT,
-  `current_stop_sequence` INT,
-  `current_status` STRING,
-  `congestion_level` STRING,
-  `occupancy_status` STRING,
-  `topic` STRING,
-  `feed` STRING,
-  `event_time` AS TO_TIMESTAMP_LTZ(COALESCE(`timestamp`, `feed_timestamp`), 0),
-  WATERMARK FOR `event_time` AS `event_time` - INTERVAL '30' SECOND
-) DISTRIBUTED BY HASH(`key`) INTO 6 BUCKETS
-WITH (
-  'value.format' = 'json-registry',
-  'key.format' = 'raw'
-);
+-- detroit-transit-raw-vehicle-positions-view
+-- Existing Kafka topic is inferred as key/val BYTES. Do NOT DROP TABLE (deletes topic data).
+-- Typed access via VIEW + JSON_VALUE over the inferred table.
+CREATE OR REPLACE VIEW `detroit_transit_raw_vehicle_positions_typed` AS
+SELECT
+  CAST(`key` AS STRING) AS `key`,
+  JSON_VALUE(CAST(`val` AS STRING), '$.entity_id') AS `entity_id`,
+  JSON_VALUE(CAST(`val` AS STRING), '$.agency_id') AS `agency_id`,
+  CAST(JSON_VALUE(CAST(`val` AS STRING), '$.is_deleted') AS BOOLEAN) AS `is_deleted`,
+  CAST(JSON_VALUE(CAST(`val` AS STRING), '$.feed_timestamp') AS BIGINT) AS `feed_timestamp`,
+  JSON_VALUE(CAST(`val` AS STRING), '$.ingest_ts') AS `ingest_ts`,
+  JSON_VALUE(CAST(`val` AS STRING), '$.vehicle_id') AS `vehicle_id`,
+  JSON_VALUE(CAST(`val` AS STRING), '$.trip_id') AS `trip_id`,
+  JSON_VALUE(CAST(`val` AS STRING), '$.route_id') AS `route_id`,
+  JSON_VALUE(CAST(`val` AS STRING), '$.stop_id') AS `stop_id`,
+  CAST(JSON_VALUE(CAST(`val` AS STRING), '$.latitude') AS DOUBLE) AS `latitude`,
+  CAST(JSON_VALUE(CAST(`val` AS STRING), '$.longitude') AS DOUBLE) AS `longitude`,
+  CAST(JSON_VALUE(CAST(`val` AS STRING), '$.bearing') AS DOUBLE) AS `bearing`,
+  CAST(JSON_VALUE(CAST(`val` AS STRING), '$.speed') AS DOUBLE) AS `speed`,
+  CAST(JSON_VALUE(CAST(`val` AS STRING), '$.timestamp') AS BIGINT) AS `timestamp`,
+  JSON_VALUE(CAST(`val` AS STRING), '$.current_status') AS `current_status`
+FROM `detroit.transit.raw.vehicle_positions`;

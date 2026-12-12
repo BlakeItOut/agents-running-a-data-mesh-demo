@@ -1,37 +1,29 @@
 -- detroit-transit-enrich-vehicle-positions
--- Primary Flink SQL for Detroit Transit Live (competition submission paste).
--- Joins DDOT GTFS-RT vehicle positions with static GTFS routes + stops SCD.
---
--- Inputs:  detroit.transit.raw.vehicle_positions
---          detroit.transit.dim.gtfs_routes
---          detroit.transit.dim.gtfs_stops
--- Output:  detroit.transit.enriched.vehicle_positions
--- Pool:    detroit-transit-flink-pool (lfcp-mvx85ox) / catalog detroit-transit-mesh
-
-INSERT INTO `detroit.transit.enriched.vehicle_positions` (
-  `key`,
-  `vehicle_id`,
-  `trip_id`,
-  `route_id`,
-  `route_short_name`,
-  `route_long_name`,
-  `route_color`,
-  `stop_id`,
-  `stop_name`,
-  `stop_lat`,
-  `stop_lon`,
-  `latitude`,
-  `longitude`,
-  `bearing`,
-  `speed`,
-  `current_status`,
-  `agency_id`,
-  `entity_id`,
-  `feed_timestamp`,
-  `ingest_ts`,
-  `event_ts`,
-  `enriched_ts`
-)
+-- Adopt the existing enriched Kafka topic as a materialized table (keeps topic; no DROP).
+CREATE OR ALTER MATERIALIZED TABLE `detroit.transit.enriched.vehicle_positions` (
+  `key` STRING,
+  `vehicle_id` STRING,
+  `trip_id` STRING,
+  `route_id` STRING,
+  `route_short_name` STRING,
+  `route_long_name` STRING,
+  `route_color` STRING,
+  `stop_id` STRING,
+  `stop_name` STRING,
+  `stop_lat` DOUBLE,
+  `stop_lon` DOUBLE,
+  `latitude` DOUBLE,
+  `longitude` DOUBLE,
+  `bearing` DOUBLE,
+  `speed` DOUBLE,
+  `current_status` STRING,
+  `agency_id` STRING,
+  `entity_id` STRING,
+  `feed_timestamp` BIGINT,
+  `ingest_ts` STRING,
+  `event_ts` TIMESTAMP_LTZ(3),
+  `enriched_ts` TIMESTAMP_LTZ(3)
+) AS
 SELECT
   COALESCE(v.`vehicle_id`, v.`entity_id`, v.`key`) AS `key`,
   v.`vehicle_id`,
@@ -78,7 +70,7 @@ FROM (
     `timestamp`,
     `is_deleted`,
     PROCTIME() AS `proc_time`
-  FROM `detroit.transit.raw.vehicle_positions`
+  FROM `detroit_transit_raw_vehicle_positions_typed`
 ) AS v
 LEFT JOIN `detroit.transit.dim.gtfs_routes`
   FOR SYSTEM_TIME AS OF v.`proc_time` AS r

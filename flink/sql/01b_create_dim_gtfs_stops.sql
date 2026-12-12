@@ -1,6 +1,6 @@
 -- detroit-transit-dim-gtfs-stops
 -- Kafka key is raw stop_id; Confluent Flink requires the raw key column be named `key`.
-CREATE OR REPLACE TABLE `detroit.transit.dim.gtfs_stops` (
+CREATE TABLE IF NOT EXISTS `detroit.transit.dim.gtfs_stops` (
   `key` STRING NOT NULL,
   `stop_id` STRING,
   `stop_code` STRING,
