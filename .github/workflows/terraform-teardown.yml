@@ -1,0 +1,167 @@
+# Confluent Cloud teardown — terraform destroy (BUDGET.md path-to-zero)
+#
+# LOCAL-STATE LIMITATION (contest build):
+# The terraform/ scaffold has no remote backend. Destroy requires the prior
+# "terraform-state" workflow artifact from .github/workflows/terraform.yml.
+# Without that artifact, destroy cannot target the live standup resources.
+# Confirmation: workflow_dispatch input confirm must be exactly DESTROY.
+#
+# Secrets (never echo/log): CONFLUENT_CLOUD_API_KEY, CONFLUENT_CLOUD_API_SECRET
+# Run after submission evidence is captured:
+#   Actions → terraform-teardown → Run workflow → confirm=DESTROY → Run workflow
+#   gh workflow run terraform-teardown.yml -f confirm=DESTROY
+
+name: terraform-teardown
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type DESTROY to confirm teardown of Confluent Cloud resources"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "0"
+  WORKING_DIR: terraform
+  STATE_ARTIFACT: terraform-state
+
+jobs:
+  destroy:
+    name: terraform-destroy
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ${{ env.WORKING_DIR }}
+    env:
+      CONFLUENT_CLOUD_API_KEY: ${{ secrets.CONFLUENT_CLOUD_API_KEY }}
+      CONFLUENT_CLOUD_API_SECRET: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
+      TF_VAR_confluent_cloud_api_key: ${{ secrets.CONFLUENT_CLOUD_API_KEY }}
+      TF_VAR_confluent_cloud_api_secret: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
+
+    steps:
+      - name: Require DESTROY confirmation
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event.inputs.confirm }}" != "DESTROY" ]]; then
+            echo "::error::Refusing teardown. Type DESTROY exactly in the confirm input (got a non-matching value)."
+            exit 1
+          fi
+          echo "Confirmation accepted (DESTROY)."
+
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Require Confluent Cloud secrets
+        run: |
+          set -euo pipefail
+          if [[ -z "${CONFLUENT_CLOUD_API_KEY:-}" || -z "${CONFLUENT_CLOUD_API_SECRET:-}" ]]; then
+            echo "::error::Missing CONFLUENT_CLOUD_API_KEY and/or CONFLUENT_CLOUD_API_SECRET repo secrets."
+            exit 1
+          fi
+          echo "Confluent Cloud API credentials are present (values not logged)."
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3.1.2
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+
+      - name: Restore prior terraform state artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p /tmp/tf-state-restore
+          ARTIFACT_ID="$(
+            gh api \
+              -H "Accept: application/vnd.github+json" \
+              "/repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${STATE_ARTIFACT}&per_page=20" \
+              --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | reverse | .[0].id // empty'
+          )"
+          if [[ -z "${ARTIFACT_ID}" ]]; then
+            echo "::error::No '${STATE_ARTIFACT}' artifact found. Cannot destroy without prior plan/apply state."
+            exit 1
+          fi
+          echo "Downloading '${STATE_ARTIFACT}' artifact id=${ARTIFACT_ID}"
+          gh api \
+            -H "Accept: application/vnd.github+json" \
+            "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}/zip" \
+            > /tmp/tf-state-restore/state.zip
+          unzip -o /tmp/tf-state-restore/state.zip -d /tmp/tf-state-restore/out
+          FOUND="$(find /tmp/tf-state-restore/out -type f -name 'terraform.tfstate' | head -n 5 || true)"
+          if [[ -z "${FOUND}" ]]; then
+            echo "::error::Artifact ${ARTIFACT_ID} did not contain terraform.tfstate."
+            exit 1
+          fi
+          while IFS= read -r f; do
+            cp -f "$f" "${WORKING_DIR}/$(basename "$f")"
+            echo "Restored $(basename "$f")"
+          done <<< "${FOUND}"
+          BACKUP="$(find /tmp/tf-state-restore/out -type f -name 'terraform.tfstate.backup' | head -n 1 || true)"
+          if [[ -n "${BACKUP}" ]]; then
+            cp -f "${BACKUP}" "${WORKING_DIR}/terraform.tfstate.backup"
+          fi
+
+      - name: Terraform init
+        run: terraform init -input=false -no-color
+
+      - name: Terraform destroy
+        id: destroy
+        run: |
+          set -euo pipefail
+          set +e
+          terraform destroy -input=false -no-color -auto-approve 2>&1 | tee destroy.txt
+          DESTROY_RC=${PIPESTATUS[0]}
+          set -e
+          if [[ "$DESTROY_RC" -ne 0 ]]; then
+            echo "::error::terraform destroy failed"
+            exit "$DESTROY_RC"
+          fi
+          SUMMARY="$(grep -E '^Destroy complete!' destroy.txt | tail -n 1 || true)"
+          if [[ -z "${SUMMARY}" ]]; then
+            SUMMARY="$(grep -E 'destroyed\.$' destroy.txt | tail -n 1 || true)"
+          fi
+          echo "summary=${SUMMARY:-Destroy finished (see destroy.txt).}" >> "$GITHUB_OUTPUT"
+
+      - name: Write destroy job summary
+        if: always()
+        run: |
+          set -euo pipefail
+          {
+            echo "## Terraform destroy (BUDGET.md path-to-zero)"
+            echo
+            echo "- Confirmation: \`DESTROY\`"
+            echo "- Result: ${{ steps.destroy.outputs.summary }}"
+            echo
+            echo "Post-destroy state (if any) uploaded as \`${{ env.STATE_ARTIFACT }}\`."
+            echo "Append a ledger closeout row to BUDGET.md after verifying no billable resources remain."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload destroy log
+        if: always()
+        uses: actions/upload-artifact@v4.6.0
+        with:
+          name: terraform-destroy-${{ github.run_id }}
+          path: terraform/destroy.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload post-destroy terraform state
+        if: always()
+        uses: actions/upload-artifact@v4.6.0
+        with:
+          name: ${{ env.STATE_ARTIFACT }}
+          path: |
+            terraform/terraform.tfstate
+            terraform/terraform.tfstate.backup
+          if-no-files-found: warn
+          retention-days: 14
+          overwrite: true

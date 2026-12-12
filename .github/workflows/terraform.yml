@@ -1,0 +1,314 @@
+# Confluent Cloud standup — Terraform plan / apply (workflow_dispatch only)
+#
+# LOCAL-STATE LIMITATION (contest build):
+# The terraform/ scaffold has no remote backend. State is local to the runner and
+# is persisted between runs ONLY via the "terraform-state" workflow artifact.
+# - plan and apply MUST download that artifact when present before init/plan/apply.
+# - After plan or apply, the updated state is re-uploaded as "terraform-state".
+# - Do NOT introduce new cloud accounts or paid state backends for this contest.
+# - State may contain sensitive values; keep artifacts private to this repo.
+# Teardown path: .github/workflows/terraform-teardown.yml (type DESTROY).
+#
+# Secrets (never echo/log): CONFLUENT_CLOUD_API_KEY, CONFLUENT_CLOUD_API_SECRET
+# First plan (Actions UI or gh):
+#   Actions → terraform → Run workflow → mode=plan → Run workflow
+#   gh workflow run terraform.yml -f mode=plan
+
+name: terraform
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "plan (default) logs plan evidence; apply runs terraform apply only when explicitly chosen"
+        required: true
+        type: choice
+        options:
+          - plan
+          - apply
+        default: plan
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "0"
+  WORKING_DIR: terraform
+  STATE_ARTIFACT: terraform-state
+  PLAN_ARTIFACT: terraform-plan
+
+jobs:
+  terraform:
+    name: terraform-${{ github.event.inputs.mode }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ${{ env.WORKING_DIR }}
+    env:
+      # Cloud API keys from repo secrets — never print these values.
+      CONFLUENT_CLOUD_API_KEY: ${{ secrets.CONFLUENT_CLOUD_API_KEY }}
+      CONFLUENT_CLOUD_API_SECRET: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
+      TF_VAR_confluent_cloud_api_key: ${{ secrets.CONFLUENT_CLOUD_API_KEY }}
+      TF_VAR_confluent_cloud_api_secret: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Require Confluent Cloud secrets
+        run: |
+          set -euo pipefail
+          if [[ -z "${CONFLUENT_CLOUD_API_KEY:-}" || -z "${CONFLUENT_CLOUD_API_SECRET:-}" ]]; then
+            echo "::error::Missing CONFLUENT_CLOUD_API_KEY and/or CONFLUENT_CLOUD_API_SECRET repo secrets."
+            exit 1
+          fi
+          echo "Confluent Cloud API credentials are present (values not logged)."
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3.1.2
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+
+      - name: Restore prior terraform state artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p /tmp/tf-state-restore
+          ARTIFACT_ID="$(
+            gh api \
+              -H "Accept: application/vnd.github+json" \
+              "/repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${STATE_ARTIFACT}&per_page=20" \
+              --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | reverse | .[0].id // empty'
+          )"
+          if [[ -z "${ARTIFACT_ID}" ]]; then
+            echo "No prior '${STATE_ARTIFACT}' artifact found — starting with empty local state."
+            echo "STATE_RESTORED=false" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          echo "Downloading '${STATE_ARTIFACT}' artifact id=${ARTIFACT_ID}"
+          gh api \
+            -H "Accept: application/vnd.github+json" \
+            "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}/zip" \
+            > /tmp/tf-state-restore/state.zip
+          unzip -o /tmp/tf-state-restore/state.zip -d /tmp/tf-state-restore/out
+          # Accept either flat or nested paths from the zip.
+          FOUND="$(find /tmp/tf-state-restore/out -type f \( -name 'terraform.tfstate' -o -name 'terraform.tfstate.backup' \) | head -n 20 || true)"
+          if [[ -z "${FOUND}" ]]; then
+            echo "Artifact ${ARTIFACT_ID} had no terraform.tfstate — treating as empty local state."
+            echo "STATE_RESTORED=false" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          while IFS= read -r f; do
+            cp -f "$f" "${WORKING_DIR}/$(basename "$f")"
+            echo "Restored $(basename "$f")"
+          done <<< "${FOUND}"
+          echo "STATE_RESTORED=true" >> "$GITHUB_ENV"
+
+      - name: Terraform init
+        run: terraform init -input=false -no-color
+
+      - name: Terraform plan
+        id: plan
+        run: |
+          set -euo pipefail
+          set +e
+          terraform plan -input=false -no-color -out=tfplan -detailed-exitcode 2>&1 | tee plan.txt
+          PLAN_RC=${PIPESTATUS[0]}
+          set -e
+          # detailed-exitcode: 0=no changes, 1=error, 2=changes present
+          if [[ "$PLAN_RC" -eq 1 ]]; then
+            echo "::error::terraform plan failed"
+            exit 1
+          fi
+          echo "plan_rc=$PLAN_RC" >> "$GITHUB_OUTPUT"
+
+          # Summary line: "Plan: N to add, M to change, K to destroy."
+          SUMMARY="$(grep -E '^Plan: ' plan.txt | tail -n 1 || true)"
+          if [[ -z "${SUMMARY}" ]]; then
+            if [[ "$PLAN_RC" -eq 0 ]]; then
+              SUMMARY="Plan: 0 to add, 0 to change, 0 to destroy."
+            else
+              SUMMARY="Plan summary line not found (see plan.txt artifact)."
+            fi
+          fi
+          echo "summary=${SUMMARY}" >> "$GITHUB_OUTPUT"
+
+          ADD="$(echo "$SUMMARY" | sed -n 's/.*\([0-9][0-9]*\) to add.*/\1/p')"
+          CHANGE="$(echo "$SUMMARY" | sed -n 's/.*\([0-9][0-9]*\) to change.*/\1/p')"
+          DESTROY="$(echo "$SUMMARY" | sed -n 's/.*\([0-9][0-9]*\) to destroy.*/\1/p')"
+          ADD="${ADD:-0}"
+          CHANGE="${CHANGE:-0}"
+          DESTROY="${DESTROY:-0}"
+          ESTIMATED=$((ADD + CHANGE + DESTROY))
+          echo "add=${ADD}" >> "$GITHUB_OUTPUT"
+          echo "change=${CHANGE}" >> "$GITHUB_OUTPUT"
+          echo "destroy=${DESTROY}" >> "$GITHUB_OUTPUT"
+          echo "estimated=${ESTIMATED}" >> "$GITHUB_OUTPUT"
+
+          # Non-sensitive resource address lists from the saved plan JSON.
+          terraform show -json tfplan > plan.json
+          python3 - <<'PY'
+          import json, os, pathlib
+          plan = json.loads(pathlib.Path("plan.json").read_text())
+          changes = plan.get("resource_changes") or []
+          buckets = {"create": [], "update": [], "delete": [], "replace": []}
+          for rc in changes:
+              addr = rc.get("address") or ""
+              actions = rc.get("change", {}).get("actions") or []
+              if actions == ["create"]:
+                  buckets["create"].append(addr)
+              elif actions == ["update"]:
+                  buckets["update"].append(addr)
+              elif actions == ["delete"]:
+                  buckets["delete"].append(addr)
+              elif "create" in actions and "delete" in actions:
+                  buckets["replace"].append(addr)
+          out = pathlib.Path("plan-resources.txt")
+          lines = []
+          for kind in ("create", "update", "delete", "replace"):
+              lines.append(f"## {kind} ({len(buckets[kind])})")
+              lines.extend(f"- {a}" for a in buckets[kind] or ["(none)"])
+              lines.append("")
+          out.write_text("\n".join(lines) + "\n")
+          print(out.read_text())
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"create_count={len(buckets['create'])}\n")
+              fh.write(f"update_count={len(buckets['update'])}\n")
+              fh.write(f"delete_count={len(buckets['delete'])}\n")
+              fh.write(f"replace_count={len(buckets['replace'])}\n")
+          PY
+
+      - name: Write plan job summary
+        if: always() && hashFiles('terraform/plan.txt') != ''
+        run: |
+          set -euo pipefail
+          {
+            echo "## Terraform plan (BUDGET.md evidence)"
+            echo
+            echo "- Mode requested: \`${{ github.event.inputs.mode }}\`"
+            echo "- Prior state restored: \`${STATE_RESTORED:-false}\`"
+            echo "- ${{ steps.plan.outputs.summary }}"
+            echo "- Estimated resources touched: **${{ steps.plan.outputs.estimated }}** (add=${{ steps.plan.outputs.add }}, change=${{ steps.plan.outputs.change }}, destroy=${{ steps.plan.outputs.destroy }})"
+            echo "- Resource actions: create=${{ steps.plan.outputs.create_count }}, update=${{ steps.plan.outputs.update_count }}, delete=${{ steps.plan.outputs.delete_count }}, replace=${{ steps.plan.outputs.replace_count }}"
+            echo
+            echo "### Resource addresses"
+            echo
+            if [[ -f plan-resources.txt ]]; then
+              cat plan-resources.txt
+            else
+              echo "(plan-resources.txt missing)"
+            fi
+            echo
+            echo "Full \`plan.txt\` / \`tfplan\` uploaded as workflow artifacts (\`${{ env.PLAN_ARTIFACT }}\`)."
+            echo
+            echo "### Local-state note"
+            echo "No remote backend; state continuity is via the \`${{ env.STATE_ARTIFACT }}\` artifact only."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload plan artifacts
+        if: always() && hashFiles('terraform/tfplan') != ''
+        uses: actions/upload-artifact@v4.6.0
+        with:
+          name: ${{ env.PLAN_ARTIFACT }}-${{ github.run_id }}
+          path: |
+            terraform/plan.txt
+            terraform/plan.json
+            terraform/plan-resources.txt
+            terraform/tfplan
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload terraform state (after plan)
+        if: always() && github.event.inputs.mode == 'plan'
+        uses: actions/upload-artifact@v4.6.0
+        with:
+          name: ${{ env.STATE_ARTIFACT }}
+          path: |
+            terraform/terraform.tfstate
+            terraform/terraform.tfstate.backup
+          if-no-files-found: warn
+          retention-days: 14
+          overwrite: true
+
+      - name: Terraform apply
+        id: apply
+        if: github.event.inputs.mode == 'apply'
+        run: |
+          set -euo pipefail
+          echo "Applying saved plan (mode=apply explicitly chosen)."
+          terraform apply -input=false -no-color tfplan
+          # Non-sensitive resource IDs only — never dump full -json (contains secrets).
+          {
+            echo "environment_id=$(terraform output -raw environment_id)"
+            echo "environment_name=$(terraform output -raw environment_name)"
+            echo "kafka_cluster_id=$(terraform output -raw kafka_cluster_id)"
+            echo "kafka_cluster_name=$(terraform output -raw kafka_cluster_name)"
+            echo "flink_compute_pool_id=$(terraform output -raw flink_compute_pool_id)"
+            echo "flink_compute_pool_name=$(terraform output -raw flink_compute_pool_name)"
+            echo "kafka_bootstrap_endpoint=$(terraform output -raw kafka_bootstrap_endpoint)"
+            echo "topic_names<<EOF"
+            terraform output -json topic_names
+            echo
+            echo "EOF"
+          } > apply-outputs.env
+          # Strip newlines from JSON for GITHUB_OUTPUT-safe single values where needed
+          ENV_ID="$(terraform output -raw environment_id)"
+          CLUSTER_ID="$(terraform output -raw kafka_cluster_id)"
+          FLINK_ID="$(terraform output -raw flink_compute_pool_id)"
+          TOPICS="$(terraform output -json topic_names)"
+          {
+            echo "environment_id=${ENV_ID}"
+            echo "kafka_cluster_id=${CLUSTER_ID}"
+            echo "flink_compute_pool_id=${FLINK_ID}"
+            echo "topic_names=${TOPICS}"
+          } >> "$GITHUB_OUTPUT"
+          echo "Apply complete. Non-sensitive IDs recorded (secrets not logged)."
+
+      - name: Write apply job summary
+        if: github.event.inputs.mode == 'apply' && success()
+        run: |
+          set -euo pipefail
+          ENV_ID="$(terraform output -raw environment_id)"
+          ENV_NAME="$(terraform output -raw environment_name)"
+          CLUSTER_ID="$(terraform output -raw kafka_cluster_id)"
+          CLUSTER_NAME="$(terraform output -raw kafka_cluster_name)"
+          FLINK_ID="$(terraform output -raw flink_compute_pool_id)"
+          FLINK_NAME="$(terraform output -raw flink_compute_pool_name)"
+          BOOTSTRAP="$(terraform output -raw kafka_bootstrap_endpoint)"
+          TOPICS="$(terraform output -json topic_names)"
+          {
+            echo "## Terraform apply — created / current resources"
+            echo
+            echo "Plan evidence for this run (BUDGET.md): **${{ steps.plan.outputs.summary }}**"
+            echo
+            echo "| Resource | Name | ID |"
+            echo "| --- | --- | --- |"
+            echo "| Environment | \`${ENV_NAME}\` | \`${ENV_ID}\` |"
+            echo "| Kafka cluster | \`${CLUSTER_NAME}\` | \`${CLUSTER_ID}\` |"
+            echo "| Flink compute pool | \`${FLINK_NAME}\` | \`${FLINK_ID}\` |"
+            echo
+            echo "- Bootstrap endpoint: \`${BOOTSTRAP}\`"
+            echo "- Topics: \`${TOPICS}\`"
+            echo
+            echo "Sensitive outputs (\`cluster_admin_api_key\` / \`cluster_admin_api_secret\`) were **not** written to this summary."
+            echo
+            echo "Updated local state uploaded as \`${{ env.STATE_ARTIFACT }}\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload terraform state (after apply)
+        if: github.event.inputs.mode == 'apply' && always()
+        uses: actions/upload-artifact@v4.6.0
+        with:
+          name: ${{ env.STATE_ARTIFACT }}
+          path: |
+            terraform/terraform.tfstate
+            terraform/terraform.tfstate.backup
+          if-no-files-found: warn
+          retention-days: 14
+          overwrite: true

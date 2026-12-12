@@ -1,0 +1,48 @@
+# Detroit transit Terraform scaffold
+
+Declares the Confluent Cloud footprint for this contest track:
+
+| Resource | Default name |
+| --- | --- |
+| Environment (Stream Governance ESSENTIALS) | `detroit-transit-mesh` |
+| Kafka cluster (Standard, SINGLE_ZONE) | `detroit-transit-cluster` |
+| Flink compute pool (`max_cfu = 5`) | `detroit-transit-flink-pool` |
+| Topics | `detroit.transit.raw.vehicle_positions`, `detroit.transit.enriched.vehicle_positions`, `detroit.transit.service_alerts`, `detroit.transit.data_products` |
+
+Region default: **AWS `us-east-1`**. Credentials: organization-level **Cloud API Keys** via `CONFLUENT_CLOUD_API_KEY` / `CONFLUENT_CLOUD_API_SECRET` (or `TF_VAR_*`). Never commit secrets or `*.tfstate`.
+
+## Local-state limitation (GitHub Actions contest build)
+
+This scaffold **does not configure a remote Terraform backend**. For Streamhouse Builders Day 2026 CI:
+
+- Plan / apply / destroy run from [`.github/workflows/terraform.yml`](../.github/workflows/terraform.yml) and [`.github/workflows/terraform-teardown.yml`](../.github/workflows/terraform-teardown.yml).
+- State lives in the workflow artifact named **`terraform-state`**.
+- Every plan, apply, and destroy **downloads that artifact when present** before `terraform init`, then re-uploads state afterward.
+- There is **no** extra cloud account or paid state service for this contest path.
+
+Prefer a remote backend later if this project outlives the contest; do not add one that requires new paid infra for the weekend build.
+
+## CI usage (first plan)
+
+1. Confirm repo secrets `CONFLUENT_CLOUD_API_KEY` and `CONFLUENT_CLOUD_API_SECRET` exist.
+2. Actions → **terraform** → Run workflow → **mode = plan** → Run workflow  
+   or: `gh workflow run terraform.yml -f mode=plan`
+3. Review the workflow **Summary** (creates/changes/destroys + estimated resources) and the `terraform-plan-*` artifact. This logged plan is required by [BUDGET.md](../BUDGET.md) before apply.
+4. When ready: Run workflow again with **mode = apply** (or `gh workflow run terraform.yml -f mode=apply`). The apply job summary records non-secret resource IDs.
+5. After submission: Actions → **terraform-teardown** → confirm = `DESTROY` (BUDGET path-to-zero).
+
+## Local commands
+
+```bash
+export CONFLUENT_CLOUD_API_KEY=...
+export CONFLUENT_CLOUD_API_SECRET=...
+export TF_VAR_confluent_cloud_api_key="$CONFLUENT_CLOUD_API_KEY"
+export TF_VAR_confluent_cloud_api_secret="$CONFLUENT_CLOUD_API_SECRET"
+
+terraform init
+terraform validate
+terraform plan -out=tfplan
+# terraform apply tfplan   # only after reviewing the plan
+```
+
+See also: [docs/setup/TERRAFORM_GUIDE.md](../docs/setup/TERRAFORM_GUIDE.md), [VERIFICATION.md](../VERIFICATION.md), `.cursor/skills/confluent-terraform`.
