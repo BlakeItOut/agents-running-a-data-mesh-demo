@@ -1,0 +1,204 @@
+name: verify-gate
+
+on:
+  pull_request:
+    branches: [main]
+
+# Keep the gate fast: parallel jobs, short timeouts, cached schemas.
+permissions:
+  contents: read
+  pull-requests: read
+
+env:
+  ODPS_SCHEMA_VERSION: "1.1.0"
+  ODCS_SCHEMA_VERSION: "3.2.0"
+  ODPS_SCHEMA_URL: "https://raw.githubusercontent.com/bitol-io/open-data-product-standard/v1.1.0/schema/odps-json-schema-v1.1.0.json"
+  ODCS_SCHEMA_URL: "https://raw.githubusercontent.com/bitol-io/open-data-contract-standard/v3.2.0/schema/odcs-json-schema-v3.2.0.json"
+
+jobs:
+  contracts:
+    name: contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - name: Detect data-products
+        id: products
+        run: |
+          if [[ -d data-products ]] && find data-products -type f \( \
+              -name '*.odps.yaml' -o -name '*.odps.yml' \
+              -o -name '*.odcs.yaml' -o -name '*.odcs.yml' \
+            \) | grep -q .; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "NOTICE: data-products/ absent or empty of ODPS/ODCS — skipping"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Cache Bitol JSON Schemas
+        if: steps.products.outputs.present == 'true'
+        uses: actions/cache@v4.2.0
+        with:
+          path: .bitol-schemas
+          key: bitol-schemas-odps-${{ env.ODPS_SCHEMA_VERSION }}-odcs-${{ env.ODCS_SCHEMA_VERSION }}
+
+      - name: Fetch pinned Bitol schemas
+        if: steps.products.outputs.present == 'true'
+        run: |
+          mkdir -p .bitol-schemas
+          if [[ ! -f .bitol-schemas/odps-json-schema-v${ODPS_SCHEMA_VERSION}.json ]]; then
+            curl -fsSL -o ".bitol-schemas/odps-json-schema-v${ODPS_SCHEMA_VERSION}.json" "$ODPS_SCHEMA_URL"
+          fi
+          if [[ ! -f .bitol-schemas/odcs-json-schema-v${ODCS_SCHEMA_VERSION}.json ]]; then
+            curl -fsSL -o ".bitol-schemas/odcs-json-schema-v${ODCS_SCHEMA_VERSION}.json" "$ODCS_SCHEMA_URL"
+          fi
+          ls -la .bitol-schemas
+
+      - name: Set up Python
+        if: steps.products.outputs.present == 'true'
+        uses: actions/setup-python@v5.3.0
+        with:
+          python-version: "3.12"
+
+      - name: Validate ODPS/ODCS and maturity evidence
+        if: steps.products.outputs.present == 'true'
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet 'PyYAML>=6.0' 'jsonschema>=4.20.0'
+          python3 .github/scripts/check_contracts.py
+
+  terraform:
+    name: terraform
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - name: Skip if terraform/ absent
+        id: check
+        run: |
+          if [[ -d terraform ]]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "NOTICE: terraform/ absent — skipping terraform validate"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Terraform
+        if: steps.check.outputs.present == 'true'
+        uses: hashicorp/setup-terraform@v3.1.2
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+
+      - name: terraform init + validate
+        if: steps.check.outputs.present == 'true'
+        working-directory: terraform
+        run: |
+          terraform init -backend=false -input=false -no-color
+          terraform validate -no-color
+
+  feeds:
+    name: feeds
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Smoke-check DDOT GTFS-RT endpoints
+        run: |
+          set -euo pipefail
+          ENDPOINTS=(
+            "https://www.myddotbus.com/gtfsrt/vehicles"
+            "https://www.myddotbus.com/gtfsrt/trips"
+            "https://www.myddotbus.com/gtfsrt/alerts"
+          )
+          failed=0
+          for url in "${ENDPOINTS[@]}"; do
+            ok=0
+            for attempt in 1 2 3; do
+              code="$(curl -sS -L -o /dev/null -w '%{http_code}' \
+                --connect-timeout 10 --max-time 30 "$url" || true)"
+              if [[ "$code" == "200" ]]; then
+                echo "PASS: $url (HTTP 200, attempt $attempt)"
+                ok=1
+                break
+              fi
+              echo "RETRY: $url (HTTP ${code:-unreachable}, attempt $attempt)"
+              sleep $((attempt * 2))
+            done
+            if [[ $ok -ne 1 ]]; then
+              echo "FAIL: $url not HTTP 200 after retries"
+              failed=1
+            fi
+          done
+          if [[ $failed -ne 0 ]]; then
+            exit 1
+          fi
+          echo "PASS: DDOT GTFS-RT feeds live"
+
+  hygiene:
+    name: hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Scan PR diff for common secret patterns
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          DIFF="$(git diff --unified=0 "${BASE_SHA}...${HEAD_SHA}" || true)"
+          if [[ -z "$DIFF" ]]; then
+            echo "PASS: empty PR diff"
+            exit 0
+          fi
+
+          # Only look at added lines.
+          ADDED="$(printf '%s\n' "$DIFF" | grep -E '^\+' | grep -vE '^\+\+\+' || true)"
+          if [[ -z "$ADDED" ]]; then
+            echo "PASS: no added lines to scan"
+            exit 0
+          fi
+
+          PATTERN='(BEGIN (RSA |OPENSSH |EC |DSA )?PRIVATE KEY|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|gho_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9]{20,}|(api[_-]?key|api[_-]?secret|access[_-]?token|secret[_-]?key)\s*[:=]\s*['\''\"]?[A-Za-z0-9/+_=.-]{20,})'
+
+          if printf '%s\n' "$ADDED" | grep -Eiq "$PATTERN"; then
+            echo "FAIL: PR diff matches a common secret pattern"
+            printf '%s\n' "$ADDED" | grep -Ei "$PATTERN" | sed 's/./*/g' | head -20
+            exit 1
+          fi
+          echo "PASS: no common secret patterns in PR diff"
+
+  verify-gate:
+    name: verify-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    if: always()
+    needs: [contracts, terraform, feeds, hygiene]
+    steps:
+      - name: Require all gate jobs
+        run: |
+          set -euo pipefail
+          results=(
+            "contracts=${{ needs.contracts.result }}"
+            "terraform=${{ needs.terraform.result }}"
+            "feeds=${{ needs.feeds.result }}"
+            "hygiene=${{ needs.hygiene.result }}"
+          )
+          failed=0
+          for r in "${results[@]}"; do
+            echo "$r"
+            status="${r#*=}"
+            if [[ "$status" != "success" ]]; then
+              failed=1
+            fi
+          done
+          if [[ $failed -ne 0 ]]; then
+            echo "FAIL: verify-gate — one or more jobs did not succeed"
+            exit 1
+          fi
+          echo "PASS: verify-gate"
