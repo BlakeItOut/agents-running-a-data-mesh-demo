@@ -28,6 +28,10 @@ agents/dry-run-output/
 agents/**/__pycache__/
 agents/**/*.pyc
 
+# Python
+**/__pycache__/
+**/*.pyc
+
 # Ingest services
 data/
 ingest/**/__pycache__/
