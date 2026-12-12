@@ -28,3 +28,4 @@ PR bodies should mirror the same four fields under a **Token accounting** headin
 
 | date | unit | PR | gate result | tokens_in | tokens_out | model | est_cost_usd |
 | --- | --- | --- | --- | ---: | ---: | --- | ---: |
+| 2026-12-12 | Wire DDOT + Open311 pollers to live cluster (ingest-pollers GHA) | TBD | ODPS/ODCS PASS; Terraform PASS; DDOT feeds PASS; live produce vehicles=38; verify retained_messages=38; Open311 file_sink=2000 (civic topic not in Terraform) |  |  |  |  |
