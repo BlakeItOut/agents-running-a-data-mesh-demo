@@ -29,3 +29,4 @@ PR bodies should mirror the same four fields under a **Token accounting** headin
 | date | unit | PR | gate result | tokens_in | tokens_out | model | est_cost_usd |
 | --- | --- | --- | --- | ---: | ---: | --- | ---: |
 | 2026-12-12 | Wire DDOT + Open311 pollers to live cluster (ingest-pollers GHA) | #52 | ODPS/ODCS PASS; Terraform PASS; DDOT feeds PASS; live produce vehicles=38; verify retained_messages=38; Open311 file_sink=2000 (civic topic not in Terraform) |  |  |  |  |
+| 2026-12-12 | C4 Flink enrichment (vehicles ⋉ GTFS routes/stops) | [#53](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/53) | PASS (ODPS/ODCS, Terraform, DDOT feeds); live Flink statement apply blocked in agent workspace (no Confluent creds) — runbook: Actions terraform apply + publish_gtfs_dims | | | composer-2-fast | |
