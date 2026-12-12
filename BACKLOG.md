@@ -25,17 +25,29 @@ Missing / stale form fields first — highest risk of an invalid entry if left u
 12. ~~**Flink enrichment (C4):** raw vehicle positions ⋉ static GTFS routes/stops → `detroit.transit.enriched.vehicle_positions` (SQL + Terraform statements); apply + publish dims if not yet live.~~ SQL+TF in #53; live RUNNING via `flink-statements` (run 48986857055 / #66–#67). Form Flink query + schema pastes **ready** from `flink/sql/03_enrich_vehicle_positions.sql`.
 13. ~~Public GitHub repo link.~~ ready — https://github.com/BlakeItOut/agents-running-a-data-mesh-demo
 14. ~~Connector list for the form.~~ ready to paste — no Confluent Connect; DDOT GTFS-RT poller + GTFS dim publisher (see checklist §4).
+15. ~~Credential/exposure audit + repeatable inventory check.~~ done (`SECURITY_AUDIT.md`, `tools/verify/check_credential_inventory.*`, `credential-inventory` workflow) — #72.
 
 ## Gate hardenings (from [GATE_AUDIT.md](GATE_AUDIT.md))
 
 Larger than a one-file change; do not weaken existing checks when implementing.
 
-10. **Hygiene job:** `tools/verify/check_hygiene.sh` scanning the **full** PR merge-base diff (not a sample) plus known sensitive paths (`.env`, `*.tfstate`, key material); wire into `run_all.sh` and `verify-gate.yml`.
-11. **`MATURITY.md` + maturity-evidence check:** define levels and required evidence; fail ODPS/ODCS (or a dedicated check) when `customProperties.maturity` is set without that evidence. Today `mesh.telemetry` claims `M2` with no gate.
-12. **Contracts fail-closed:** when `data-products/` (or product claims) exist, do not allow ODPS/ODCS `SKIP` via deleting all `*.odps.yaml` / `*.odcs.yaml`; treat empty discovery as FAIL if products are expected.
-13. **Vendor Bitol JSON Schemas** into `tools/verify/schemas/` (still commit-pinned) so the gate does not depend on live GitHub raw fetches.
-14. **Feeds protobuf decode:** parse GTFS-RT `FeedMessage` with the ingest stack; reject non-empty bogus bodies that only set a protobuf Content-Type.
-15. **Terraform plan / declared↔actual in CI:** extend beyond `validate` — plan evidence and/or Confluent CLI read-back job aligned with [VERIFICATION.md](VERIFICATION.md).
-16. **`GATE.md`:** short canonical map of jobs ↔ scripts ↔ STEERING claims (audit currently substitutes [GATE_AUDIT.md](GATE_AUDIT.md) because `GATE.md` was missing).
+16. **Hygiene job:** `tools/verify/check_hygiene.sh` scanning the **full** PR merge-base diff (not a sample) plus known sensitive paths (`.env`, `*.tfstate`, key material); wire into `run_all.sh` and `verify-gate.yml`.
+17. **`MATURITY.md` + maturity-evidence check:** define levels and required evidence; fail ODPS/ODCS (or a dedicated check) when `customProperties.maturity` is set without that evidence. Today `mesh.telemetry` claims `M2` with no gate.
+18. **Contracts fail-closed:** when `data-products/` (or product claims) exist, do not allow ODPS/ODCS `SKIP` via deleting all `*.odps.yaml` / `*.odcs.yaml`; treat empty discovery as FAIL if products are expected.
+19. **Vendor Bitol JSON Schemas** into `tools/verify/schemas/` (still commit-pinned) so the gate does not depend on live GitHub raw fetches.
+20. **Feeds protobuf decode:** parse GTFS-RT `FeedMessage` with the ingest stack; reject non-empty bogus bodies that only set a protobuf Content-Type.
+21. **Terraform plan / declared↔actual in CI:** extend beyond `validate` — plan evidence and/or Confluent CLI read-back job aligned with [VERIFICATION.md](VERIFICATION.md).
+22. **`GATE.md`:** short canonical map of jobs ↔ scripts ↔ STEERING claims (audit currently substitutes [GATE_AUDIT.md](GATE_AUDIT.md) because `GATE.md` was missing).
 
-See [CYCLES.md](CYCLES.md).
+## Security remediations (from [SECURITY_AUDIT.md](SECURITY_AUDIT.md))
+
+Appended from the credential-exposure audit (#72). Not performed in that PR — agents must not rotate/revoke credentials without HUMAN direction.
+
+23. **HUMAN (security E1/E3):** In Confluent Cloud, **revoke** orphan Kafka API key id `E2KJSQQ3OUCJJVYN` (printed with its `spec.secret` in terraform apply run `48923668433`). Do not allowlist it. Confirm no other unmanaged `detroit-transit-*` keys remain via `credential-inventory` workflow.
+24. **HUMAN (security E1):** Treat the leaked secret from run `48923668433` as compromised even after revoke — ensure that key cannot authenticate; if the same material was reused anywhere, rotate those dependents too.
+25. **HUMAN (security E2):** Decide how to stop shipping plaintext secrets in the `terraform-state` Actions artifact (encrypt artifact, remote backend, or split non-secret state). Until then, assume every collaborator with `actions:read` can read cluster/Flink API secrets; **rotate** `2QBKV3VUSK5LVVLT` / `LRWVISD5ALNGF5I2` after any suspected unauthorized download and update `credential_inventory.expected.json`.
+26. **HUMAN (security E2):** Delete or expire historical `terraform-state` / `terraform-plan-*` artifacts that predate rotation (especially failed apply runs `#2`–`#5`).
+27. **Workflow hardening (security E1):** Redact / avoid teeing raw Terraform provider errors that embed Confluent `ApiKey` JSON (`spec.secret`) into Actions logs — e.g. scrub `raw error body` or fail without dumping provider stderr verbatim.
+28. **HUMAN:** Add optional repo secret `INVENTORY_GITHUB_TOKEN` (fine-grained: Actions secrets metadata read / admin) so `credential-inventory` can fail on **unregistered GitHub secret names**; then run the workflow once, register intended Cloud API key id(s) into `cloud_control_plane_ids`, and set `fail_on_unknown_cloud_key` to `true` if desired.
+
+See [CYCLES.md](CYCLES.md), [SECURITY_AUDIT.md](SECURITY_AUDIT.md), and [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md).
