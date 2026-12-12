@@ -28,3 +28,4 @@ PR bodies should mirror the same four fields under a **Token accounting** headin
 
 | date | unit | PR | gate result | tokens_in | tokens_out | model | est_cost_usd |
 | --- | --- | --- | --- | ---: | ---: | --- | ---: |
+| 2026-12-12 | Confluent standup pipeline (terraform plan/apply/teardown workflows + local-state artifact) | #48 | PASS (ODPS/ODCS, Terraform, DDOT) |  |  |  |  |
