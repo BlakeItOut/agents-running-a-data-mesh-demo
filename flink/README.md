@@ -14,24 +14,26 @@ Versioned Flink SQL for Confluent Cloud (`detroit-transit-mesh` /
 | `sql/03_enrich_vehicle_positions.sql` | **Primary** continuous enrichment `INSERT` |
 | `sql/04_service_alerts.sql` | Docs: alerts path is the DDOT poller, not Flink |
 
-## Deploy path (extends Terraform / Actions scaffold)
+## Deploy path (Actions)
 
-1. **Declare** dim topics + Flink IAM + statements in `terraform/` (`topics.tf`,
-   `flink_iam.tf`, `flink_statements.tf`).
-2. **Plan / apply** via `.github/workflows/terraform.yml` (same local-state
-   artifact pattern as PR #33 / #48). Set `enable_flink_statements=true`
-   (default).
-3. **Publish** static GTFS dims:
-   ```bash
-   python3 tools/dimensions/load_gtfs_static.py
-   python3 tools/dimensions/publish_gtfs_dims.py
-   ```
-4. **Verify** (live): `confluent flink statement list` shows
-   `detroit-transit-enrich-vehicle-positions`; peek
-   `detroit.transit.enriched.vehicle_positions`.
+Preferred: `.github/workflows/flink-statements.yml` (`workflow_dispatch` or push
+to `main` on Flink paths). Same credential pattern as PR #52 ingest-pollers:
 
-Manual / recovery CLI path: `scripts/deploy-flink-statements.sh`
-(requires Confluent CLI + Flink context). See
+1. Restore private `terraform-state` artifact on the runner.
+2. Terraform apply for dim topics + Flink IAM (Cloud API keys = provider auth only).
+3. Load `flink_api_key` / `cluster_admin_api_key` from state (masked; scrubbed).
+4. Create statements from `flink/sql/` via Flink Statements REST API; poll until
+   `detroit-transit-enrich-vehicle-positions` is **RUNNING**.
+5. Publish GTFS dims to compacted topics.
+
+```bash
+gh workflow run flink-statements.yml -f mode=deploy
+```
+
+Stream Lineage screenshot:
+https://confluent.cloud/environments/env-n9y8kv/clusters/lkc-81owqp7/stream-lineage
+
+Manual CLI fallback: `scripts/deploy-flink-statements.sh`. See
 [docs/runbooks/flink-enrichment.md](../docs/runbooks/flink-enrichment.md).
 
 ## Service alerts

@@ -1,9 +1,22 @@
-# Optional Flink SQL deploy / verify (workflow_dispatch).
-# Preferred path: terraform apply with enable_flink_statements=true.
-# Use this workflow only as a CLI recovery path after IAM + topics exist.
+# Deploy Detroit Transit Live Flink enrichment statements to lfcp-mvx85ox.
 #
-# Secrets: CONFLUENT_CLOUD_API_KEY, CONFLUENT_CLOUD_API_SECRET
-# Optional vars: FLINK_COMPUTE_POOL_ID (default lfcp-mvx85ox), FLINK_ENV_ID
+# Credential pattern (same as ingest-pollers / PR #52):
+# - Download the private ``terraform-state`` workflow artifact
+# - Load sensitive outputs on the runner only (never echo/commit/log values)
+# - Kafka: cluster_admin_api_key/secret via scripts/ci/load_kafka_env_from_tfstate.py
+# - Flink: flink_api_key/secret via scripts/ci/load_flink_env_from_tfstate.py (after IAM apply)
+# - Cloud API keys (repo secrets) are used only for Terraform provider auth to create
+#   dim topics + Flink IAM so those Flink keys exist in state — values never logged
+# - Scrub credential files at end of job
+#
+# Deploy path:
+# 1) terraform apply → dim topics + Flink IAM (+ optional TF-managed statements)
+# 2) Flink Statements REST API create from flink/sql/ in dependency order (idempotent)
+# 3) Poll until continuous enrich statement is RUNNING (or report exact failure)
+# 4) Publish GTFS dims to compacted topics (Kafka creds from state)
+#
+# Manual: Actions → flink-statements → Run workflow → mode=deploy
+#   gh workflow run flink-statements.yml -f mode=deploy
 
 name: flink-statements
 
@@ -11,83 +24,328 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "deploy (CLI create statements) or list (read-only inventory)"
+        description: "deploy (apply+API create+wait), verify (poll only), or list"
         required: true
         type: choice
         options:
-          - list
           - deploy
-        default: list
+          - verify
+          - list
+        default: deploy
+      publish_dims:
+        description: "Publish GTFS route/stop dims to Kafka after deploy/verify"
+        required: false
+        type: boolean
+        default: true
+  # Auto-run when enrichment SQL / Flink deploy path lands on main (first deploy after merge).
+  push:
+    branches: [main]
+    paths:
+      - "flink/sql/**"
+      - "terraform/flink_*.tf"
+      - "terraform/topics.tf"
+      - "terraform/outputs.tf"
+      - ".github/workflows/flink-statements.yml"
+      - "scripts/ci/deploy_flink_statements_api.py"
+      - "scripts/ci/load_flink_env_from_tfstate.py"
+      - "scripts/ci/wait_flink_statement.py"
+      - "scripts/deploy-flink-statements.sh"
 
 permissions:
   contents: read
+  actions: read
 
 env:
-  FLINK_COMPUTE_POOL_ID: ${{ vars.FLINK_COMPUTE_POOL_ID || 'lfcp-mvx85ox' }}
-  FLINK_ENV_ID: ${{ vars.FLINK_ENV_ID || 'env-n9y8kv' }}
-  FLINK_CATALOG_NAME: detroit-transit-mesh
-  FLINK_DATABASE_NAME: detroit-transit-cluster
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "0"
+  WORKING_DIR: terraform
+  STATE_ARTIFACT: terraform-state
+  FLINK_COMPUTE_POOL_ID: lfcp-mvx85ox
+  FLINK_ENV_ID: env-n9y8kv
+  ENRICH_STATEMENT: detroit-transit-enrich-vehicle-positions
+  PYTHONUNBUFFERED: "1"
 
 jobs:
   flink:
-    name: flink-${{ github.event.inputs.mode }}
+    name: flink-${{ github.event.inputs.mode || 'deploy' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
+    env:
+      CONFLUENT_CLOUD_API_KEY: ${{ secrets.CONFLUENT_CLOUD_API_KEY }}
+      CONFLUENT_CLOUD_API_SECRET: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
+      TF_VAR_confluent_cloud_api_key: ${{ secrets.CONFLUENT_CLOUD_API_KEY }}
+      TF_VAR_confluent_cloud_api_secret: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
+      MODE: ${{ github.event.inputs.mode || 'deploy' }}
+      # push → always publish dims; workflow_dispatch uses the boolean input (default true).
+      PUBLISH_DIMS: ${{ github.event_name == 'push' && 'true' || github.event.inputs.publish_dims }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4.2.2
 
-      - name: Require Confluent Cloud secrets
-        env:
-          CONFLUENT_CLOUD_API_KEY: ${{ secrets.CONFLUENT_CLOUD_API_KEY }}
-          CONFLUENT_CLOUD_API_SECRET: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
+      - name: Set up Python
+        uses: actions/setup-python@v5.3.0
+        with:
+          python-version: "3.12"
+
+      - name: Require Confluent Cloud secrets (Terraform provider only)
         run: |
           set -euo pipefail
           if [[ -z "${CONFLUENT_CLOUD_API_KEY:-}" || -z "${CONFLUENT_CLOUD_API_SECRET:-}" ]]; then
-            echo "::error::Missing CONFLUENT_CLOUD_API_KEY and/or CONFLUENT_CLOUD_API_SECRET."
+            echo "::error::Missing CONFLUENT_CLOUD_API_KEY and/or CONFLUENT_CLOUD_API_SECRET repo secrets."
             exit 1
           fi
           echo "Confluent Cloud API credentials are present (values not logged)."
 
-      - name: Install Confluent CLI
+      - name: Restore terraform-state artifact
         env:
-          CONFLUENT_CLOUD_API_KEY: ${{ secrets.CONFLUENT_CLOUD_API_KEY }}
-          CONFLUENT_CLOUD_API_SECRET: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tf-state-restore
+          ARTIFACT_ID="$(
+            gh api \
+              -H "Accept: application/vnd.github+json" \
+              "/repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${STATE_ARTIFACT}&per_page=20" \
+              --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | reverse | .[0].id // empty'
+          )"
+          if [[ -z "${ARTIFACT_ID}" ]]; then
+            echo "::error::No '${STATE_ARTIFACT}' artifact found. Run terraform apply first."
+            exit 1
+          fi
+          echo "Downloading '${STATE_ARTIFACT}' artifact id=${ARTIFACT_ID} (contents not logged)."
+          gh api \
+            -H "Accept: application/vnd.github+json" \
+            "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}/zip" \
+            > /tmp/tf-state-restore/state.zip
+          unzip -qo /tmp/tf-state-restore/state.zip -d /tmp/tf-state-restore/out
+          FOUND="$(find /tmp/tf-state-restore/out -type f -name 'terraform.tfstate' | head -n 1 || true)"
+          if [[ -z "${FOUND}" ]]; then
+            echo "::error::Artifact ${ARTIFACT_ID} had no terraform.tfstate"
+            exit 1
+          fi
+          mkdir -p "${WORKING_DIR}"
+          cp -f "${FOUND}" "${WORKING_DIR}/terraform.tfstate"
+          chmod 600 "${WORKING_DIR}/terraform.tfstate"
+          # Also keep a copy for credential loaders (path only; secrets not logged).
+          cp -f "${FOUND}" /tmp/tf-state-restore/terraform.tfstate
+          chmod 600 /tmp/tf-state-restore/terraform.tfstate
+          echo "STATE_PATH=/tmp/tf-state-restore/terraform.tfstate" >> "$GITHUB_ENV"
+          echo "Restored terraform.tfstate from artifact (path only; secrets not logged)."
+
+      - name: Setup Terraform
+        if: env.MODE == 'deploy'
+        uses: hashicorp/setup-terraform@v3.1.2
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+
+      - name: Terraform init / plan / apply (dim topics + Flink IAM + statements)
+        if: env.MODE == 'deploy'
+        id: tf
+        working-directory: terraform
+        run: |
+          set -euo pipefail
+          terraform init -input=false -no-color
+          set +e
+          terraform plan -input=false -no-color -out=tfplan -detailed-exitcode 2>&1 | tee plan.txt
+          PLAN_RC=${PIPESTATUS[0]}
+          set -e
+          if [[ "$PLAN_RC" -eq 1 ]]; then
+            echo "::error::terraform plan failed"
+            exit 1
+          fi
+          SUMMARY="$(grep -E '^Plan: ' plan.txt | tail -n 1 || true)"
+          echo "plan_summary=${SUMMARY:-Plan summary unavailable}" >> "$GITHUB_OUTPUT"
+          echo "${SUMMARY:-no Plan: line}"
+          if [[ "$PLAN_RC" -eq 0 ]]; then
+            echo "No Terraform changes; continuing to Flink API deploy/verify."
+            echo "applied=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Applying plan (BUDGET.md line B1 — Flink enrich + dim topics/IAM)."
+            terraform apply -input=false -no-color tfplan
+            echo "applied=true" >> "$GITHUB_OUTPUT"
+          fi
+          # Refresh runner copy used by credential loaders (may contain new Flink keys).
+          cp -f terraform.tfstate /tmp/tf-state-restore/terraform.tfstate
+          chmod 600 /tmp/tf-state-restore/terraform.tfstate
+          echo "STATE_PATH=/tmp/tf-state-restore/terraform.tfstate" >> "$GITHUB_ENV"
+          # Non-sensitive IDs only
+          {
+            echo "environment_id=$(terraform output -raw environment_id)"
+            echo "kafka_cluster_id=$(terraform output -raw kafka_cluster_id)"
+            echo "flink_compute_pool_id=$(terraform output -raw flink_compute_pool_id)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload terraform-state after apply
+        if: always() && env.MODE == 'deploy'
+        uses: actions/upload-artifact@v4.6.0
+        with:
+          name: ${{ env.STATE_ARTIFACT }}
+          path: |
+            terraform/terraform.tfstate
+            terraform/terraform.tfstate.backup
+          if-no-files-found: warn
+          retention-days: 14
+          overwrite: true
+
+      - name: Load Kafka credentials from Terraform state (runner-only)
+        if: env.MODE != 'list'
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/load_kafka_env_from_tfstate.py \
+            --state "${STATE_PATH}" \
+            --out /tmp/kafka-creds.env
+          set -a
+          # shellcheck disable=SC1091
+          source /tmp/kafka-creds.env
+          set +a
+          echo "::add-mask::${KAFKA_API_KEY}"
+          echo "::add-mask::${KAFKA_API_SECRET}"
+          echo "KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BOOTSTRAP_SERVERS}" >> "$GITHUB_ENV"
+          echo "Kafka credentials loaded (masked; values not printed)."
+
+      - name: Load Flink credentials from Terraform state (runner-only)
+        if: env.MODE != 'list'
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/load_flink_env_from_tfstate.py \
+            --state "${STATE_PATH}" \
+            --out /tmp/flink-creds.env
+          set -a
+          # shellcheck disable=SC1091
+          source /tmp/flink-creds.env
+          set +a
+          echo "::add-mask::${FLINK_API_KEY}"
+          echo "::add-mask::${FLINK_API_SECRET}"
+          {
+            echo "FLINK_ENV_ID=${FLINK_ENV_ID}"
+            echo "FLINK_COMPUTE_POOL_ID=${FLINK_COMPUTE_POOL_ID}"
+            echo "FLINK_REST_ENDPOINT=${FLINK_REST_ENDPOINT}"
+            echo "FLINK_ORG_ID=${FLINK_ORG_ID}"
+            echo "FLINK_CATALOG_NAME=${FLINK_CATALOG_NAME}"
+            echo "FLINK_DATABASE_NAME=${FLINK_DATABASE_NAME}"
+            echo "FLINK_PRINCIPAL_ID=${FLINK_PRINCIPAL_ID:-}"
+            echo "FLINK_ENRICH_STATEMENT_NAME=${FLINK_ENRICH_STATEMENT_NAME:-$ENRICH_STATEMENT}"
+          } >> "$GITHUB_ENV"
+          echo "Flink credentials loaded (masked; values not printed)."
+          echo "pool=${FLINK_COMPUTE_POOL_ID} env=${FLINK_ENV_ID} rest=${FLINK_REST_ENDPOINT}"
+
+      - name: Install Confluent CLI (list mode)
+        if: env.MODE == 'list'
         run: |
           set -euo pipefail
           curl -sL --http1.1 https://cnfl.io/cli | sh -s -- -b /usr/local/bin
           confluent version
-          # Cloud API key/secret in env authenticate non-interactive CLI calls.
-          confluent environment list
-
-      - name: List Flink statements
-        if: github.event.inputs.mode == 'list'
-        env:
-          CONFLUENT_CLOUD_API_KEY: ${{ secrets.CONFLUENT_CLOUD_API_KEY }}
-          CONFLUENT_CLOUD_API_SECRET: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
-        run: |
-          set -euo pipefail
+          confluent environment list >/dev/null
           confluent environment use "${FLINK_ENV_ID}"
           confluent flink compute-pool list
           confluent flink statement list --compute-pool "${FLINK_COMPUTE_POOL_ID}" | tee flink-statements.txt
 
-      - name: Deploy Flink statements (CLI fallback)
-        if: github.event.inputs.mode == 'deploy'
-        env:
-          CONFLUENT_CLOUD_API_KEY: ${{ secrets.CONFLUENT_CLOUD_API_KEY }}
-          CONFLUENT_CLOUD_API_SECRET: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
+      - name: Deploy Flink statements via Statements API (idempotent) + wait RUNNING
+        if: env.MODE == 'deploy' || env.MODE == 'verify'
+        id: deploy
         run: |
           set -euo pipefail
-          chmod +x scripts/deploy-flink-statements.sh
-          ./scripts/deploy-flink-statements.sh | tee flink-deploy.txt
+          set -a
+          # shellcheck disable=SC1091
+          source /tmp/flink-creds.env
+          set +a
+          mkdir -p artifacts/verify-confluent/flink-enrichment
+          if [[ "${MODE}" == "deploy" ]]; then
+            python3 scripts/ci/deploy_flink_statements_api.py \
+              --results-out artifacts/verify-confluent/flink-enrichment/statement-phases.json \
+              --timeout-seconds 600 \
+              --poll-seconds 10
+          else
+            python3 scripts/ci/wait_flink_statement.py \
+              --name "${FLINK_ENRICH_STATEMENT_NAME:-$ENRICH_STATEMENT}" \
+              --want RUNNING \
+              --timeout-seconds 600 \
+              --poll-seconds 10
+            printf '%s\n' "{\"${FLINK_ENRICH_STATEMENT_NAME:-$ENRICH_STATEMENT}\":\"RUNNING\"}" \
+              > artifacts/verify-confluent/flink-enrichment/statement-phases.json
+          fi
+          echo "phases<<EOF" >> "$GITHUB_OUTPUT"
+          cat artifacts/verify-confluent/flink-enrichment/statement-phases.json >> "$GITHUB_OUTPUT"
+          echo "" >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
 
-      - name: Upload inventory
+      - name: Publish GTFS dims (Kafka creds from state)
+        if: (env.MODE == 'deploy' || env.MODE == 'verify') && env.PUBLISH_DIMS == 'true'
+        run: |
+          set -euo pipefail
+          set -a
+          # shellcheck disable=SC1091
+          source /tmp/kafka-creds.env
+          set +a
+          python3 -m pip install --upgrade pip
+          python3 -m pip install -r ingest/ddot_gtfsrt/requirements.txt
+          # Snapshots already in tree; refresh if missing.
+          if [[ ! -f data/dimensions/gtfs_routes.json || ! -f data/dimensions/gtfs_stops.json ]]; then
+            python3 tools/dimensions/load_gtfs_static.py
+          fi
+          python3 tools/dimensions/publish_gtfs_dims.py
+          echo "GTFS dims published (counts only above; no credentials logged)."
+
+      - name: Job summary (non-secret) + Stream Lineage URL
+        if: always()
+        run: |
+          set -euo pipefail
+          ENV_ID="${FLINK_ENV_ID:-env-n9y8kv}"
+          CLUSTER_ID="lkc-81owqp7"
+          POOL_ID="${FLINK_COMPUTE_POOL_ID:-lfcp-mvx85ox}"
+          ENRICH="${FLINK_ENRICH_STATEMENT_NAME:-detroit-transit-enrich-vehicle-positions}"
+          LINEAGE_CLUSTER="https://confluent.cloud/environments/${ENV_ID}/clusters/${CLUSTER_ID}/stream-lineage"
+          LINEAGE_ENRICHED="https://confluent.cloud/environments/${ENV_ID}/clusters/${CLUSTER_ID}/topics/detroit.transit.enriched.vehicle_positions"
+          FLINK_STMT="https://confluent.cloud/environments/${ENV_ID}/flink/statements/${ENRICH}?computePoolId=${POOL_ID}"
+          PHASES="(see artifact)"
+          if [[ -f artifacts/verify-confluent/flink-enrichment/statement-phases.json ]]; then
+            PHASES="$(cat artifacts/verify-confluent/flink-enrichment/statement-phases.json)"
+          fi
+          {
+            echo "## flink-statements (${MODE})"
+            echo
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Mode | \`${MODE}\` |"
+            echo "| Environment | \`${ENV_ID}\` |"
+            echo "| Cluster | \`${CLUSTER_ID}\` |"
+            echo "| Compute pool | \`${POOL_ID}\` |"
+            echo "| Enrich statement | \`${ENRICH}\` |"
+            echo "| Terraform applied | \`${{ steps.tf.outputs.applied || 'n/a' }}\` |"
+            echo "| Plan | ${{ steps.tf.outputs.plan_summary || 'n/a' }} |"
+            echo
+            echo "### Statement phases (Flink Statements API read-back)"
+            echo
+            echo '```json'
+            echo "${PHASES}"
+            echo '```'
+            echo
+            echo "### Stream Lineage (screenshot target)"
+            echo
+            echo "1. **Cluster Stream Lineage (preferred for submission):** [${LINEAGE_CLUSTER}](${LINEAGE_CLUSTER})"
+            echo "2. **Enriched topic page → Explore Stream Lineage:** [${LINEAGE_ENRICHED}](${LINEAGE_ENRICHED})"
+            echo "3. **Flink statement detail:** [${FLINK_STMT}](${FLINK_STMT})"
+            echo
+            echo "Credentials: Kafka + Flink API keys loaded from \`${STATE_ARTIFACT}\` sensitive outputs on the runner (masked; scrubbed)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Flink verify artifact
         if: always()
         uses: actions/upload-artifact@v4.6.0
         with:
           name: flink-statements-${{ github.run_id }}
           path: |
+            artifacts/verify-confluent/flink-enrichment/
             flink-statements.txt
-            flink-deploy.txt
+            terraform/plan.txt
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Scrub credential files
+        if: always()
+        run: |
+          set -euo pipefail
+          rm -f /tmp/kafka-creds.env /tmp/flink-creds.env /tmp/tf-state-restore/terraform.tfstate
+          rm -rf /tmp/tf-state-restore
