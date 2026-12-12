@@ -1,5 +1,7 @@
-# Read-only Confluent reconciliation: terraform plan + live CLI/REST readbacks.
+# Read-only Confluent reconciliation: terraform plan + live Cloud/Kafka REST readbacks.
 # Credentials stay on the runner (PR #52 pattern). Never apply / destroy / mutate.
+# Cloud Management API uses Cloud API keys (Basic auth). Kafka topic attrs use
+# cluster admin keys loaded from terraform-state. No interactive CLI login.
 #
 # Triggers: pull_request (same-repo) and workflow_dispatch.
 # Evidence artifact: reconcile-confluent-<run_id> (redacted plan + describes).
@@ -62,20 +64,6 @@ jobs:
         with:
           terraform_version: "1.9.8"
           terraform_wrapper: false
-
-      - name: Install Confluent CLI
-        run: |
-          set -euo pipefail
-          # Direct GitHub release tarball — cnfl.io installer tag resolution is flaky in Actions.
-          CLI_VER=4.84.0
-          curl -fsSL -o /tmp/confluent.tgz \
-            "https://github.com/confluentinc/cli/releases/download/v${CLI_VER}/confluent_${CLI_VER}_linux_amd64.tar.gz"
-          mkdir -p /tmp/confluent-cli
-          tar -xzf /tmp/confluent.tgz -C /tmp/confluent-cli
-          sudo install -m 0755 /tmp/confluent-cli/confluent/confluent /usr/local/bin/confluent
-          rm -rf /tmp/confluent.tgz /tmp/confluent-cli
-          confluent version
-          # Cloud API key/secret already in job env — CLI uses them without interactive login.
 
       - name: Restore terraform-state artifact
         env:
@@ -187,7 +175,7 @@ jobs:
           echo "::add-mask::${KAFKA_API_SECRET}"
           echo "Kafka credentials loaded (masked; values not printed)."
 
-      - name: Live readbacks (CLI + Kafka REST)
+      - name: Live readbacks (Cloud REST + Kafka REST)
         run: |
           set -euo pipefail
           set -a
@@ -196,51 +184,125 @@ jobs:
           set +a
           mkdir -p artifacts/reconcile
 
-          # CONFLUENT_CLOUD_API_KEY/SECRET in job env authenticate the CLI (no interactive login).
-          confluent environment list -o json > artifacts/reconcile/environment-list.json
-          confluent environment describe "${DETROIT_ENV_ID}" -o json > artifacts/reconcile/environment.json
-          confluent environment use "${DETROIT_ENV_ID}"
-          confluent kafka cluster describe "${DETROIT_CLUSTER_ID}" -o json > artifacts/reconcile/cluster.json
-          confluent flink compute-pool describe "${DETROIT_FLINK_POOL_ID}" --environment "${DETROIT_ENV_ID}" -o json > artifacts/reconcile/flink-pool.json
-          confluent iam service-account describe "${DETROIT_ADMIN_SA_ID}" -o json > artifacts/reconcile/service-account.json
-
-          # Topic attribute readbacks via Kafka REST (cluster admin key)
           python3 - <<'PY'
-          import json, os, base64, urllib.request
+          import json, os, base64, urllib.request, urllib.error
           from pathlib import Path
-          st = json.loads(Path("/tmp/tf-state-restore/terraform.tfstate").read_text())
-          rest = st["outputs"]["kafka_rest_endpoint"]["value"].rstrip("/")
-          cluster = st["outputs"]["kafka_cluster_id"]["value"]
-          auth = base64.b64encode(
-              f"{os.environ['KAFKA_API_KEY']}:{os.environ['KAFKA_API_SECRET']}".encode()
-          ).decode()
 
-          def req(path):
-              r = urllib.request.Request(
-                  f"{rest}{path}",
-                  headers={"Authorization": f"Basic {auth}", "Content-Type": "application/json"},
+          out_dir = Path("artifacts/reconcile")
+          env_id = os.environ["DETROIT_ENV_ID"]
+          cluster_id = os.environ["DETROIT_CLUSTER_ID"]
+          pool_id = os.environ["DETROIT_FLINK_POOL_ID"]
+          sa_id = os.environ["DETROIT_ADMIN_SA_ID"]
+
+          def basic(key: str, secret: str) -> str:
+              return base64.b64encode(f"{key}:{secret}".encode()).decode()
+
+          def get_json(url: str, auth: str):
+              req = urllib.request.Request(
+                  url,
+                  headers={
+                      "Authorization": f"Basic {auth}",
+                      "Content-Type": "application/json",
+                  },
               )
-              with urllib.request.urlopen(r, timeout=60) as resp:
+              with urllib.request.urlopen(req, timeout=60) as resp:
                   return json.load(resp)
 
-          listed = sorted(t["topic_name"] for t in req(f"/kafka/v3/clusters/{cluster}/topics").get("data", []))
-          Path("artifacts/reconcile/topic-list.json").write_text(json.dumps({"topics": listed}, indent=2) + "\n")
-          wanted = [t for t in listed if t.startswith("detroit")]
-          out = {}
-          for name in wanted:
-              meta = req(f"/kafka/v3/clusters/{cluster}/topics/{name}")
+          cloud_auth = basic(
+              os.environ["CONFLUENT_CLOUD_API_KEY"],
+              os.environ["CONFLUENT_CLOUD_API_SECRET"],
+          )
+
+          # Cloud Management API (org/cmk/fcpm/iam) — Cloud API keys.
+          environment = get_json(
+              f"https://api.confluent.cloud/org/v2/environments/{env_id}", cloud_auth
+          )
+          cluster = get_json(
+              f"https://api.confluent.cloud/cmk/v2/clusters/{cluster_id}?environment={env_id}",
+              cloud_auth,
+          )
+          pool = get_json(
+              f"https://api.confluent.cloud/fcpm/v2/compute-pools/{pool_id}?environment={env_id}",
+              cloud_auth,
+          )
+          sa = get_json(
+              f"https://api.confluent.cloud/iam/v2/service-accounts/{sa_id}", cloud_auth
+          )
+
+          def scrub(obj):
+              if isinstance(obj, dict):
+                  return {
+                      k: scrub(v)
+                      for k, v in obj.items()
+                      if "secret" not in k.lower() and "password" not in k.lower()
+                  }
+              if isinstance(obj, list):
+                  return [scrub(x) for x in obj]
+              return obj
+
+          (out_dir / "environment.json").write_text(
+              json.dumps(scrub(environment), indent=2) + "\n"
+          )
+          (out_dir / "cluster.json").write_text(json.dumps(scrub(cluster), indent=2) + "\n")
+          (out_dir / "flink-pool.json").write_text(json.dumps(scrub(pool), indent=2) + "\n")
+          (out_dir / "service-account.json").write_text(json.dumps(scrub(sa), indent=2) + "\n")
+
+          # Kafka REST topic attrs — cluster admin key from terraform-state (PR #52).
+          st = json.loads(Path("/tmp/tf-state-restore/terraform.tfstate").read_text())
+          rest = st["outputs"]["kafka_rest_endpoint"]["value"].rstrip("/")
+          kafka_auth = basic(os.environ["KAFKA_API_KEY"], os.environ["KAFKA_API_SECRET"])
+
+          def kafka_get(path: str):
+              return get_json(f"{rest}{path}", kafka_auth)
+
+          listed = sorted(
+              t["topic_name"]
+              for t in kafka_get(f"/kafka/v3/clusters/{cluster_id}/topics").get("data", [])
+          )
+          (out_dir / "topic-list.json").write_text(
+              json.dumps({"topics": listed}, indent=2) + "\n"
+          )
+          topics = {}
+          for name in [t for t in listed if t.startswith("detroit")]:
+              meta = kafka_get(f"/kafka/v3/clusters/{cluster_id}/topics/{name}")
               cfg = {
                   c["name"]: c.get("value")
-                  for c in req(f"/kafka/v3/clusters/{cluster}/topics/{name}/configs").get("data", [])
+                  for c in kafka_get(
+                      f"/kafka/v3/clusters/{cluster_id}/topics/{name}/configs"
+                  ).get("data", [])
               }
-              out[name] = {
+              topics[name] = {
                   "partitions_count": meta.get("partitions_count"),
                   "retention.ms": cfg.get("retention.ms"),
                   "segment.ms": cfg.get("segment.ms"),
                   "cleanup.policy": cfg.get("cleanup.policy"),
               }
-          Path("artifacts/reconcile/topics.json").write_text(json.dumps(out, indent=2) + "\n")
-          print(json.dumps({"topic_count": len(listed), "detroit_topics": out}, indent=2))
+          (out_dir / "topics.json").write_text(json.dumps(topics, indent=2) + "\n")
+
+          summary = {
+              "environment_id": environment.get("id"),
+              "environment_name": environment.get("display_name"),
+              "stream_governance": (environment.get("stream_governance") or {}).get("package")
+              if isinstance(environment.get("stream_governance"), dict)
+              else environment.get("stream_governance"),
+              "cluster_id": cluster.get("id"),
+              "cluster_name": (cluster.get("spec") or {}).get("display_name"),
+              "cluster_availability": (cluster.get("spec") or {}).get("availability"),
+              "cluster_cloud": (cluster.get("spec") or {}).get("cloud"),
+              "cluster_region": (cluster.get("spec") or {}).get("region"),
+              "cluster_type": list(((cluster.get("spec") or {}).get("config") or {}).keys()),
+              "flink_pool_id": pool.get("id"),
+              "flink_pool_name": (pool.get("spec") or {}).get("display_name"),
+              "flink_max_cfu": (pool.get("spec") or {}).get("max_cfu"),
+              "flink_status": (pool.get("status") or {}).get("phase"),
+              "flink_current_cfu": (pool.get("status") or {}).get("current_cfu"),
+              "admin_sa_id": sa.get("id"),
+              "admin_sa_name": sa.get("display_name"),
+              "topic_count": len(listed),
+              "detroit_topics": topics,
+          }
+          (out_dir / "live-summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+          print(json.dumps(summary, indent=2))
           PY
 
           # Summary for Actions UI (no secrets)
@@ -255,12 +317,10 @@ jobs:
             echo
             cat artifacts/reconcile/plan-resources.txt
             echo
-            echo "### Live resource IDs (from CLI JSON)"
+            echo "### Live resource summary (Cloud + Kafka REST)"
             echo
-            echo "- environment: \`$(jq -r '.id // .Id // empty' artifacts/reconcile/environment.json)\`"
-            echo "- cluster: \`$(jq -r '.id // .Id // empty' artifacts/reconcile/cluster.json)\`"
-            echo "- flink pool: \`$(jq -r '.id // .Id // empty' artifacts/reconcile/flink-pool.json)\` max_cfu=\`$(jq -r '.max_cfu // .maxCfu // empty' artifacts/reconcile/flink-pool.json)\`"
-            echo "- admin SA: \`$(jq -r '.id // .Id // empty' artifacts/reconcile/service-account.json)\`"
+            jq '{environment_id,cluster_id,flink_pool_id,flink_max_cfu,flink_status,admin_sa_id,topic_count}' \
+              artifacts/reconcile/live-summary.json
             echo
             echo "Artifacts uploaded as \`${EVIDENCE_ARTIFACT}-${{ github.run_id }}\`."
           } >> "$GITHUB_STEP_SUMMARY"

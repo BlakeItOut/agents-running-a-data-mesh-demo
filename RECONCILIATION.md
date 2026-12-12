@@ -15,10 +15,16 @@
 | Field | Value |
 | --- | --- |
 | Workflow | `reconcile-confluent` (plan only; never apply) |
+| Evidence run | [48992326106](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/48992326106) artifact `reconcile-confluent-48992326106` |
 | State source | private Actions artifact `terraform-state` (serial **40** at reconcile start) |
-| Zero drift? | **_pending CI artifact_** — see latest `reconcile-confluent-*` run summary / `plan.txt` |
+| Summary | **`Plan: 0 to add, 1 to change, 0 to destroy.`** |
+| Zero drift? | **No** (`plan_rc=2`) |
+| create | (none) |
+| update | `confluent_kafka_topic.detroit_transit["detroit.transit.enriched.vehicle_positions"]` — `retention.ms`: `"-1"` → `"604800000"` |
+| delete / replace | (none) |
+| no-op | 17 other managed addresses |
 
-> After the reconcile workflow completes, replace this subsection with the plan summary line (`Plan: N to add, M to change, K to destroy.`), `plan_rc` (0 = zero drift), and non-secret create/update/delete/replace address lists from `plan-resources.txt`.
+This plan result independently confirms the Kafka REST **drift** on the enriched topic; all other Terraform-managed resources refreshed with no pending changes.
 
 ---
 
