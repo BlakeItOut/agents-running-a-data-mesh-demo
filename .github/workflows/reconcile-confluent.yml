@@ -1,0 +1,293 @@
+# Read-only Confluent reconciliation: terraform plan + live CLI/REST readbacks.
+# Credentials stay on the runner (PR #52 pattern). Never apply / destroy / mutate.
+#
+# Triggers: pull_request (same-repo) and workflow_dispatch.
+# Evidence artifact: reconcile-confluent-<run_id> (redacted plan + describes).
+
+name: reconcile-confluent
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "terraform/**"
+      - "BUDGET.md"
+      - "RECONCILIATION.md"
+      - "BACKLOG.md"
+      - ".github/workflows/reconcile-confluent.yml"
+      - "scripts/ci/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "0"
+  WORKING_DIR: terraform
+  STATE_ARTIFACT: terraform-state
+  EVIDENCE_ARTIFACT: reconcile-confluent
+  DETROIT_ENV_ID: env-n9y8kv
+  DETROIT_CLUSTER_ID: lkc-81owqp7
+  DETROIT_FLINK_POOL_ID: lfcp-mvx85ox
+  DETROIT_ADMIN_SA_ID: sa-kgmr6qm
+
+jobs:
+  reconcile:
+    name: reconcile
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CONFLUENT_CLOUD_API_KEY: ${{ secrets.CONFLUENT_CLOUD_API_KEY }}
+      CONFLUENT_CLOUD_API_SECRET: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
+      TF_VAR_confluent_cloud_api_key: ${{ secrets.CONFLUENT_CLOUD_API_KEY }}
+      TF_VAR_confluent_cloud_api_secret: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Require Confluent Cloud secrets
+        run: |
+          set -euo pipefail
+          if [[ -z "${CONFLUENT_CLOUD_API_KEY:-}" || -z "${CONFLUENT_CLOUD_API_SECRET:-}" ]]; then
+            echo "::error::Missing CONFLUENT_CLOUD_API_KEY and/or CONFLUENT_CLOUD_API_SECRET repo secrets."
+            exit 1
+          fi
+          echo "Confluent Cloud API credentials are present (values not logged)."
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3.1.2
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+
+      - name: Install Confluent CLI
+        run: |
+          set -euo pipefail
+          curl -fsSL https://cnfl.io/cli | sh -s -- -b /usr/local/bin
+          confluent version
+
+      - name: Restore terraform-state artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tf-state-restore
+          ARTIFACT_ID="$(
+            gh api \
+              -H "Accept: application/vnd.github+json" \
+              "/repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${STATE_ARTIFACT}&per_page=20" \
+              --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | reverse | .[0].id // empty'
+          )"
+          if [[ -z "${ARTIFACT_ID}" ]]; then
+            echo "::error::No '${STATE_ARTIFACT}' artifact found."
+            exit 1
+          fi
+          echo "Downloading '${STATE_ARTIFACT}' artifact id=${ARTIFACT_ID} (contents not logged)."
+          gh api \
+            -H "Accept: application/vnd.github+json" \
+            "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}/zip" \
+            > /tmp/tf-state-restore/state.zip
+          unzip -qo /tmp/tf-state-restore/state.zip -d /tmp/tf-state-restore/out
+          FOUND="$(find /tmp/tf-state-restore/out -type f -name 'terraform.tfstate' | head -n 1 || true)"
+          if [[ -z "${FOUND}" ]]; then
+            echo "::error::Artifact ${ARTIFACT_ID} had no terraform.tfstate"
+            exit 1
+          fi
+          cp -f "${FOUND}" "${WORKING_DIR}/terraform.tfstate"
+          chmod 600 "${WORKING_DIR}/terraform.tfstate"
+          cp -f "${FOUND}" /tmp/tf-state-restore/terraform.tfstate
+          chmod 600 /tmp/tf-state-restore/terraform.tfstate
+          echo "STATE_RESTORED=true" >> "$GITHUB_ENV"
+          echo "Restored terraform.tfstate (path only; secrets not logged)."
+
+      - name: Terraform init + validate + plan
+        id: plan
+        working-directory: ${{ env.WORKING_DIR }}
+        run: |
+          set -euo pipefail
+          mkdir -p ../artifacts/reconcile
+          terraform init -input=false -no-color
+          terraform validate -no-color
+          set +e
+          terraform plan -input=false -no-color -detailed-exitcode -out=tfplan 2>&1 | tee ../artifacts/reconcile/plan.txt
+          PLAN_RC=${PIPESTATUS[0]}
+          set -e
+          if [[ "$PLAN_RC" -eq 1 ]]; then
+            echo "::error::terraform plan failed"
+            exit 1
+          fi
+          echo "plan_rc=$PLAN_RC" >> "$GITHUB_OUTPUT"
+          SUMMARY="$(grep -E '^Plan: ' ../artifacts/reconcile/plan.txt | tail -n 1 || true)"
+          if [[ -z "${SUMMARY}" ]]; then
+            if [[ "$PLAN_RC" -eq 0 ]]; then
+              SUMMARY="Plan: 0 to add, 0 to change, 0 to destroy."
+            else
+              SUMMARY="Plan summary line not found (see plan.txt)."
+            fi
+          fi
+          echo "summary=${SUMMARY}" >> "$GITHUB_OUTPUT"
+          if [[ "$PLAN_RC" -eq 0 ]]; then
+            echo "zero_drift=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "zero_drift=false" >> "$GITHUB_OUTPUT"
+          fi
+          terraform show -json tfplan > ../artifacts/reconcile/plan.json
+          python3 - <<'PY'
+          import json, pathlib
+          plan = json.loads(pathlib.Path("../artifacts/reconcile/plan.json").read_text())
+          changes = plan.get("resource_changes") or []
+          buckets = {"create": [], "update": [], "delete": [], "replace": [], "no-op": []}
+          for rc in changes:
+              addr = rc.get("address") or ""
+              actions = rc.get("change", {}).get("actions") or []
+              if actions == ["no-op"]:
+                  buckets["no-op"].append(addr)
+              elif actions == ["create"]:
+                  buckets["create"].append(addr)
+              elif actions == ["update"]:
+                  buckets["update"].append(addr)
+              elif actions == ["delete"]:
+                  buckets["delete"].append(addr)
+              elif "create" in actions and "delete" in actions:
+                  buckets["replace"].append(addr)
+          out = pathlib.Path("../artifacts/reconcile/plan-resources.txt")
+          lines = []
+          for kind in ("create", "update", "delete", "replace"):
+              lines.append(f"## {kind} ({len(buckets[kind])})")
+              lines.extend(f"- {a}" for a in buckets[kind] or ["(none)"])
+              lines.append("")
+          lines.append(f"## no-op ({len(buckets['no-op'])})")
+          lines.append(f"- count={len(buckets['no-op'])} (addresses omitted)")
+          out.write_text("\n".join(lines) + "\n")
+          print(out.read_text())
+          PY
+
+      - name: Load Kafka credentials from Terraform state (runner-only)
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/load_kafka_env_from_tfstate.py \
+            --state /tmp/tf-state-restore/terraform.tfstate \
+            --out /tmp/kafka-creds.env
+          set -a
+          # shellcheck disable=SC1091
+          source /tmp/kafka-creds.env
+          set +a
+          echo "::add-mask::${KAFKA_API_KEY}"
+          echo "::add-mask::${KAFKA_API_SECRET}"
+          echo "Kafka credentials loaded (masked; values not printed)."
+
+      - name: Live readbacks (CLI + Kafka REST)
+        run: |
+          set -euo pipefail
+          set -a
+          # shellcheck disable=SC1091
+          source /tmp/kafka-creds.env
+          set +a
+          mkdir -p artifacts/reconcile
+
+          # Cloud login via API key (non-interactive). Never echo secrets.
+          confluent login --api-key "${CONFLUENT_CLOUD_API_KEY}" --api-secret "${CONFLUENT_CLOUD_API_SECRET}" --save 2>/dev/null \
+            || confluent login --api-key "${CONFLUENT_CLOUD_API_KEY}" --api-secret "${CONFLUENT_CLOUD_API_SECRET}"
+
+          {
+            echo "## environment"
+            confluent environment describe "${DETROIT_ENV_ID}" -o json
+            echo
+            echo "## kafka cluster"
+            confluent environment use "${DETROIT_ENV_ID}"
+            confluent kafka cluster describe "${DETROIT_CLUSTER_ID}" -o json
+            echo
+            echo "## flink compute pool"
+            confluent flink compute-pool describe "${DETROIT_FLINK_POOL_ID}" --environment "${DETROIT_ENV_ID}" -o json
+            echo
+            echo "## service account"
+            confluent iam service-account describe "${DETROIT_ADMIN_SA_ID}" -o json
+          } > artifacts/reconcile/cli-describes.jsonl 2>artifacts/reconcile/cli-describes.stderr || true
+
+          # Prefer structured JSON files when CLI supports them
+          confluent environment describe "${DETROIT_ENV_ID}" -o json > artifacts/reconcile/environment.json
+          confluent environment use "${DETROIT_ENV_ID}"
+          confluent kafka cluster describe "${DETROIT_CLUSTER_ID}" -o json > artifacts/reconcile/cluster.json
+          confluent flink compute-pool describe "${DETROIT_FLINK_POOL_ID}" --environment "${DETROIT_ENV_ID}" -o json > artifacts/reconcile/flink-pool.json
+          confluent iam service-account describe "${DETROIT_ADMIN_SA_ID}" -o json > artifacts/reconcile/service-account.json
+
+          # Topic attribute readbacks via Kafka REST (cluster admin key)
+          python3 - <<'PY'
+          import json, os, base64, urllib.request
+          from pathlib import Path
+          st = json.loads(Path("/tmp/tf-state-restore/terraform.tfstate").read_text())
+          rest = st["outputs"]["kafka_rest_endpoint"]["value"].rstrip("/")
+          cluster = st["outputs"]["kafka_cluster_id"]["value"]
+          auth = base64.b64encode(
+              f"{os.environ['KAFKA_API_KEY']}:{os.environ['KAFKA_API_SECRET']}".encode()
+          ).decode()
+
+          def req(path):
+              r = urllib.request.Request(
+                  f"{rest}{path}",
+                  headers={"Authorization": f"Basic {auth}", "Content-Type": "application/json"},
+              )
+              with urllib.request.urlopen(r, timeout=60) as resp:
+                  return json.load(resp)
+
+          listed = sorted(t["topic_name"] for t in req(f"/kafka/v3/clusters/{cluster}/topics").get("data", []))
+          Path("artifacts/reconcile/topic-list.json").write_text(json.dumps({"topics": listed}, indent=2) + "\n")
+          wanted = [t for t in listed if t.startswith("detroit")]
+          out = {}
+          for name in wanted:
+              meta = req(f"/kafka/v3/clusters/{cluster}/topics/{name}")
+              cfg = {
+                  c["name"]: c.get("value")
+                  for c in req(f"/kafka/v3/clusters/{cluster}/topics/{name}/configs").get("data", [])
+              }
+              out[name] = {
+                  "partitions_count": meta.get("partitions_count"),
+                  "retention.ms": cfg.get("retention.ms"),
+                  "segment.ms": cfg.get("segment.ms"),
+                  "cleanup.policy": cfg.get("cleanup.policy"),
+              }
+          Path("artifacts/reconcile/topics.json").write_text(json.dumps(out, indent=2) + "\n")
+          print(json.dumps({"topic_count": len(listed), "detroit_topics": out}, indent=2))
+          PY
+
+          # Summary for Actions UI (no secrets)
+          {
+            echo "## Reconcile evidence"
+            echo
+            echo "- Prior state restored: \`${STATE_RESTORED:-false}\`"
+            echo "- Terraform plan: **${{ steps.plan.outputs.summary }}**"
+            echo "- Zero drift (plan_rc=0): **${{ steps.plan.outputs.zero_drift }}**"
+            echo
+            echo "### Plan resource actions"
+            echo
+            cat artifacts/reconcile/plan-resources.txt
+            echo
+            echo "### Flink pool (live)"
+            echo
+            jq '{id:.id, name:.name, status:.status, max_cfu:.max_cfu, current_cfu:.current_cfu, region:.region, cloud:.cloud}' artifacts/reconcile/flink-pool.json 2>/dev/null \
+              || jq '.' artifacts/reconcile/flink-pool.json
+            echo
+            echo "Artifacts uploaded as \`${EVIDENCE_ARTIFACT}-${{ github.run_id }}\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload reconcile evidence
+        if: always()
+        uses: actions/upload-artifact@v4.6.0
+        with:
+          name: ${{ env.EVIDENCE_ARTIFACT }}-${{ github.run_id }}
+          path: |
+            artifacts/reconcile/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Scrub credential files
+        if: always()
+        run: |
+          set -euo pipefail
+          rm -f /tmp/kafka-creds.env
+          rm -f /tmp/tf-state-restore/terraform.tfstate
+          rm -f terraform/terraform.tfstate terraform/terraform.tfstate.backup terraform/tfplan
+          echo "Credential and state scratch files scrubbed."

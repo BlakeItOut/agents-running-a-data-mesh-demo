@@ -38,4 +38,14 @@ Larger than a one-file change; do not weaken existing checks when implementing.
 15. **Terraform plan / declared↔actual in CI:** extend beyond `validate` — plan evidence and/or Confluent CLI read-back job aligned with [VERIFICATION.md](VERIFICATION.md).
 16. **`GATE.md`:** short canonical map of jobs ↔ scripts ↔ STEERING claims (audit currently substitutes [GATE_AUDIT.md](GATE_AUDIT.md) because `GATE.md` was missing).
 
+## Reconciliation follow-ups (from #71)
+
+Appended after sibling merges #68/#69/#75; do not drop earlier history above.
+
+17. **Reconcile drift:** `detroit.transit.enriched.vehicle_positions` live `retention.ms=-1` vs Terraform `604800000` — decide whether to accept materialization defaults (update `var.topic_config` / ignore_changes) or restore 7-day retention via plan/apply. Evidence: [RECONCILIATION.md](RECONCILIATION.md).
+18. **Unplanned topics:** inventory / decide fate of Flink typed topics `detroit_transit_dim_gtfs_routes_typed`, `detroit_transit_dim_gtfs_stops_typed`, `detroit_transit_raw_vehicle_positions_typed` (not in Terraform) — import, document as Flink side effects, or delete after demo.
+19. **BUDGET amendment:** map live `CREATE OR ALTER MATERIALIZED TABLE` enrich path to plan line **B3** (Lightning / materialization) vs **B1** (Flink SQL CFU); note live pool `current_cfu=1` (PROVISIONED); update [BUDGET.md](BUDGET.md) footprint text for dim topics + Flink IAM beyond the original four-topic #33 sentence; log ledger actuals for cluster hours since apply. Defer to [BUDGET.md](BUDGET.md) / revert-budget rules from #75 where those define the same envelope controls.
+20. **Docs drift:** PR #67 / CYCLELOG claimed enrich **RUNNING**; live Statements API shows **COMPLETED** (`sql_kind=CREATE_OR_ALTER_MATERIALIZED_TABLE`). Align CYCLELOG / runbook language with materialization semantics.
+21. ~~**Confirm zero-drift plan:** attach latest `reconcile-confluent` workflow `Plan:` summary to [RECONCILIATION.md](RECONCILIATION.md).~~ done in #71 — **not** zero drift (`0/1/0`; only enriched `retention.ms` update). Do **not** apply from the reconcile PR; remediate via backlog #17.
+
 See [CYCLES.md](CYCLES.md).
