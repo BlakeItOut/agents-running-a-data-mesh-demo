@@ -66,8 +66,10 @@ jobs:
       - name: Install Confluent CLI
         run: |
           set -euo pipefail
-          curl -fsSL https://cnfl.io/cli | sh -s -- -b /usr/local/bin
+          # Pin a known release — unpinned installer can fail resolving ''/latest in Actions.
+          curl -fsSL --http1.1 https://cnfl.io/cli | sh -s -- -b /usr/local/bin v4.84.0
           confluent version
+          # Cloud API key/secret already in env — CLI uses them without interactive login.
 
       - name: Restore terraform-state artifact
         env:
@@ -188,26 +190,8 @@ jobs:
           set +a
           mkdir -p artifacts/reconcile
 
-          # Cloud login via API key (non-interactive). Never echo secrets.
-          confluent login --api-key "${CONFLUENT_CLOUD_API_KEY}" --api-secret "${CONFLUENT_CLOUD_API_SECRET}" --save 2>/dev/null \
-            || confluent login --api-key "${CONFLUENT_CLOUD_API_KEY}" --api-secret "${CONFLUENT_CLOUD_API_SECRET}"
-
-          {
-            echo "## environment"
-            confluent environment describe "${DETROIT_ENV_ID}" -o json
-            echo
-            echo "## kafka cluster"
-            confluent environment use "${DETROIT_ENV_ID}"
-            confluent kafka cluster describe "${DETROIT_CLUSTER_ID}" -o json
-            echo
-            echo "## flink compute pool"
-            confluent flink compute-pool describe "${DETROIT_FLINK_POOL_ID}" --environment "${DETROIT_ENV_ID}" -o json
-            echo
-            echo "## service account"
-            confluent iam service-account describe "${DETROIT_ADMIN_SA_ID}" -o json
-          } > artifacts/reconcile/cli-describes.jsonl 2>artifacts/reconcile/cli-describes.stderr || true
-
-          # Prefer structured JSON files when CLI supports them
+          # CONFLUENT_CLOUD_API_KEY/SECRET in job env authenticate the CLI (no interactive login).
+          confluent environment list -o json > artifacts/reconcile/environment-list.json
           confluent environment describe "${DETROIT_ENV_ID}" -o json > artifacts/reconcile/environment.json
           confluent environment use "${DETROIT_ENV_ID}"
           confluent kafka cluster describe "${DETROIT_CLUSTER_ID}" -o json > artifacts/reconcile/cluster.json
@@ -265,10 +249,12 @@ jobs:
             echo
             cat artifacts/reconcile/plan-resources.txt
             echo
-            echo "### Flink pool (live)"
+            echo "### Live resource IDs (from CLI JSON)"
             echo
-            jq '{id:.id, name:.name, status:.status, max_cfu:.max_cfu, current_cfu:.current_cfu, region:.region, cloud:.cloud}' artifacts/reconcile/flink-pool.json 2>/dev/null \
-              || jq '.' artifacts/reconcile/flink-pool.json
+            echo "- environment: \`$(jq -r '.id // .Id // empty' artifacts/reconcile/environment.json)\`"
+            echo "- cluster: \`$(jq -r '.id // .Id // empty' artifacts/reconcile/cluster.json)\`"
+            echo "- flink pool: \`$(jq -r '.id // .Id // empty' artifacts/reconcile/flink-pool.json)\` max_cfu=\`$(jq -r '.max_cfu // .maxCfu // empty' artifacts/reconcile/flink-pool.json)\`"
+            echo "- admin SA: \`$(jq -r '.id // .Id // empty' artifacts/reconcile/service-account.json)\`"
             echo
             echo "Artifacts uploaded as \`${EVIDENCE_ARTIFACT}-${{ github.run_id }}\`."
           } >> "$GITHUB_STEP_SUMMARY"
