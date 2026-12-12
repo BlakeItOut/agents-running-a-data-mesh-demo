@@ -28,3 +28,4 @@ PR bodies should mirror the same four fields under a **Token accounting** headin
 
 | date | unit | PR | gate result | tokens_in | tokens_out | model | est_cost_usd |
 | --- | --- | --- | --- | ---: | ---: | --- | ---: |
+| 2026-12-12 | portal dimension loaders (schools, DDOT stops, parcels spine) | #50 | PASS (local: ODPS/ODCS SKIP, Terraform PASS, DDOT PASS; CI verify-gate success). Note: merged immediately via mistaken merge API while enabling auto-merge — violated builder no-self-merge; escalated on PR. | | | | |
