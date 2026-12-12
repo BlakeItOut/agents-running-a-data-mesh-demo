@@ -1,0 +1,93 @@
+# Optional Flink SQL deploy / verify (workflow_dispatch).
+# Preferred path: terraform apply with enable_flink_statements=true.
+# Use this workflow only as a CLI recovery path after IAM + topics exist.
+#
+# Secrets: CONFLUENT_CLOUD_API_KEY, CONFLUENT_CLOUD_API_SECRET
+# Optional vars: FLINK_COMPUTE_POOL_ID (default lfcp-mvx85ox), FLINK_ENV_ID
+
+name: flink-statements
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "deploy (CLI create statements) or list (read-only inventory)"
+        required: true
+        type: choice
+        options:
+          - list
+          - deploy
+        default: list
+
+permissions:
+  contents: read
+
+env:
+  FLINK_COMPUTE_POOL_ID: ${{ vars.FLINK_COMPUTE_POOL_ID || 'lfcp-mvx85ox' }}
+  FLINK_ENV_ID: ${{ vars.FLINK_ENV_ID || 'env-n9y8kv' }}
+  FLINK_CATALOG_NAME: detroit-transit-mesh
+  FLINK_DATABASE_NAME: detroit-transit-cluster
+
+jobs:
+  flink:
+    name: flink-${{ github.event.inputs.mode }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Require Confluent Cloud secrets
+        env:
+          CONFLUENT_CLOUD_API_KEY: ${{ secrets.CONFLUENT_CLOUD_API_KEY }}
+          CONFLUENT_CLOUD_API_SECRET: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${CONFLUENT_CLOUD_API_KEY:-}" || -z "${CONFLUENT_CLOUD_API_SECRET:-}" ]]; then
+            echo "::error::Missing CONFLUENT_CLOUD_API_KEY and/or CONFLUENT_CLOUD_API_SECRET."
+            exit 1
+          fi
+          echo "Confluent Cloud API credentials are present (values not logged)."
+
+      - name: Install Confluent CLI
+        env:
+          CONFLUENT_CLOUD_API_KEY: ${{ secrets.CONFLUENT_CLOUD_API_KEY }}
+          CONFLUENT_CLOUD_API_SECRET: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
+        run: |
+          set -euo pipefail
+          curl -sL --http1.1 https://cnfl.io/cli | sh -s -- -b /usr/local/bin
+          confluent version
+          # Cloud API key/secret in env authenticate non-interactive CLI calls.
+          confluent environment list
+
+      - name: List Flink statements
+        if: github.event.inputs.mode == 'list'
+        env:
+          CONFLUENT_CLOUD_API_KEY: ${{ secrets.CONFLUENT_CLOUD_API_KEY }}
+          CONFLUENT_CLOUD_API_SECRET: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
+        run: |
+          set -euo pipefail
+          confluent environment use "${FLINK_ENV_ID}"
+          confluent flink compute-pool list
+          confluent flink statement list --compute-pool "${FLINK_COMPUTE_POOL_ID}" | tee flink-statements.txt
+
+      - name: Deploy Flink statements (CLI fallback)
+        if: github.event.inputs.mode == 'deploy'
+        env:
+          CONFLUENT_CLOUD_API_KEY: ${{ secrets.CONFLUENT_CLOUD_API_KEY }}
+          CONFLUENT_CLOUD_API_SECRET: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
+        run: |
+          set -euo pipefail
+          chmod +x scripts/deploy-flink-statements.sh
+          ./scripts/deploy-flink-statements.sh | tee flink-deploy.txt
+
+      - name: Upload inventory
+        if: always()
+        uses: actions/upload-artifact@v4.6.0
+        with:
+          name: flink-statements-${{ github.run_id }}
+          path: |
+            flink-statements.txt
+            flink-deploy.txt
+          if-no-files-found: warn
+          retention-days: 14

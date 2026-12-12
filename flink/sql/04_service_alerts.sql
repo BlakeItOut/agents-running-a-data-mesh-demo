@@ -1,0 +1,30 @@
+-- detroit-transit-service-alerts
+--
+-- Scaffold path (preferred): the DDOT GTFS-RT poller already publishes the
+-- /gtfsrt/alerts feed directly to detroit.transit.service_alerts
+-- (see ingest/ddot_gtfsrt/ddot_gtfsrt/topics.py). No Flink statement is
+-- required for that path once the poller runs with --sink kafka --feeds alerts.
+--
+-- Optional Flink-side read/enrichment for dashboards: project active alerts
+-- joined to route short names when informed_entity JSON carries route_id.
+-- Confluent Cloud JSON PATH support varies — treat this as best-effort and
+-- prefer the poller path for submission evidence.
+
+-- Continuous projection (identity) kept only so Flink tooling can list a
+-- statement against the alerts topic. Safe no-op if the poller is the writer:
+-- do NOT deploy this INSERT unless you introduce a separate raw alerts topic;
+-- writing the same topic from poller + Flink would duplicate records.
+
+-- Intentionally left as documentation / dry-run SELECT for operators:
+--
+-- SELECT
+--   a.`entity_id`,
+--   a.`agency_id`,
+--   a.`cause`,
+--   a.`effect`,
+--   a.`header`,
+--   a.`description`,
+--   a.`feed_timestamp`,
+--   a.`ingest_ts`
+-- FROM `detroit.transit.service_alerts` AS a
+-- WHERE a.`is_deleted` IS DISTINCT FROM TRUE;

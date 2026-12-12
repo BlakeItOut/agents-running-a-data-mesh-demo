@@ -1,0 +1,28 @@
+-- detroit-transit-enriched-vehicle-positions-table
+CREATE TABLE IF NOT EXISTS `detroit.transit.enriched.vehicle_positions` (
+  `vehicle_id` STRING,
+  `trip_id` STRING,
+  `route_id` STRING,
+  `route_short_name` STRING,
+  `route_long_name` STRING,
+  `route_color` STRING,
+  `stop_id` STRING,
+  `stop_name` STRING,
+  `stop_lat` DOUBLE,
+  `stop_lon` DOUBLE,
+  `latitude` DOUBLE,
+  `longitude` DOUBLE,
+  `bearing` DOUBLE,
+  `speed` DOUBLE,
+  `current_status` STRING,
+  `agency_id` STRING,
+  `entity_id` STRING,
+  `feed_timestamp` BIGINT,
+  `ingest_ts` STRING,
+  `event_ts` TIMESTAMP_LTZ(3),
+  `enriched_ts` TIMESTAMP_LTZ(3),
+  WATERMARK FOR `event_ts` AS `event_ts` - INTERVAL '30' SECOND
+) WITH (
+  'value.format' = 'json',
+  'key.format' = 'raw'
+);

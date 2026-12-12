@@ -67,3 +67,19 @@ variable "topic_config" {
     "cleanup.policy" = "delete"
   }
 }
+
+variable "dim_topic_config" {
+  description = "Compacted topic configuration for static GTFS dimension topics"
+  type        = map(string)
+  default = {
+    "cleanup.policy" = "compact"
+    "retention.ms"   = "-1"
+    "segment.ms"     = "86400000"
+  }
+}
+
+variable "enable_flink_statements" {
+  description = "When true, Terraform manages Flink IAM + SQL statements under flink/sql/ (C4 enrichment)."
+  type        = bool
+  default     = true
+}
