@@ -1,7 +1,7 @@
 -- detroit-transit-enrich-vehicle-positions
 -- Existing enriched topic is inferred with Kafka key BYTES. CREATE OR ALTER cannot
 -- change persisted key BYTES→STRING; keep key as BYTES and encode the string id.
--- Confluent Flink SQL dialect does not support PROCTIME(); regular join to dim views.
+-- No CURRENT_TIMESTAMP: upsert/changelog joins require deterministic columns.
 CREATE OR ALTER MATERIALIZED TABLE `detroit.transit.enriched.vehicle_positions` (
   `key` BYTES,
   `vehicle_id` STRING,
@@ -49,10 +49,9 @@ SELECT
   v.`ingest_ts`,
   COALESCE(
     TO_TIMESTAMP_LTZ(v.`timestamp`, 0),
-    TO_TIMESTAMP_LTZ(v.`feed_timestamp`, 0),
-    CURRENT_TIMESTAMP
+    TO_TIMESTAMP_LTZ(v.`feed_timestamp`, 0)
   ) AS `event_ts`,
-  CURRENT_TIMESTAMP AS `enriched_ts`
+  TO_TIMESTAMP_LTZ(v.`feed_timestamp`, 0) AS `enriched_ts`
 FROM `detroit_transit_raw_vehicle_positions_typed` AS v
 LEFT JOIN `detroit_transit_dim_gtfs_routes_typed` AS r
   ON v.`route_id` = r.`key`
