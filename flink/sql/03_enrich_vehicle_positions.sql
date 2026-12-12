@@ -1,8 +1,9 @@
 -- detroit-transit-enrich-vehicle-positions
--- Adopt the existing enriched Kafka topic as a materialized table (keeps topic; no DROP).
--- Confluent Flink SQL dialect does not support PROCTIME(); use a regular join to upsert dims.
+-- Existing enriched topic is inferred with Kafka key BYTES. CREATE OR ALTER cannot
+-- change persisted key BYTES→STRING; keep key as BYTES and encode the string id.
+-- Confluent Flink SQL dialect does not support PROCTIME(); regular join to dim views.
 CREATE OR ALTER MATERIALIZED TABLE `detroit.transit.enriched.vehicle_positions` (
-  `key` STRING,
+  `key` BYTES,
   `vehicle_id` STRING,
   `trip_id` STRING,
   `route_id` STRING,
@@ -26,7 +27,7 @@ CREATE OR ALTER MATERIALIZED TABLE `detroit.transit.enriched.vehicle_positions` 
   `enriched_ts` TIMESTAMP_LTZ(3)
 ) AS
 SELECT
-  COALESCE(v.`vehicle_id`, v.`entity_id`, v.`key`) AS `key`,
+  CAST(COALESCE(v.`vehicle_id`, v.`entity_id`, v.`key`) AS BYTES) AS `key`,
   v.`vehicle_id`,
   v.`trip_id`,
   v.`route_id`,
