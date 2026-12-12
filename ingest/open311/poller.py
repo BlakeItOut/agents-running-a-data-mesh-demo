@@ -1,0 +1,166 @@
+"""Incremental Open311 poll loop with dedupe and durable state."""
+
+from __future__ import annotations
+
+import logging
+import time
+from datetime import datetime, timezone
+from typing import Any
+
+from .client import Open311Client
+from .normalize import normalize_request
+from .producer import Producer
+from .state import PollerState
+
+logger = logging.getLogger(__name__)
+
+
+def _utcnow_iso() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+class Open311Poller:
+    def __init__(
+        self,
+        client: Open311Client,
+        state: PollerState,
+        producer: Producer,
+        *,
+        agency_id: str = "507",
+        status: str | None = None,
+        max_pages: int = 20,
+    ) -> None:
+        self.client = client
+        self.state = state
+        self.producer = producer
+        self.agency_id = agency_id
+        self.status = status
+        self.max_pages = max_pages
+
+    def poll_once(self) -> dict[str, int]:
+        """Fetch, dedupe, emit, and persist state. Returns emit counters."""
+        updated_after = self.state.last_seen_updated_at
+        raw_requests = self.client.fetch_all_pages(
+            updated_after=updated_after,
+            status=self.status,
+            max_pages=self.max_pages,
+        )
+
+        created = 0
+        updated = 0
+        skipped = 0
+        ingested_at = _utcnow_iso()
+
+        # Process oldest-first so last_seen advances monotonically within a cycle.
+        ordered = sorted(
+            raw_requests,
+            key=lambda item: str(item.get("updated_datetime") or item.get("requested_datetime") or ""),
+        )
+
+        for raw in ordered:
+            request_id = raw.get("service_request_id")
+            if request_id is None:
+                skipped += 1
+                logger.warning("skipping request without service_request_id: %s", raw)
+                continue
+
+            updated_datetime = raw.get("updated_datetime")
+            updated_stamp = str(updated_datetime) if updated_datetime is not None else None
+            if not self.state.should_emit(str(request_id), updated_stamp):
+                skipped += 1
+                continue
+
+            event_type = self.state.event_type(str(request_id))
+            record = normalize_request(
+                raw,
+                agency_id=self.agency_id,
+                event_type=event_type,
+                ingested_at=ingested_at,
+            )
+            self.producer.send(record)
+            self.state.mark_emitted(str(request_id), updated_stamp)
+            if event_type == "created":
+                created += 1
+            else:
+                updated += 1
+
+        self.state.last_poll_at = ingested_at
+        self.state.save()
+
+        logger.info(
+            "Open311 poll complete: fetched=%s created=%s updated=%s skipped=%s updated_after=%s",
+            len(raw_requests),
+            created,
+            updated,
+            skipped,
+            updated_after,
+        )
+        return {
+            "fetched": len(raw_requests),
+            "created": created,
+            "updated": updated,
+            "skipped": skipped,
+        }
+
+    def run(self, *, interval_seconds: float, once: bool = False) -> None:
+        self.state.load()
+        while True:
+            try:
+                self.poll_once()
+            except Exception:
+                logger.exception("Open311 poll cycle failed; will retry after interval")
+                if once:
+                    raise
+            if once:
+                return
+            time.sleep(interval_seconds)
+
+
+def process_requests(
+    raw_requests: list[dict[str, Any]],
+    state: PollerState,
+    producer: Producer,
+    *,
+    agency_id: str = "507",
+    ingested_at: str | None = None,
+) -> dict[str, int]:
+    """Pure helper used by unit tests: normalize/dedupe/emit without HTTP."""
+    created = 0
+    updated = 0
+    skipped = 0
+    stamp = ingested_at or _utcnow_iso()
+    ordered = sorted(
+        raw_requests,
+        key=lambda item: str(item.get("updated_datetime") or item.get("requested_datetime") or ""),
+    )
+    for raw in ordered:
+        request_id = raw.get("service_request_id")
+        if request_id is None:
+            skipped += 1
+            continue
+        updated_datetime = raw.get("updated_datetime")
+        updated_stamp = str(updated_datetime) if updated_datetime is not None else None
+        if not state.should_emit(str(request_id), updated_stamp):
+            skipped += 1
+            continue
+        event_type = state.event_type(str(request_id))
+        record = normalize_request(
+            raw,
+            agency_id=agency_id,
+            event_type=event_type,
+            ingested_at=stamp,
+        )
+        producer.send(record)
+        state.mark_emitted(str(request_id), updated_stamp)
+        if event_type == "created":
+            created += 1
+        else:
+            updated += 1
+    state.last_poll_at = stamp
+    state.save()
+    return {
+        "fetched": len(raw_requests),
+        "created": created,
+        "updated": updated,
+        "skipped": skipped,
+    }
