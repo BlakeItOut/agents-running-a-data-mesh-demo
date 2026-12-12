@@ -63,6 +63,28 @@ output "flink_rest_endpoint" {
   value       = data.confluent_flink_region.main.rest_endpoint
 }
 
+output "organization_id" {
+  description = "Confluent Cloud organization ID (Flink Statements API path)"
+  value       = data.confluent_organization.main.id
+}
+
+output "flink_api_key" {
+  description = "Flink statement-manager API key (FLINK_API_KEY); empty when statements disabled"
+  value       = var.enable_flink_statements ? confluent_api_key.flink_statement_manager[0].id : null
+  sensitive   = true
+}
+
+output "flink_api_secret" {
+  description = "Flink statement-manager API secret (FLINK_API_SECRET); empty when statements disabled"
+  value       = var.enable_flink_statements ? confluent_api_key.flink_statement_manager[0].secret : null
+  sensitive   = true
+}
+
+output "flink_statements_runner_id" {
+  description = "Service account principal that runs Flink statements"
+  value       = var.enable_flink_statements ? confluent_service_account.flink_statements_runner[0].id : null
+}
+
 output "flink_enrich_statement_name" {
   description = "Continuous enrichment Flink statement name (empty when disabled)"
   value       = var.enable_flink_statements ? confluent_flink_statement.enrich_vehicle_positions[0].statement_name : null

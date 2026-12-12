@@ -8,28 +8,35 @@ written to `detroit.transit.enriched.vehicle_positions`.
 Live footprint (provided): environment `env-n9y8kv`, cluster `lkc-81owqp7`,
 Flink pool `lfcp-mvx85ox` (max 5 CFU, `us-east-1`).
 
-## Preferred path (Terraform + Actions)
+## Preferred path (Actions `flink-statements` workflow)
 
-1. Merge the Flink enrichment PR (dim topics + Flink IAM + statements).
-2. Actions → **terraform** → `mode=plan` → review plan evidence (BUDGET B1).
-3. Actions → **terraform** → `mode=apply` (restores `terraform-state` artifact).
-4. Publish dimensions (needs Kafka API key/secret from apply outputs / secrets):
-   ```bash
-   set -a && source .env && set +a
-   python3 tools/dimensions/load_gtfs_static.py
-   python3 tools/dimensions/publish_gtfs_dims.py
-   ```
-5. Confirm continuous statement:
-   ```bash
-   confluent environment use env-n9y8kv
-   confluent flink statement list --compute-pool lfcp-mvx85ox
-   confluent flink statement describe detroit-transit-enrich-vehicle-positions
-   ```
-6. Sample enriched topic (cluster API key):
-   ```bash
-   confluent kafka topic consume detroit.transit.enriched.vehicle_positions \
-     --from-beginning --max-messages 5
-   ```
+One workflow restores the private `terraform-state` artifact, loads Kafka + Flink
+API keys on the runner only (PR #52 pattern — never logged), applies missing
+Terraform (dim topics + Flink IAM), creates statements from `flink/sql/` via the
+Confluent Flink Statements API, polls until
+`detroit-transit-enrich-vehicle-positions` is **RUNNING**, and publishes GTFS dims.
+
+```bash
+# Actions → flink-statements → Run workflow → mode=deploy
+gh workflow run flink-statements.yml -f mode=deploy -f publish_dims=true
+```
+
+Also auto-runs on push to `main` when Flink SQL / this workflow changes.
+
+### Stream Lineage (screenshot)
+
+- Cluster lineage: https://confluent.cloud/environments/env-n9y8kv/clusters/lkc-81owqp7/stream-lineage
+- Enriched topic → **Explore Stream Lineage**: https://confluent.cloud/environments/env-n9y8kv/clusters/lkc-81owqp7/topics/detroit.transit.enriched.vehicle_positions
+
+### Manual CLI read-back
+
+```bash
+confluent environment use env-n9y8kv
+confluent flink statement list --compute-pool lfcp-mvx85ox
+confluent flink statement describe detroit-transit-enrich-vehicle-positions
+confluent kafka topic consume detroit.transit.enriched.vehicle_positions \
+  --from-beginning --max-messages 5
+```
 
 ## Service alerts
 
