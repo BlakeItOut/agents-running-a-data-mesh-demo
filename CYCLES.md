@@ -15,9 +15,9 @@ Once the loop is running, nothing waits for a human launch:
 1. Pull the top **unblocked** item from [BACKLOG.md](BACKLOG.md).
 2. Work in the **smallest verifiable unit**.
 3. Open **one PR per unit** (a builder never merges its own PR).
-4. In the PR description, record the [VERIFY.md](VERIFY.md) gate checks run and their results.
+4. In the PR description, record the [VERIFY.md](VERIFY.md) gate checks run and their results, and (additively) **Token accounting** fields when known: `tokens_in`, `tokens_out`, `model`, `est_cost_usd` (see [OBSERVABILITY.md](OBSERVABILITY.md)).
 5. When the PR **passes the full verification gate**, it **merges automatically** — no Blake wait.
-6. After merge: update [BACKLOG.md](BACKLOG.md), append one line to [CYCLELOG.md](CYCLELOG.md) (`date`, `unit`, `PR`, `gate result`), and spawn the next cycle.
+6. After merge: update [BACKLOG.md](BACKLOG.md), append one line to [CYCLELOG.md](CYCLELOG.md) (`date`, `unit`, `PR`, `gate result`, plus optional token columns), and spawn the next cycle.
 
 ## Human out of the loop (default)
 

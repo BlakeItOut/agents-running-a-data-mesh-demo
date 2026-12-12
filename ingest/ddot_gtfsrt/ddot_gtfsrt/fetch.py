@@ -11,6 +11,8 @@ from typing import Callable
 import urllib3
 from urllib3.exceptions import HTTPError, MaxRetryError
 
+from .otel_setup import get_tracer
+
 logger = logging.getLogger(__name__)
 
 
@@ -63,71 +65,78 @@ class FeedFetcher:
         self._sleeper = sleeper
 
     def fetch(self, url: str) -> FetchedFeed:
-        last_error: Exception | None = None
-        attempts = 0
-        for attempt in range(self.max_retries + 1):
-            attempts = attempt + 1
-            try:
-                resp = self._http.request("GET", url)
-            except (HTTPError, MaxRetryError, OSError) as exc:
-                last_error = exc
-                logger.warning(
-                    "Feed fetch network error url=%s attempt=%s/%s error=%s",
-                    url,
-                    attempts,
-                    self.max_retries + 1,
-                    exc,
-                )
-                if attempt >= self.max_retries:
-                    break
-                self._backoff(attempt)
-                continue
-
-            status = int(resp.status)
-            content_type = resp.headers.get("Content-Type")
-            body = resp.data or b""
-
-            if 200 <= status < 300:
-                if not body:
-                    last_error = FeedFetchError(url, "empty body on HTTP 2xx", retriable=True)
+        tracer = get_tracer(__name__)
+        with tracer.start_as_current_span("ddot.http.get") as span:
+            span.set_attribute("http.url", url)
+            span.set_attribute("http.method", "GET")
+            last_error: Exception | None = None
+            attempts = 0
+            for attempt in range(self.max_retries + 1):
+                attempts = attempt + 1
+                span.set_attribute("http.attempt", attempts)
+                try:
+                    resp = self._http.request("GET", url)
+                except (HTTPError, MaxRetryError, OSError) as exc:
+                    last_error = exc
                     logger.warning(
-                        "Feed returned empty body url=%s attempt=%s/%s",
+                        "Feed fetch network error url=%s attempt=%s/%s error=%s",
                         url,
                         attempts,
                         self.max_retries + 1,
+                        exc,
                     )
                     if attempt >= self.max_retries:
                         break
                     self._backoff(attempt)
                     continue
-                return FetchedFeed(
-                    url=url,
-                    body=body,
-                    content_type=content_type,
-                    status=status,
-                    attempts=attempts,
+
+                status = int(resp.status)
+                content_type = resp.headers.get("Content-Type")
+                body = resp.data or b""
+                span.set_attribute("http.status_code", status)
+
+                if 200 <= status < 300:
+                    if not body:
+                        last_error = FeedFetchError(url, "empty body on HTTP 2xx", retriable=True)
+                        logger.warning(
+                            "Feed returned empty body url=%s attempt=%s/%s",
+                            url,
+                            attempts,
+                            self.max_retries + 1,
+                        )
+                        if attempt >= self.max_retries:
+                            break
+                        self._backoff(attempt)
+                        continue
+                    return FetchedFeed(
+                        url=url,
+                        body=body,
+                        content_type=content_type,
+                        status=status,
+                        attempts=attempts,
+                    )
+
+                retriable = status in {408, 425, 429, 500, 502, 503, 504}
+                last_error = FeedFetchError(
+                    url,
+                    f"HTTP {status}",
+                    retriable=retriable,
                 )
+                logger.warning(
+                    "Feed HTTP error url=%s status=%s attempt=%s/%s retriable=%s",
+                    url,
+                    status,
+                    attempts,
+                    self.max_retries + 1,
+                    retriable,
+                )
+                if not retriable or attempt >= self.max_retries:
+                    break
+                self._backoff(attempt)
 
-            retriable = status in {408, 425, 429, 500, 502, 503, 504}
-            last_error = FeedFetchError(
-                url,
-                f"HTTP {status}",
-                retriable=retriable,
-            )
-            logger.warning(
-                "Feed HTTP error url=%s status=%s attempt=%s/%s retriable=%s",
-                url,
-                status,
-                attempts,
-                self.max_retries + 1,
-                retriable,
-            )
-            if not retriable or attempt >= self.max_retries:
-                break
-            self._backoff(attempt)
-
-        message = str(last_error) if last_error else "unknown fetch failure"
-        raise FeedFetchError(url, f"exhausted retries ({attempts}): {message}")
+            span.set_attribute("error", True)
+            message = str(last_error) if last_error else "unknown fetch failure"
+            raise FeedFetchError(url, f"exhausted retries ({attempts}): {message}")
 
     def _backoff(self, attempt: int) -> None:
         # Exponential backoff with full jitter

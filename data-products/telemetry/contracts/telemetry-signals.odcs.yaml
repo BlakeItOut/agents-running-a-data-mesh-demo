@@ -1,0 +1,287 @@
+# ODCS v3.2.0 — mesh.telemetry unified signal stream
+# Spec: https://bitol-io.github.io/open-data-contract-standard/v3.2.0/
+# Bound from ODPS outputPort telemetry-signals via contractId == id below.
+#
+# TODO(build-events): Align this envelope with data-products/build-events/
+# when that product exists on main. Shared fields should include event_id,
+# event_ts, event_type, source, and correlation ids (trace_id / span_id).
+
+apiVersion: v3.2.0
+kind: DataContract
+
+id: b2c3d4e5-f6a7-4890-b123-456789abcdef
+name: Mesh Telemetry Signals
+version: 0.1.0
+status: draft
+domain: platform
+dataProduct: Mesh Telemetry
+tenant: streamhouse-builders-day
+
+description:
+  purpose: >
+    Contract for the unified telemetry event envelope carrying OpenTelemetry
+    traces (spans), metrics (points), and structured logs from the mesh build
+    loop and ingest services.
+  limitations: >
+    Physical delivery today is JSON Lines artifacts and optional OTLP/HTTP;
+    the Kafka topic name is the intended Confluent landing zone once the
+    cluster is publishing. Envelope alignment with build-events is pending.
+  usage: >
+    Filter on event_type. Join logs and child spans on trace_id. Treat
+    est_cost_usd and budget_burn_usd as estimates against BUDGET.md.
+
+tags:
+  - observability
+  - opentelemetry
+  - event-stream
+  - json
+
+servers:
+  - server: local-artifact
+    type: local
+    environment: ci
+    path: artifacts/telemetry/telemetry.jsonl
+    format: json
+    description: >
+      JSON Lines file written by tools/telemetry/emit.py and ingest OTEL
+      bridges; uploaded as a GitHub Actions artifact when used from CI.
+  - server: otlp-http
+    type: custom
+    environment: optional
+    endpointUrl: https://otel.example.com
+    format: otlp-http
+    description: >
+      Standard OTLP/HTTP when OTEL_EXPORTER_OTLP_ENDPOINT is set
+      (paths /v1/traces, /v1/metrics, /v1/logs). Placeholder URL — real
+      backends are selected only via OTEL_* env vars.
+  - server: confluent-kafka
+    type: kafka
+    environment: planned
+    host: pkc-xxxxx.us-east-1.aws.confluent.cloud:9092
+    format: json
+    description: Planned topic mesh.telemetry.signals on the Detroit-transit cluster
+
+schema:
+  - name: TelemetrySignal
+    physicalName: mesh.telemetry.signals
+    logicalType: object
+    physicalType: topic
+    businessName: Mesh telemetry signal
+    description: >
+      One telemetry signal (span, metric point, or log record) in the mesh
+      event envelope.
+    dataGranularityDescription: One signal emission (one span end, metric point, or log line)
+    tags:
+      - event
+      - otel
+    properties:
+      - name: event_id
+        businessName: Event identifier
+        logicalType: string
+        physicalType: string
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        description: Unique id for this signal envelope instance (UUID)
+        criticalDataElement: true
+        classification: public
+      - name: event_ts
+        businessName: Event timestamp
+        logicalType: timestamp
+        physicalType: string
+        required: true
+        description: UTC time the signal was emitted (ISO-8601)
+        criticalDataElement: true
+        classification: public
+      - name: event_type
+        businessName: Signal kind
+        logicalType: string
+        physicalType: string
+        required: true
+        description: "One of: trace.span | metric.point | log.record"
+        criticalDataElement: true
+        classification: public
+        quality:
+          - type: library
+            metric: invalidValues
+            mustBe: 0
+            dimension: conformity
+            severity: error
+            businessImpact: operational
+            description: event_type must be a known signal kind
+      - name: source
+        businessName: Emitting source
+        logicalType: string
+        physicalType: string
+        required: true
+        description: Logical emitter id (e.g. mesh.telemetry, ingest.open311, verify-gate)
+        classification: public
+      - name: service_name
+        businessName: OTEL service name
+        logicalType: string
+        physicalType: string
+        required: true
+        description: Value of OTEL_SERVICE_NAME (or default) for this emitter
+        classification: public
+      - name: trace_id
+        businessName: Trace identifier
+        logicalType: string
+        physicalType: string
+        required: false
+        description: 32-char hex OpenTelemetry trace id when part of a trace
+        classification: public
+      - name: span_id
+        businessName: Span identifier
+        logicalType: string
+        physicalType: string
+        required: false
+        description: 16-char hex OpenTelemetry span id
+        classification: public
+      - name: parent_span_id
+        businessName: Parent span identifier
+        logicalType: string
+        physicalType: string
+        required: false
+        description: Parent span id for nested cycle → agent → gate → PR spans
+        classification: public
+      - name: name
+        businessName: Signal name
+        logicalType: string
+        physicalType: string
+        required: true
+        description: Span name, metric name, or log logger name
+        classification: public
+      - name: status
+        businessName: Outcome status
+        logicalType: string
+        physicalType: string
+        required: false
+        description: "Span/gate outcome: ok | error | PASS | FAIL | SKIP"
+        classification: public
+      - name: duration_ms
+        businessName: Duration milliseconds
+        logicalType: number
+        physicalType: double
+        required: false
+        description: Elapsed time for spans (cycle, gate, poll, HTTP)
+        classification: public
+      - name: tokens_in
+        businessName: Input tokens
+        logicalType: integer
+        physicalType: long
+        required: false
+        description: Prompt/input token count for an agent run
+        classification: public
+      - name: tokens_out
+        businessName: Output tokens
+        logicalType: integer
+        physicalType: long
+        required: false
+        description: Completion/output token count for an agent run
+        classification: public
+      - name: model
+        businessName: Model id
+        logicalType: string
+        physicalType: string
+        required: false
+        description: Model identifier used for the agent run
+        classification: public
+      - name: est_cost_usd
+        businessName: Estimated cost USD
+        logicalType: number
+        physicalType: double
+        required: false
+        description: Estimated USD cost for the agent run (not Confluent billables)
+        classification: public
+      - name: budget_burn_usd
+        businessName: Budget burn USD
+        logicalType: number
+        physicalType: double
+        required: false
+        description: Cumulative Confluent envelope burn vs BUDGET.md plan (when known)
+        classification: public
+      - name: budget_remaining_usd
+        businessName: Budget remaining USD
+        logicalType: number
+        physicalType: double
+        required: false
+        description: Planned remaining balance from BUDGET.md ledger
+        classification: public
+      - name: metric_value
+        businessName: Metric numeric value
+        logicalType: number
+        physicalType: double
+        required: false
+        description: Value for event_type=metric.point
+        classification: public
+      - name: metric_unit
+        businessName: Metric unit
+        logicalType: string
+        physicalType: string
+        required: false
+        description: Unit for metric_value (ms, count, usd, tokens)
+        classification: public
+      - name: body
+        businessName: Log body
+        logicalType: string
+        physicalType: string
+        required: false
+        description: Structured log message for event_type=log.record
+        classification: public
+      - name: severity
+        businessName: Log severity
+        logicalType: string
+        physicalType: string
+        required: false
+        description: Log severity (DEBUG|INFO|WARN|ERROR)
+        classification: public
+      - name: attributes
+        businessName: Additional attributes
+        logicalType: object
+        physicalType: object
+        required: false
+        description: Free-form key/value attributes (feed, check name, PR number, etc.)
+        classification: public
+    quality:
+      - type: library
+        metric: nullValues
+        mustBe: 0
+        dimension: completeness
+        severity: error
+        businessImpact: operational
+        description: Required envelope fields must not be null
+
+slaProperties:
+  - id: latency
+    property: latency
+    value: 60
+    unit: s
+    element: TelemetrySignal.event_ts
+    driver: operational
+    description: Max acceptable delay from emission to artifact/OTLP visibility in CI
+  - id: retention
+    property: retention
+    value: 14
+    unit: d
+    description: Retention target for telemetry artifacts and topic (when live)
+  - id: availability
+    property: generalAvailability
+    value: "2026-12-13T00:00:00Z"
+    description: Target GA aligned with Builders Day submission window
+
+team:
+  name: Streamhouse Platform
+  description: Contract owners for mesh.telemetry
+  members:
+    - username: platform-owner@example.com
+      name: Platform Data Product Owner
+      role: owner
+      dateIn: "2026-12-12"
+
+support:
+  - channel: "#streamhouse-builders-day"
+    tool: slack
+    url: https://slack.example.com/archives/C0MESH
+    scope: interactive
+
+contractCreatedTs: "2026-12-12T00:00:00Z"

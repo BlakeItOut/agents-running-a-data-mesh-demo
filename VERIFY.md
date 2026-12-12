@@ -20,6 +20,8 @@ tools/verify/run_all.sh
 
 In the PR description, list each check above with `PASS`, `FAIL`, or `SKIP` (and why skipped). Do not merge on unexplained skips for checks that apply to the change.
 
+Also include an additive **Token accounting** block when known (`tokens_in`, `tokens_out`, `model`, `est_cost_usd`) — see [CYCLELOG.md](CYCLELOG.md) and [OBSERVABILITY.md](OBSERVABILITY.md). Do not rewrite historical CYCLELOG rows.
+
 ## Scope notes
 
 - **ODPS / ODCS:** Scans for `*.odps.yaml` / `*.odcs.yaml` (and `.yml`). If none exist yet, the check reports `SKIP` (no manifests) — not a failure.
