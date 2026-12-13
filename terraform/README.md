@@ -4,7 +4,8 @@ Declares the Confluent Cloud footprint for this contest track:
 
 | Resource | Default name |
 | --- | --- |
-| Environment (Stream Governance ESSENTIALS) | `detroit-transit-mesh` |
+| Environment (Stream Governance ADVANCED) | `detroit-transit-mesh` |
+| Schema Registry cluster (data source; provider 2.x has no cluster resource) | `lsrc-yoxm98j` in `us-east-1`, package `ADVANCED` |
 | Kafka cluster (Standard, SINGLE_ZONE) | `detroit-transit-cluster` |
 | Flink compute pool (`max_cfu = 5`) | `detroit-transit-flink-pool` |
 | Topics | `detroit.transit.raw.vehicle_positions`, `detroit.transit.enriched.vehicle_positions`, `detroit.transit.service_alerts`, `detroit.transit.data_products`, `detroit.transit.ops.events`, `detroit.transit.dim.gtfs_routes`, `detroit.transit.dim.gtfs_stops` |
