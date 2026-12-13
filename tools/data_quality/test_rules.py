@@ -7,7 +7,7 @@ from unittest.mock import Mock
 from fastavro import schemaless_writer
 from jsonschema import Draft202012Validator, FormatChecker
 
-from run import Assertions, INSIGHTS, VEHICLES
+from run import Assertions, INSIGHTS, VEHICLES, TopicPartition, assign_at_checkpoint, publish
 
 NOW = 1797174300000
 VEHICLE = {
@@ -94,6 +94,21 @@ class StateAssertionsTest(unittest.TestCase):
             self.assertEqual(list(self.engine.events(msg)), [])
         msg.value.return_value = None
         self.assertEqual(list(self.engine.events(msg)), [])
+
+    def test_initial_checkpoint_does_not_override_existing_offsets(self):
+        consumer = Mock()
+        consumer.committed.return_value = [TopicPartition(VEHICLES, 0, 7), TopicPartition(INSIGHTS, 0, -1001)]
+        consumer.get_watermark_offsets.return_value = (0, 12)
+        consumer.commit.return_value = [TopicPartition(INSIGHTS, 0, 12)]
+        assign_at_checkpoint(consumer, [])
+        self.assertEqual([p.offset for p in consumer.assign.call_args.args[0]], [7, 12])
+        self.assertEqual([p.offset for p in consumer.commit.call_args.kwargs["offsets"]], [12])
+
+    def test_unacknowledged_publication_fails(self):
+        producer = Mock()
+        producer.flush.return_value = 1
+        with self.assertRaisesRegex(RuntimeError, "before offset commit"):
+            publish(producer, [{"event_id": "id"}])
 
 
 if __name__ == "__main__":

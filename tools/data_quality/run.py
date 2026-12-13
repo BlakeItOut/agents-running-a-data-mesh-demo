@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import io
 import json
@@ -11,10 +12,11 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import quote
+from urllib.request import Request, urlopen
 
 from celpy import Environment, celtypes, json_to_cel
 from confluent_kafka import Consumer, KafkaException, Producer, TopicPartition
-from confluent_kafka.admin import AdminClient
 from fastavro import parse_schema, schemaless_reader
 
 HERE = Path(__file__).resolve().parent
@@ -183,6 +185,43 @@ def kafka_config():
     }
 
 
+def assign_at_checkpoint(consumer, partitions):
+    """Persist first-boot tail offsets even when the topics are temporarily quiet."""
+    assigned = consumer.committed(partitions, timeout=10)
+    initial = []
+    for partition in assigned:
+        if partition.error:
+            raise KafkaException(partition.error)
+        if partition.offset < 0:
+            _, partition.offset = consumer.get_watermark_offsets(partition, timeout=5)
+            initial.append(partition)
+    consumer.assign(assigned)
+    if initial:
+        commit(consumer, initial)
+
+
+def commit(consumer, offsets):
+    for partition in consumer.commit(offsets=offsets, asynchronous=False):
+        if partition.error:
+            raise KafkaException(partition.error)
+
+
+def publish(producer, events):
+    failures = []
+
+    def delivered(error, _):
+        if error:
+            failures.append(str(error))
+
+    for event in events:
+        producer.produce(
+            OPS_TOPIC, key=event["event_id"], value=event_json_line(event), on_delivery=delivered,
+        )
+    pending = producer.flush(30) if events else 0
+    if pending or failures:
+        raise RuntimeError(f"ops publication failed before offset commit: {pending=}, {failures=}")
+
+
 def run(assertions, config):
     client_id = f"{GROUP}-{assertions.digest[:12]}"
     consumer = Consumer({
@@ -190,60 +229,61 @@ def run(assertions, config):
         "enable.auto.commit": False, "enable.auto.offset.store": False,
     })
     producer = Producer({**config, "enable.idempotence": True, "message.timeout.ms": 25000})
-    consumer.subscribe(TOPICS)
+    consumer.subscribe(list(TOPICS), on_assign=assign_at_checkpoint)
     print(f"Subscribed as {client_id}; {sum(map(len, assertions.rules.values()))} CEL rules", flush=True)
     try:
         while True:
             messages = consumer.consume(100, timeout=1)
             offsets = {}
-            failures = []
-            emitted = 0
-
-            def delivered(error, _):
-                if error:
-                    failures.append(str(error))
+            events = []
 
             for message in messages:
                 if message.error():
                     raise KafkaException(message.error())
-                for event in assertions.events(message):
-                    producer.produce(
-                        OPS_TOPIC, key=event["event_id"], value=event_json_line(event), on_delivery=delivered,
-                    )
-                    emitted += 1
+                events.extend(assertions.events(message))
                 tp = message.topic(), message.partition()
                 offsets[tp] = TopicPartition(*tp, message.offset() + 1)
-            pending = producer.flush(30) if emitted else 0
-            if pending or failures:
-                raise RuntimeError(f"ops publication failed before offset commit: {pending=}, {failures=}")
+            publish(producer, events)
             if offsets:
-                committed = consumer.commit(offsets=list(offsets.values()), asynchronous=False)
-                for partition in committed:
-                    if partition.error:
-                        raise KafkaException(partition.error)
-            if emitted:
-                print(f"Published {emitted} dataquality events", flush=True)
+                commit(consumer, list(offsets.values()))
+            if events:
+                print(f"Published {len(events)} dataquality events", flush=True)
     finally:
         consumer.close()
 
 
 def read_back(assertions, config):
-    info = AdminClient(config).describe_consumer_groups([GROUP])[GROUP].result(12)
+    cluster = quote(os.environ["KAFKA_CLUSTER_ID"], safe="")
+    base = os.environ["KAFKA_REST_ENDPOINT"].rstrip("/") + f"/kafka/v3/clusters/{cluster}/consumer-groups/{GROUP}"
+    auth = base64.b64encode(f"{config['sasl.username']}:{config['sasl.password']}".encode()).decode()
+
+    def get(path):
+        req = Request(base + path, headers={"Authorization": f"Basic {auth}"})
+        with urlopen(req, timeout=10) as response:
+            return json.load(response)
+
+    info = get("")
     expected_client = f"{GROUP}-{assertions.digest[:12]}"
-    topics = {
-        partition.topic
-        for member in info.members if member.client_id == expected_client
-        for partition in member.assignment.topic_partitions
-    }
+    clients = sorted(member["client_id"] for member in get("/consumers")["data"])
+    consumer = Consumer({**config, "group.id": GROUP, "enable.auto.commit": False})
+    try:
+        metadata = consumer.list_topics(timeout=8)
+        partitions = [TopicPartition(topic, p) for topic in TOPICS for p in metadata.topics[topic].partitions]
+        offsets = consumer.committed(partitions, timeout=8)
+    finally:
+        consumer.close()
+    recorded = [item for item in offsets if item.offset >= 0 and not item.error]
+    topics = sorted({item.topic for item in recorded})
     print(json.dumps({
-        "group": GROUP, "state": info.state.name, "expected_client": expected_client,
-        "topics": sorted(topics), "cel_sha256": assertions.digest,
+        "group": GROUP, "state": info["state"], "expected_client": expected_client,
+        "clients": clients, "topics": topics, "partitions_with_offsets": len(recorded),
+        "cel_sha256": assertions.digest,
     }, sort_keys=True))
-    if info.state.name != "STABLE" or topics != set(TOPICS):
-        raise SystemExit("Kafka has not assigned both topics to the expected rule version")
+    if info["state"] != "STABLE" or clients != [expected_client] or len(recorded) != len(partitions):
+        raise SystemExit("Kafka does not report the expected rule version and offsets for both topics")
 
 
-def read_event(config):
+def read_event(config, event_id=None):
     consumer = Consumer({**config, "group.id": f"{GROUP}-read-back", "enable.auto.commit": False})
     try:
         partitions = consumer.list_topics(OPS_TOPIC, timeout=8).topics[OPS_TOPIC].partitions
@@ -258,7 +298,8 @@ def read_event(config):
             if msg is None or msg.error() or not (msg.value() or b"").startswith(b"{"):
                 continue
             event = json.loads(msg.value())
-            if event.get("source") == SOURCE and msg.key() == event["event_id"].encode():
+            if (event.get("source") == SOURCE and msg.key() == event["event_id"].encode()
+                    and (event_id is None or event_id == event["event_id"])):
                 print(event_json_line(event))
                 return
         raise SystemExit("No recent runtime violation observed")
@@ -269,10 +310,11 @@ def read_event(config):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["run", "read-back", "read-event"])
+    parser.add_argument("--event-id", help="limit read-event to one specific event ID")
     args = parser.parse_args()
     config = kafka_config()
     if args.command == "read-event":
-        read_event(config)
+        read_event(config, args.event_id)
     else:
         command = run if args.command == "run" else read_back
         command(Assertions(), config)
