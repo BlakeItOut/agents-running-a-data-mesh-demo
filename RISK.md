@@ -176,6 +176,7 @@ tools/verify/run_all.sh
 - Same backlog item fails the verification gate **twice**.
 - Envelope at **100%** ($400 burned) — no further spend.
 - Proposed spend outside scaffold defaults, outside a planned [BUDGET.md](BUDGET.md) line, onto a payment method, or **> $80** in one action.
+- Rolling 7-day revert rate **> 10%** — emit `cycle.escalated` and pause auto-merge in the same cycle ([REVERTS.md](REVERTS.md)).
 - Irreversible action with no Blake go-ahead (e.g. destroying an environment still needed for submission evidence before artifacts are captured).
 - Attempt to write or AI-draft the competition **business-problem** paragraph.
 
@@ -185,10 +186,12 @@ Stopped cycles escalate; they do not retry silently.
 
 - Two gate failures on one backlog item, with both FAIL logs and PR links.
 - Budget: **80%** burned ($320) status summary; **100%** hard stop; **>20%** over-plan variance at a checkpoint; any payment-method charge; any >$80 action request.
+- **Revert-rate budget:** rolling 7-day revert rate **> 10%** ([STEERING.md](STEERING.md) / [REVERTS.md](REVERTS.md)) — same-cycle `cycle.escalated` event + auto-merge paused immediately (no dashboard wait) until the rate recovers or Blake re-authorizes.
 - Out-of-scaffold Confluent changes (region, CFU > 5, non-project spend).
 - Judgment calls no contract can settle — including the business-problem narrative (Blake writes it).
 - Irreversible teardown or credential/account actions that are not already authorized by the budget teardown path after submission.
 - Ignition: merges of PRs **#32–#35** (and this risk plan once open) when they still need a human merge.
+- Automated revert skipped because the push range had **no** recognizable PR landing (attribution none — see [REVERTS.md](REVERTS.md)).
 
 ### What never wakes Blake
 
@@ -210,5 +213,6 @@ Stopped cycles escalate; they do not retry silently.
 | [VERIFY.md](VERIFY.md) | ODPS/ODCS, terraform validate, DDOT liveness |
 | [CYCLES.md](CYCLES.md) | Event-driven loop, two-strike escalate |
 | [BUDGET.md](BUDGET.md) | $400 plan, path to zero, variance rules |
+| [REVERTS.md](REVERTS.md) | Revert-rate metrics, ledger, auto-revert limits |
 | [BACKLOG.md](BACKLOG.md) | Ordered work; HUMAN ignition merges |
 | [DATA_SOURCES.md](DATA_SOURCES.md) | DDOT / QLINE / Open311 / ArcGIS / SMART exclusion |

@@ -31,6 +31,30 @@ Single pre-authorized spend envelope: **$400 against the Confluent Cloud account
 
 **Variance:** Actual burn ahead of the planned trajectory by more than **20%** at any checkpoint → escalate with the variance explained. Underspend against plan at a checkpoint → report in [CYCLELOG.md](CYCLELOG.md) (usually a slipped step).
 
+## Revert-rate budget
+
+Definitions, event types, and live ledger: [REVERTS.md](REVERTS.md).
+
+```
+REVERT_RATE_BUDGET_ROLLING_7D = 0.10   # 10%
+```
+
+**Budget:** the **rolling 7-day revert rate** (reverted merges / total PR merge commits in the window) must stay at or below **10%**.
+
+**Why 10%:** Seed history is **6.67%** lifetime (3/45) and **0%** in the current 7-day window ([REVERTS.md](REVERTS.md)). Under auto-merge, a few bad landings are expected; **10%** allows roughly one revert per ten merges before treating the loop as unsafe. At recent velocity (~19 merges / 7d), that is about **two** reverted merges in the window — enough signal to stop the bleed without freezing on a single incident. A tighter band (e.g. 5%) would halt the loop on noise; a looser band (15%+) would tolerate a broken auto-merge thrash through the contest deadline.
+
+**Event-driven (not a daily job):** every merge emits the ledger fields [REVERTS.md](REVERTS.md) needs (`pr.merged` payload). The rolling rate is recomputable at any moment from the build-events stream **and** git history. The auto-revert path emits `revert.opened` / `revert.merged` (contracts formalized by the build-events sibling). Crossing the budget **in the same cycle** emits `cycle.escalated` and **pauses auto-merge immediately** (disable auto-merge on open PRs + escalation issue) — no waiting for a human to notice a dashboard.
+
+**When over budget (same cycle):**
+
+1. Emit `cycle.escalated` (`reason=revert_rate_budget`) into the event stream.
+2. **Pause auto-merge immediately** — `gh pr merge --disable-auto` on open PRs; open/keep an escalation issue labeled `auto-merge-paused` / `cycle-escalated` for Blake.
+3. Resume auto-merge only after the rolling 7-day rate is **≤ 10%** again (or Blake explicitly re-authorizes and clears the pause).
+
+**Automated revert on red main:** after a merge, verify-gate runs on `push` to `main`. If red, CI opens a revert PR for the identified offending landing (label `automated-revert`, body links the failing run) and emits `revert.opened`. Never force-push; never push the revert directly to `main`. Landing that PR emits `revert.merged`. If attribution is ambiguous, CI uses the safest tip-most landing only — see [REVERTS.md](REVERTS.md).
+
+**Same-cycle logging:** every revert — human or automated — appends a row to [REVERTS.md](REVERTS.md) **and** a matching row to [CYCLELOG.md](CYCLELOG.md) in the **same cycle** (same date/unit context), in addition to the event emissions above. Missing either log is incomplete.
+
 ## Principles
 
 - **Contracts first.** Every product is an ODPS v1.1.0 manifest with ODCS contracts on its ports, validated against Bitol's official schemas.
@@ -39,9 +63,10 @@ Single pre-authorized spend envelope: **$400 against the Confluent Cloud account
 - **Event-driven loop.** A merged PR spawns the next backlog cycle; a red gate wakes a fixer. No agent waits to be launched by hand once the loop is running.
 - **Human out of the loop by default.** A PR that passes the full verification gate merges without waiting for Blake. Human gates are only: irreversible actions, and judgment calls no contract can settle (e.g. the business-problem narrative — only Blake writes that).
 - **Budget is a plan, not just a cap.** Terraform apply within the envelope, scaffold defaults, and a planned [BUDGET.md](BUDGET.md) line needs no separate human approval — always generate the Terraform plan first and log it as evidence. Track actuals against the path to zero.
-- **Escalation is the only human interface.** Same backlog item fails the gate twice → stop cycling on it and escalate with evidence. Everything else stays silent — no status reports, no asking permission for work the gate and budget already authorize.
+- **Escalation is the only human interface.** Same backlog item fails the gate twice → stop cycling on it and escalate with evidence. Rolling 7-day revert rate above the [budget](#revert-rate-budget) → pause auto-merge and escalate to Blake. Everything else stays silent — no status reports, no asking permission for work the gate and budget already authorize.
+- **Reverts are first-class cycle events.** Human or automated, every revert is logged in [REVERTS.md](REVERTS.md) and [CYCLELOG.md](CYCLELOG.md) in the same cycle.
 - **No secrets in the repo, ever.**
 
 ## How work proceeds
 
-See [CYCLES.md](CYCLES.md) for the agent cycle protocol, [BACKLOG.md](BACKLOG.md) for ordered work, [BUDGET.md](BUDGET.md) for the spend ledger, and [VERIFY.md](VERIFY.md) for the verification gate every PR must pass and report.
+See [CYCLES.md](CYCLES.md) for the agent cycle protocol, [BACKLOG.md](BACKLOG.md) for ordered work, [BUDGET.md](BUDGET.md) for the spend ledger, [REVERTS.md](REVERTS.md) for revert metrics and ledger, and [VERIFY.md](VERIFY.md) for the verification gate every PR must pass and report.

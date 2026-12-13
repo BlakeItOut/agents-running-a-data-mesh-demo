@@ -47,5 +47,6 @@ ingest/**/out/
 .cursor/mcp-confluent.local.yaml
 artifacts/verify-confluent/
 artifacts/telemetry/
+artifacts/build-events/
 terraform/tfplan
 terraform/tfplan.json
