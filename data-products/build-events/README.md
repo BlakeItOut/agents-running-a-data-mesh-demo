@@ -34,7 +34,7 @@ effects (CYCLELOG, labels, comments, escalation issues).
 | Family | Types |
 | --- | --- |
 | **github.*** | `pr.opened`, `pr.merged`, `pr.closed`, `gate.passed`, `gate.failed`, `revert.opened`, `revert.merged`, `main.went_red`, `main.went_green` |
-| **billing.*** | `grokbuild.cycle_usage` (L1 push + `cost_class`), `grokbuild.usage_snapshot` (L2 delta-only), `confluent.spend_snapshot` (L3), `runrate` / `runrate_below_target` / `operating_overrun` / `build_envelope_exhausted`, `budget.spent`, `budget.threshold_crossed` |
+| **billing.*** | `grokbuild.cycle_usage` (L1 push + `cost_class`), `grokbuild.usage_snapshot` (L2 delta-only), `confluent.spend_snapshot` (L3), `runrate` / `runrate_evaluated` / `runrate_below_target` / `operating_overrun` / `build_envelope_exhausted`, `budget.spent`, `budget.threshold_crossed` |
 | **dataquality.*** | `feed.checked`, `contract.validation_failed`, `topic.freshness_breached`, `billing_drift_detected` |
 | **agent.*** | `cycle.started`, `cycle.completed`, `cycle.escalated`, `dispatcher.launched`, `dispatcher.skipped`, `dispatcher.escalated` |
 | **infra.*** | `terraform.planned`, `terraform.applied`, `key.created`, `key.deleted`, `key.orphan_detected` |
@@ -49,7 +49,7 @@ Full type strings are namespaced (`github.pr.merged`, …). Envelope fields:
 | --- | --- |
 | github.* / agent.* | `.github/workflows/cycle-events-*.yml` + `ops-events-main.yml` |
 | infra.* | `.github/workflows/ops-events-infra.yml` (hooks terraform plan/apply) |
-| billing.* | Three-layer stream ([BILLING_SOURCES.md](BILLING_SOURCES.md)): L1 `billing_layer1.py` (push), L2/L3 `ops-events-billing.yml` (polled) |
+| billing.* | Three-layer stream ([BILLING_SOURCES.md](BILLING_SOURCES.md)): L1 `billing_layer1.py` (push), L2/L3 `ops-events-billing.yml` (polled), run-rate governor `run-rate-governor.yml` (reads the event log; does not read the dashboard) |
 | dataquality.* | `.github/workflows/ops-events-dataquality.yml` |
 
 Shared CLI: `python3 tools/ops_events/emit.py --type …` (file always; Kafka when creds present).

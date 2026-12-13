@@ -113,6 +113,27 @@ Burn is managed as a **run rate**, **token run rate first**, split by `cost_clas
 
 Helper: `python3 tools/ops_events/billing_runrate.py` (also invoked from `billing_layer1.py` / `billing_layer2.py`).
 
+### Run-rate governor (the clock that replaced the human)
+
+`billing.runrate` stays event-driven. It is not a 30-minute heartbeat. The **run-rate governor** is the scheduled reader that closes the loop Atlas was doing by hand: compare burn to the glide path and hand work to the dispatcher.
+
+| Piece | Rule |
+| --- | --- |
+| Clock | `.github/workflows/run-rate-governor.yml`, cron `*/30 * * * *`. After **Sun Dec 13, 2026 11:59 PM PST** the script emits one `terminate` evaluation and disables the workflow. |
+| Actuals | Sum of Layer 1 `billing.grokbuild.cycle_usage` (`cost_class` operating \| build). PR #76 contracts on main govern. PR #86 per-class `actual_tokens_per_hour` / `variance_pct` fields are used when a payload already has them. |
+| Reservoir | Latest `billing.grokbuild.usage_snapshot` event only (`included_usage_pct`, `credit_grant_balance_usd`, optional allowance totals). Optional `included_allowances_by_class` (or `allowances.operating` / `allowances.build`) is the class split when a snapshot carries it; those buckets are spent to zero as given and are **not** multiplied by 1.5× again. Otherwise the combined reservoir is split with `compute_runrate`: operating reserve = observed operating rate × hours left × **1.5**, build envelope = the rest. |
+| Not a control signal | The vendor dashboard, `grokbuild-dashboard.json`, and Layer 3 Confluent reconciliation. There is no usage API. The governor does not open a browser. |
+| Build below target | Build `variance_pct < 0` on **two consecutive governor evaluations** emits `billing.runrate_below_target` and `workflow_dispatch`es `dispatcher.yml` (`trigger=governor`) with the next launchable backlog keys. Launch cap is 1. The dispatcher launches; the governor never calls the Cursor API. |
+| Operating overrun | Emits `billing.operating_overrun`. Launches nothing, including when the build envelope is also behind. |
+| Build exhausted | Emits `billing.build_envelope_exhausted` once per exhausted spell. Build actuation stops. Operating launches (gate-fixer, fleet) stay on the dispatcher schedule. |
+| Log | Every window writes `billing.runrate_evaluated` (actual, required, `governor_verdict`, `action_taken`) plus `agent.cycle.started` / `agent.cycle.completed` for role `runrate-monitor` (`cost_class: operating`). The workflow step summary carries the same lines. |
+
+```bash
+python3 tools/ops_events/runrate_governor.py --dry-run --events <jsonl> --now 2026-12-13T19:10:00Z
+```
+
+Dry-run prints the verdict and the exact `gh workflow run dispatcher.yml` it would execute. It writes no events and does not call `gh`.
+
 ## Derived budget events (still billing.*)
 
 | Event | Sourcing | Meaning |
