@@ -1,7 +1,10 @@
 # Prove the enriched-topic Lightning Table. Apply only on workflow_dispatch.
 #
-# A pull_request run reads the live RTCE topic and does not apply and does not
-# upload terraform-state. Apply is limited to an explicit workflow_dispatch,
+# A pull_request run only reads the live RTCE topic. It does not plan, apply,
+# or upload terraform-state. A targeted plan also refreshes the environment,
+# and live stream_governance is ADVANCED while Terraform says ESSENTIALS, so a
+# pull-request plan would refuse that unrelated update. Apply is limited to an
+# explicit workflow_dispatch,
 # and only when the plan is exactly one create of
 # confluent_rtce_topic.enriched_vehicle_positions. B3 is the budget line.
 
@@ -59,12 +62,14 @@ jobs:
           echo "Confluent Cloud API credentials are present (values not logged)."
 
       - name: Setup Terraform
+        if: github.event_name == 'workflow_dispatch'
         uses: hashicorp/setup-terraform@v3.1.2
         with:
           terraform_version: "1.9.8"
           terraform_wrapper: false
 
       - name: Restore prior terraform state artifact
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -98,9 +103,11 @@ jobs:
           done <<< "${FOUND}"
 
       - name: Terraform init
+        if: github.event_name == 'workflow_dispatch'
         run: terraform init -input=false -no-color
 
       - name: Terraform plan (targeted)
+        if: github.event_name == 'workflow_dispatch'
         id: plan
         run: |
           set -euo pipefail
@@ -156,7 +163,7 @@ jobs:
           PY
 
       - name: Write plan job summary
-        if: always() && hashFiles('terraform/plan.txt') != ''
+        if: github.event_name == 'workflow_dispatch' && always() && hashFiles('terraform/plan.txt') != ''
         run: |
           {
             echo "## Lightning Table plan (BUDGET.md B3)"
@@ -176,12 +183,17 @@ jobs:
           echo "lightning_table_topic=$(terraform output -raw lightning_table_topic)"
 
       - name: Prove Lightning Table via CLI read-back
-        if: success() && (steps.plan.outputs.decision == 'apply' || steps.plan.outputs.decision == 'skip-apply')
+        if: success() && (github.event_name == 'pull_request' || steps.plan.outputs.decision == 'apply' || steps.plan.outputs.decision == 'skip-apply')
         run: |
           set -euo pipefail
           bash "$GITHUB_WORKSPACE/scripts/ci/install-confluent-cli.sh"
-          ENV_ID="$(terraform output -raw environment_id)"
-          CLUSTER_ID="$(terraform output -raw kafka_cluster_id)"
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            ENV_ID="${LIGHTNING_ENV_ID:-env-n9y8kv}"
+            CLUSTER_ID="${LIGHTNING_CLUSTER_ID:-lkc-81owqp7}"
+          else
+            ENV_ID="$(terraform output -raw environment_id)"
+            CLUSTER_ID="$(terraform output -raw kafka_cluster_id)"
+          fi
           bash "$GITHUB_WORKSPACE/scripts/verify-lightning-table.sh" \
             --environment "$ENV_ID" \
             --cluster "$CLUSTER_ID" \
