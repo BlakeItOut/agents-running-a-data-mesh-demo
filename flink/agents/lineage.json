@@ -1,0 +1,41 @@
+{
+  "captured_at": "2026-12-13T14:36:00Z",
+  "source": "Derived from live Flink statement phases and Kafka topic watermarks. Not a Confluent Console PNG export. Stream Catalog lineage routes returned HTTP 404 for the Flink and Kafka API keys. Essentials lineage UI remains auth-walled.",
+  "lineage_url": "https://confluent.cloud/environments/env-n9y8kv/clusters/lkc-81owqp7/stream-lineage",
+  "environment": "env-n9y8kv",
+  "cluster": "lkc-81owqp7",
+  "compute_pool": "lfcp-mvx85ox",
+  "nodes": [
+    {"id": "ddot-poller", "kind": "producer", "detail": "ingest/ddot_gtfsrt kafka sink"},
+    {"id": "detroit.transit.raw.vehicle_positions", "kind": "topic"},
+    {"id": "detroit.transit.dim.gtfs_routes", "kind": "topic"},
+    {"id": "detroit.transit.dim.gtfs_stops", "kind": "topic"},
+    {"id": "detroit-transit-enrich-vehicle-positions", "kind": "flink-statement", "phase": "COMPLETED", "sql_kind": "MATERIALIZED_TABLE"},
+    {"id": "detroit.transit.enriched.vehicle_positions", "kind": "topic"},
+    {"id": "detroit-transit-insight-input-copy", "kind": "flink-statement", "phase": "RUNNING"},
+    {"id": "detroit.transit.insight_input", "kind": "topic"},
+    {"id": "detroit_transit_live_agent", "kind": "streaming-agent", "model": "detroit_transit_llm", "system_model": "amazon.nova-micro"},
+    {"id": "detroit-transit-live-insights", "kind": "flink-statement", "phase": "RUNNING"},
+    {"id": "detroit.transit.service_alerts", "kind": "topic"},
+    {"id": "detroit_transit_service_alerts_typed", "kind": "flink-view"},
+    {"id": "detroit-transit-live-alert-insights", "kind": "flink-statement", "phase": "RUNNING"},
+    {"id": "detroit.transit.insights", "kind": "topic"}
+  ],
+  "edges": [
+    {"from": "ddot-poller", "to": "detroit.transit.raw.vehicle_positions"},
+    {"from": "ddot-poller", "to": "detroit.transit.service_alerts"},
+    {"from": "detroit.transit.raw.vehicle_positions", "to": "detroit-transit-enrich-vehicle-positions"},
+    {"from": "detroit.transit.dim.gtfs_routes", "to": "detroit-transit-enrich-vehicle-positions"},
+    {"from": "detroit.transit.dim.gtfs_stops", "to": "detroit-transit-enrich-vehicle-positions"},
+    {"from": "detroit-transit-enrich-vehicle-positions", "to": "detroit.transit.enriched.vehicle_positions"},
+    {"from": "detroit.transit.enriched.vehicle_positions", "to": "detroit-transit-insight-input-copy"},
+    {"from": "detroit-transit-insight-input-copy", "to": "detroit.transit.insight_input"},
+    {"from": "detroit.transit.insight_input", "to": "detroit-transit-live-insights"},
+    {"from": "detroit_transit_live_agent", "to": "detroit-transit-live-insights"},
+    {"from": "detroit-transit-live-insights", "to": "detroit.transit.insights"},
+    {"from": "detroit.transit.service_alerts", "to": "detroit_transit_service_alerts_typed"},
+    {"from": "detroit_transit_service_alerts_typed", "to": "detroit-transit-live-alert-insights"},
+    {"from": "detroit_transit_live_agent", "to": "detroit-transit-live-alert-insights"},
+    {"from": "detroit-transit-live-alert-insights", "to": "detroit.transit.insights"}
+  ]
+}

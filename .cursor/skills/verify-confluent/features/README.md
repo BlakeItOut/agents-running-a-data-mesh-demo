@@ -38,5 +38,6 @@ Each feature file: H1, one paragraph, then exactly four H2s — `Sub-features`, 
 - [Environment and Kafka cluster](./environment-cluster.md) — live env/cluster identity.
 - [Detroit transit topics](./topics.md) — four topic read-backs.
 - [Flink compute pool and statements](./flink.md) — pool and statement inventory.
-- [Lightning Tables and Streaming Agents](./lightning-tables.md) — RTCE topic phase on the enriched stream, or a live `CREATE AGENT` row. Statement list alone is not this proof.
+- [Lightning Tables](./lightning-tables.md) — RTCE topic phase on the enriched stream. Statement list alone is not this proof.
+- [Streaming Agent](./streaming-agent.md) — Detroit Transit Live agent, model, and insights topic.
 - [Confluent MCP queries](./mcp-queries.md) — IDE/agent live reads via MCP.

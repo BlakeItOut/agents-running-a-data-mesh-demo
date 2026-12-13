@@ -37,7 +37,7 @@ Paste that URL into the form.
 | **Alternate UI entry** | Enriched topic → Explore Stream Lineage: https://confluent.cloud/environments/env-n9y8kv/clusters/lkc-81owqp7/topics/detroit.transit.enriched.vehicle_positions |
 | **Flink statement detail** | https://confluent.cloud/environments/env-n9y8kv/flink/statements/detroit-transit-enrich-vehicle-positions?computePoolId=lfcp-mvx85ox |
 | **Repo pointers** | [docs/runbooks/flink-enrichment.md](docs/runbooks/flink-enrichment.md) · [flink/README.md](flink/README.md) · Actions job summary in [48986857055](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/48986857055) |
-| **Verified** | URLs resolve HTTP `200` but serve the Confluent **login** shell (not a public image). **No** `.png` / hosted screenshot artifact in the repo. Enrichment is live (`detroit-transit-enrich-vehicle-positions` = `RUNNING` in run artifact `statement-phases.json`), so a lineage graph *should* be capturable once Blake is signed in. |
+| **Verified** | URLs resolve HTTP `200` but serve the Confluent **login** shell (not a public image). **No** `.png` / hosted screenshot artifact in the repo. A derived graph (statement inputs and outputs, not the console PNG) is [flink/agents/lineage.json](flink/agents/lineage.json). The form still needs a public image. |
 
 **Form need:** a **public** hosted image link (or upload). The console URL alone is not a screenshot.
 
@@ -47,11 +47,11 @@ Paste that URL into the form.
 
 | | |
 | --- | --- |
-| **Status** | **ready** — Lightning Table on the enriched topic (phase ACTIVE). Streaming Agents are not in this entry. |
-| **What this entry actually uses** | Flink Materialized Table enrichment (`CREATE OR ALTER MATERIALIZED TABLE` in [`flink/sql/03_enrich_vehicle_positions.sql`](flink/sql/03_enrich_vehicle_positions.sql)) **and** a Lightning Table on that same topic. |
-| **Streaming Agents** | Not in this entry. No `CREATE AGENT` / `CREATE MODEL` / `AI_RUN_AGENT` SQL in `flink/sql/`. Repo-local Python under `agents/` is a separate pipeline. |
+| **Status** | **ready** — Streaming Agent and Lightning Table are both live. |
+| **What this entry uses** | DDOT poller → Kafka → Flink Materialized Table (`flink/sql/03_enrich_vehicle_positions.sql`) → Streaming Agent (`flink/agents/`) → `detroit.transit.insights`. The same enriched topic has a Lightning Table. |
+| **Streaming Agents** | Live. Model `detroit_transit_llm` (`provider=CONFLUENT`, `confluent.model=amazon.nova-micro`). Agent `detroit_transit_live_agent`. Statements `detroit-transit-live-insights` and `detroit-transit-live-alert-insights` were **RUNNING**. Consumed rows have `agent_status=SUCCESS`. Read-back: [flink/agents/README.md](flink/agents/README.md). Repo-local Python under `agents/` is still a separate pipeline. |
 | **Lightning Tables** | **Enabled.** `confluent_rtce_topic.enriched_vehicle_positions` on `detroit.transit.enriched.vehicle_positions` (AWS us-east-1, env `env-n9y8kv`, cluster `lkc-81owqp7`). Phase **ACTIVE** at 2026-12-13T14:23:45Z. Read-back: [49121098330](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/49121098330) (`GET /rtce/v1/rtce-topics`). Create: [49120509810](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/49120509810) (plan 1 to add, 0 to change, 0 to destroy). Proof file: [`docs/evidence/lightning-enriched.proof.json`](docs/evidence/lightning-enriched.proof.json). |
-| **Honest form answer** | Lightning Table on the enriched vehicle-positions topic (phase ACTIVE). Enrichment is still the Flink materialized-table join; Lightning serves that topic for low-latency reads. |
+| **Honest form answer** | Both are in the path: a Streaming Agent writes `detroit.transit.insights`, and a Lightning Table serves the enriched vehicle-positions topic. |
 
 ---
 
@@ -139,7 +139,7 @@ Cannot satisfy the form until a runnable UI exists and a public screenshot is ca
 | --- | --- |
 | Public repo link | ready |
 | Stream Lineage screenshot | missing |
-| Streaming Agents / Lightning Tables | ready (Lightning Table ACTIVE on the enriched topic; see §3) |
+| Streaming Agents / Lightning Tables | ready (Streaming Agent live and Lightning Table ACTIVE; see §3) |
 | Connector(s) | ready (custom pollers; zero managed Connect) |
 | Flink query paste | ready |
 | Schema paste | ready (from §5 DDL; 02b stale) |

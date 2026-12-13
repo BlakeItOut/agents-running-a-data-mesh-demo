@@ -39,11 +39,11 @@ Existing Python agents under `agents/` are a **repo-local orchestration pipeline
 3. **Flink SQL baseline**  
    Table definitions and enrichment statements (see `flink-sql` skill) before agent DDL.
 
-4. **Streaming Agent DDL** (future, version-controlled)  
-   - Connection to the chosen LLM provider  
-   - Tools: e.g. lookup route metadata UDF, MCP tools for ops systems  
-   - Agent prompt scoped to Detroit DDOT/SMART-style transit operations  
-   - `AI_RUN_AGENT` selecting from raw (or enriched) tables into `detroit.transit.data_products` or an intermediate topic  
+4. **Streaming Agent DDL** (version-controlled under `flink/agents/`)  
+   - Model `detroit_transit_llm` uses the built-in Confluent model `amazon.nova-micro` (no customer API key in git)
+   - Agent `detroit_transit_live_agent` reads route windows from `detroit.transit.insight_input` (copied from enriched positions) and service alerts
+   - `AI_RUN_AGENT` writes `detroit.transit.insights`
+   - Route signal (`headway_gap`, `bunching`, `steady`) is the `CASE` in `07_run_vehicle_agent.sql`. A UDF `CREATE TOOL` needs a Cloud API key to upload an artifact; the Flink statement key is rejected by that API  
 
 5. **Verification**  
    Terraform plan for infra; CLI/`SHOW` statements and MCP reads for agents, statements, and topics (`VERIFICATION.md`).

@@ -1,11 +1,9 @@
-# Enable the enriched-topic Lightning Table and prove it with a CLI read-back.
+# Prove the enriched-topic Lightning Table. Apply only on workflow_dispatch.
 #
-# workflow_dispatch is 403 for the cloud-agent token, so a same-repo pull_request
-# also runs this job. Apply is refused unless the saved plan is exactly one
-# create of confluent_rtce_topic.enriched_vehicle_positions (no updates, deletes,
-# or replaces). That keeps unrelated drift, including enriched retention.ms,
-# out of this spend. B3 (Lightning CCU) is the budget line.
-# State continuity matches terraform.yml: the terraform-state artifact.
+# A pull_request run reads the live RTCE topic and does not apply and does not
+# upload terraform-state. Apply is limited to an explicit workflow_dispatch,
+# and only when the plan is exactly one create of
+# confluent_rtce_topic.enriched_vehicle_positions. B3 is the budget line.
 
 name: lightning-table
 
@@ -170,7 +168,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Terraform apply
-        if: steps.plan.outputs.decision == 'apply'
+        if: github.event_name == 'workflow_dispatch' && steps.plan.outputs.decision == 'apply'
         run: |
           set -euo pipefail
           echo "Applying targeted plan (single Lightning Table create)."
@@ -215,7 +213,7 @@ jobs:
           retention-days: 14
 
       - name: Upload terraform state
-        if: always() && (steps.plan.outputs.decision == 'apply' || steps.plan.outputs.decision == 'skip-apply')
+        if: github.event_name == 'workflow_dispatch' && steps.plan.outputs.decision == 'apply'
         uses: actions/upload-artifact@v4.6.0
         with:
           name: ${{ env.STATE_ARTIFACT }}
