@@ -32,10 +32,11 @@ Gardeners may compress bookkeeping **above** this line. Historical rows below ar
 
 | Window | Roll-up | Pointers |
 | --- | --- | --- |
+| 2026-12-12 ignition + first builders | Rows whose bookkeeping PRs never landed. Steering core (#35): ODPS/ODCS SKIP; Terraform PASS; DDOT PASS. DDOT GTFS-RT poller (#42): ODPS/ODCS SKIP; Terraform PASS; DDOT feeds PASS; pytest 18 passed. Open311 poller (#44): ODPS/ODCS SKIP; Terraform PASS; DDOT PASS. Terraform standup/teardown pipeline (#48): PASS (ODPS/ODCS, Terraform, DDOT). Portal dim loaders — schools, DDOT stops, parcels spine (#50): PASS (ODPS/ODCS SKIP, Terraform PASS, DDOT PASS; CI verify-gate success); merged immediately via mistaken merge API while enabling auto-merge — builder no-self-merge violated, escalated on PR | #35 · #42 · #44 · #48 · #50 — source rows from #41 / #43 / #49 / #51 + #44 body ([GARDENING_SWEEP_2.md](GARDENING_SWEEP_2.md)) |
 | 2026-12-12 ingest | DDOT + Open311 pollers wired; one live produce proof (vehicles retained=38); Open311 remains file-sink (no civic Kafka topic in Terraform) | #52 |
 | 2026-12-12 Flink C4 | Enrichment SQL/TF landed; Actions deploy path fixed through dialect/API iterations; **enrich RUNNING** with dims published (routes=37, stops=5120); Stream Lineage captured | #53 → #55 → #56–#66 → run [48986857055](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/48986857055) / #67 |
 
-Superseded open bookkeeping PRs (close, do not merge): #41, #43, #49, #51 — see [GARDENING_SWEEP_1.md](GARDENING_SWEEP_1.md).
+Superseded open bookkeeping PRs (close, do not merge): #41, #43, #49, #51 — see [GARDENING_SWEEP_1.md](GARDENING_SWEEP_1.md). Re-verified against `main` `3210cc2` and commented on each PR in [GARDENING_SWEEP_2.md](GARDENING_SWEEP_2.md); their rows now live in the roll-up above.
 
 ## Log
 

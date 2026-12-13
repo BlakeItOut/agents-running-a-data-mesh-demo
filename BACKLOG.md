@@ -49,8 +49,9 @@ Missing / stale form fields first — highest risk of an invalid entry if left u
 9. **G — Doc-drift patch:** bring [PLAN.md](PLAN.md) current-state, [README.md](README.md) architecture/features, and/or replace superseding guidance for [docs/project/VISION_AND_STATUS.md](docs/project/VISION_AND_STATUS.md) into alignment with Detroit-transit `main` (see [GARDENING_SWEEP_1.md](GARDENING_SWEEP_1.md)). — mode: `feature`  
     **Verify:** cited claims match repo tree; no “37 datagen topics” as current architecture.
 
-10. **H — Blake stale-surface close-out** (gardeners only flag): close superseded PRs **#30, #31, #41, #43, #49, #51**; prune orphan branches / spent Actions artifacts listed in sweep 1 when safe. — mode: `shipping`  
-    **Verify:** those PRs closed; flag list checked off in a later gardening sweep.
+10. **H — Blake stale-surface close-out** (gardeners only flag): close superseded PRs **#31, #41, #43, #46, #49, #51** (#30 already closed); each carries a gardener "ready to close" comment naming what superseded it ([GARDENING_SWEEP_2.md](GARDENING_SWEEP_2.md)). Prune orphan branches / spent Actions artifacts listed in sweeps 1–2 when safe. — mode: `shipping`  
+    **Verify:** `gh pr list --state open` no longer lists those six; flag list checked off in a later gardening sweep.  
+    Retained earlier sweep-1 list: close superseded PRs **#30, #31, #41, #43, #49, #51**. Sweep 2 drops #30 because it is already closed and adds #46.
 
 11. **B/H — Submission package (C8) remainder:** Stream Lineage public screenshot and BUDGET teardown plan. [SUBMISSION.md](SUBMISSION.md) has the 2026-12-13 form values. Repo link, connector list, Flink pastes, and the Lightning Table proof are in Done. — mode: `shipping`  
     **Verify:** checklist complete in-repo; [VERIFY.md](VERIFY.md) applicable checks PASS.  
@@ -124,5 +125,10 @@ Appended after sibling BACKLOG restructure (#68/#69/#75); do not drop these audi
 31. ~~**Data verification mismatch:** ODCS/ODPS for Detroit Transit Live (raw + enriched vehicle positions) still missing.~~ done with item 4 (`data-products/detroit-transit-live/`). The contracts follow the poller JSON and the materialized-table columns, and they record the Avro-vs-JSON drift from the 2026-12-13 read-back. — mode: `feature`
 32. **Data verification mismatch:** PR #52’s “38 records on `detroit.transit.raw.vehicle_positions`” is **not** proven by GitHub Actions — `ingest-pollers` has **0** workflow runs (dispatch was 403); only an agent-VM watermark log showed `retained_messages=38`. Run `ingest-pollers` from Actions, keep the run URL + count-only logs as durable evidence ([DATA_VERIFICATION.md](DATA_VERIFICATION.md) §4). — mode: `bug-fix`
 33. **Data verification mismatch:** Separate **produce emit count** from **topic retained watermark**, and capture a pre-produce baseline — PR #52 equated “38 produced” with `retained_messages=38` without a producer log line or empty-topic baseline ([DATA_VERIFICATION.md](DATA_VERIFICATION.md) §4). — mode: `bug-fix`
+
+## Gardening follow-ups (from [GARDENING_SWEEP_2.md](GARDENING_SWEEP_2.md))
+
+34. **G — Legacy `scripts/setup-agents-env.sh` reads Terraform outputs that do not exist** (`kafka_api_key`, `kafka_api_secret`, `cluster_id`, `schema_registry_*`); `terraform/outputs.tf` exposes `cluster_admin_api_key`, `cluster_admin_api_secret`, `kafka_cluster_id`. Salvaged from stale #31 (whose `implementation.py` rename to `data_mesh_env` is wrong — live resource is `confluent_environment.detroit_transit`). Post-submit; not critical path. — mode: `bug-fix`  
+    **Verify:** every `jq -r '.<name>.value'` in the script matches an `output "<name>"` in `terraform/outputs.tf`; missing outputs are dropped or added deliberately.
 
 See [CYCLES.md](CYCLES.md) · [GARDENING.md](GARDENING.md) · [GARDENING_SWEEP_1.md](GARDENING_SWEEP_1.md) · [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md) · [RECONCILIATION.md](RECONCILIATION.md) · [SECURITY_AUDIT.md](SECURITY_AUDIT.md) · [DATA_VERIFICATION.md](DATA_VERIFICATION.md) · [STEERING.md](STEERING.md).
