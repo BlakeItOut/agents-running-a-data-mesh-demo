@@ -1,0 +1,20 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/schemas/registry/gtfs-stops.schema.json",
+  "title": "GtfsStop",
+  "description": "One DDOT static GTFS stop on the compacted topic detroit.transit.dim.gtfs_stops. Published by tools/dimensions/publish_gtfs_dims.py as plain JSON. Kafka key is stop_id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["stop_id"],
+  "properties": {
+    "stop_id": {"type": "string", "description": "GTFS stops.stop_id. Kafka message key."},
+    "stop_code": {"type": ["string", "null"]},
+    "stop_name": {"type": ["string", "null"], "description": "Stop name joined onto enriched positions."},
+    "stop_desc": {"type": ["string", "null"]},
+    "stop_lat": {"type": ["number", "null"], "description": "WGS84 latitude."},
+    "stop_lon": {"type": ["number", "null"], "description": "WGS84 longitude."},
+    "location_type": {"type": ["string", "null"]},
+    "parent_station": {"type": ["string", "null"]},
+    "wheelchair_boarding": {"type": ["string", "null"], "description": "GTFS wheelchair_boarding code as published (string, often 0)."}
+  }
+}

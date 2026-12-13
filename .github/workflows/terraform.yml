@@ -27,6 +27,11 @@ on:
           - plan
           - apply
         default: plan
+      targets:
+        description: "Optional space-separated Terraform addresses. When set, plan and apply use -target so unrelated drift is not applied."
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -41,6 +46,7 @@ env:
 
 jobs:
   terraform:
+    if: github.event_name == 'workflow_dispatch'
     name: terraform-${{ github.event.inputs.mode }}
     runs-on: ubuntu-latest
     # RTCE create waits until phase ACTIVE (provider timeout 1h). Leave headroom past plan.
@@ -116,10 +122,21 @@ jobs:
 
       - name: Terraform plan
         id: plan
+        env:
+          TF_TARGETS: ${{ github.event.inputs.targets }}
         run: |
           set -euo pipefail
+          TARGET_ARGS=()
+          if [[ -n "${TF_TARGETS}" ]]; then
+            # shellcheck disable=SC2206
+            ADDRS=(${TF_TARGETS})
+            for addr in "${ADDRS[@]}"; do
+              echo "Using -target=${addr}"
+              TARGET_ARGS+=(-target="${addr}")
+            done
+          fi
           set +e
-          terraform plan -input=false -no-color -out=tfplan -detailed-exitcode 2>&1 | tee plan.txt
+          terraform plan -input=false -no-color -out=tfplan -detailed-exitcode "${TARGET_ARGS[@]}" 2>&1 | tee plan.txt
           PLAN_RC=${PIPESTATUS[0]}
           set -e
           # detailed-exitcode: 0=no changes, 1=error, 2=changes present

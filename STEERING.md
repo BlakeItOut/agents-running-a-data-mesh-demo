@@ -124,6 +124,10 @@ Every sweep emits `agent.cycle.started` and `agent.cycle.completed` (`role=fleet
 - **Reverts are first-class cycle events.** Human or automated, every revert is logged in [REVERTS.md](REVERTS.md) and [CYCLELOG.md](CYCLELOG.md) in the same cycle.
 - **No secrets in the repo, ever.**
 
+## Schema catalog
+
+Agents read [SCHEMA_CATALOG.md](SCHEMA_CATALOG.md) for every topic's subject, format, compatibility, and product semantics before calling Schema Registry. The file is generated from `schemas/registry/topics.json`. Refresh it with `python3 tools/governance/export_schema_catalog.py` after a schema change. Live registration is still Schema Registry. The catalog is the local copy.
+
 ## Agent operating system (pstack / poteto-mode)
 
 This repo adopts Lauren Tan's **pstack** (MIT) as its agent operating system. Skills are vendored under [`.cursor/skills/`](.cursor/skills/) so Grok Build cloud agents load them from the checkout (see [`.cursor/skills/pstack-NOTICE.md`](.cursor/skills/pstack-NOTICE.md)). The `poteto-agent` delegate lives at [`.cursor/agents/poteto-agent.md`](.cursor/agents/poteto-agent.md). Project-local verification skills (`verify-confluent`, `verify-mesh-telemetry`) sit beside the vendored tree.
