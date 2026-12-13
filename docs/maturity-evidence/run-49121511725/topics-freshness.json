@@ -1,0 +1,414 @@
+{
+  "detroit.transit.data_products": {
+    "partitions": 6,
+    "retained_messages": 0,
+    "tail_records_read": 0,
+    "newest_record_ts": null,
+    "newest_record_age_seconds": null,
+    "oldest_tail_record_ts": null,
+    "per_partition": [
+      {
+        "partition": 0,
+        "low": 0,
+        "high": 0,
+        "retained": 0,
+        "newest_ts": null
+      },
+      {
+        "partition": 1,
+        "low": 0,
+        "high": 0,
+        "retained": 0,
+        "newest_ts": null
+      },
+      {
+        "partition": 2,
+        "low": 0,
+        "high": 0,
+        "retained": 0,
+        "newest_ts": null
+      },
+      {
+        "partition": 3,
+        "low": 0,
+        "high": 0,
+        "retained": 0,
+        "newest_ts": null
+      },
+      {
+        "partition": 4,
+        "low": 0,
+        "high": 0,
+        "retained": 0,
+        "newest_ts": null
+      },
+      {
+        "partition": 5,
+        "low": 0,
+        "high": 0,
+        "retained": 0,
+        "newest_ts": null
+      }
+    ]
+  },
+  "detroit.transit.dim.gtfs_routes": {
+    "partitions": 6,
+    "retained_messages": 37,
+    "tail_records_read": 37,
+    "newest_record_ts": "2026-12-12T14:41:43.384Z",
+    "newest_record_age_seconds": 85558.3,
+    "oldest_tail_record_ts": "2026-12-12T14:41:43.384Z",
+    "per_partition": [
+      {
+        "partition": 0,
+        "low": 0,
+        "high": 3,
+        "retained": 3,
+        "newest_ts": "2026-12-12T14:41:43.384Z"
+      },
+      {
+        "partition": 1,
+        "low": 0,
+        "high": 9,
+        "retained": 9,
+        "newest_ts": "2026-12-12T14:41:43.384Z"
+      },
+      {
+        "partition": 2,
+        "low": 0,
+        "high": 5,
+        "retained": 5,
+        "newest_ts": "2026-12-12T14:41:43.384Z"
+      },
+      {
+        "partition": 3,
+        "low": 0,
+        "high": 9,
+        "retained": 9,
+        "newest_ts": "2026-12-12T14:41:43.384Z"
+      },
+      {
+        "partition": 4,
+        "low": 0,
+        "high": 8,
+        "retained": 8,
+        "newest_ts": "2026-12-12T14:41:43.384Z"
+      },
+      {
+        "partition": 5,
+        "low": 0,
+        "high": 3,
+        "retained": 3,
+        "newest_ts": "2026-12-12T14:41:43.384Z"
+      }
+    ]
+  },
+  "detroit.transit.dim.gtfs_stops": {
+    "partitions": 6,
+    "retained_messages": 5120,
+    "tail_records_read": 240,
+    "newest_record_ts": "2026-12-12T14:41:44.204Z",
+    "newest_record_age_seconds": 85557.5,
+    "oldest_tail_record_ts": "2026-12-12T14:41:44.201Z",
+    "per_partition": [
+      {
+        "partition": 0,
+        "low": 0,
+        "high": 847,
+        "retained": 847,
+        "newest_ts": "2026-12-12T14:41:44.204Z"
+      },
+      {
+        "partition": 1,
+        "low": 0,
+        "high": 845,
+        "retained": 845,
+        "newest_ts": "2026-12-12T14:41:44.204Z"
+      },
+      {
+        "partition": 2,
+        "low": 0,
+        "high": 865,
+        "retained": 865,
+        "newest_ts": "2026-12-12T14:41:44.204Z"
+      },
+      {
+        "partition": 3,
+        "low": 0,
+        "high": 861,
+        "retained": 861,
+        "newest_ts": "2026-12-12T14:41:44.204Z"
+      },
+      {
+        "partition": 4,
+        "low": 0,
+        "high": 844,
+        "retained": 844,
+        "newest_ts": "2026-12-12T14:41:44.204Z"
+      },
+      {
+        "partition": 5,
+        "low": 0,
+        "high": 858,
+        "retained": 858,
+        "newest_ts": "2026-12-12T14:41:44.204Z"
+      }
+    ]
+  },
+  "detroit.transit.enriched.vehicle_positions": {
+    "partitions": 6,
+    "retained_messages": 223,
+    "tail_records_read": 222,
+    "newest_record_ts": "2026-12-13T09:13:17.556Z",
+    "newest_record_age_seconds": 18864.1,
+    "oldest_tail_record_ts": "2026-12-12T14:41:53.692Z",
+    "per_partition": [
+      {
+        "partition": 0,
+        "low": 0,
+        "high": 36,
+        "retained": 36,
+        "newest_ts": "2026-12-13T09:13:17.297Z"
+      },
+      {
+        "partition": 1,
+        "low": 0,
+        "high": 35,
+        "retained": 35,
+        "newest_ts": "2026-12-13T09:13:17.430Z"
+      },
+      {
+        "partition": 2,
+        "low": 0,
+        "high": 39,
+        "retained": 39,
+        "newest_ts": "2026-12-13T09:13:17.556Z"
+      },
+      {
+        "partition": 3,
+        "low": 0,
+        "high": 35,
+        "retained": 35,
+        "newest_ts": "2026-12-13T09:13:17.556Z"
+      },
+      {
+        "partition": 4,
+        "low": 0,
+        "high": 41,
+        "retained": 41,
+        "newest_ts": "2026-12-13T09:13:17.298Z"
+      },
+      {
+        "partition": 5,
+        "low": 0,
+        "high": 37,
+        "retained": 37,
+        "newest_ts": "2026-12-13T09:13:17.430Z"
+      }
+    ]
+  },
+  "detroit.transit.ops.events": {
+    "partitions": 6,
+    "retained_messages": 2,
+    "tail_records_read": 2,
+    "newest_record_ts": "2026-12-13T14:25:19.430Z",
+    "newest_record_age_seconds": 142.2,
+    "oldest_tail_record_ts": "2026-12-13T14:23:07.433Z",
+    "per_partition": [
+      {
+        "partition": 0,
+        "low": 0,
+        "high": 0,
+        "retained": 0,
+        "newest_ts": null
+      },
+      {
+        "partition": 1,
+        "low": 0,
+        "high": 0,
+        "retained": 0,
+        "newest_ts": null
+      },
+      {
+        "partition": 2,
+        "low": 0,
+        "high": 1,
+        "retained": 1,
+        "newest_ts": "2026-12-13T14:23:07.433Z"
+      },
+      {
+        "partition": 3,
+        "low": 0,
+        "high": 0,
+        "retained": 0,
+        "newest_ts": null
+      },
+      {
+        "partition": 4,
+        "low": 0,
+        "high": 0,
+        "retained": 0,
+        "newest_ts": null
+      },
+      {
+        "partition": 5,
+        "low": 0,
+        "high": 1,
+        "retained": 1,
+        "newest_ts": "2026-12-13T14:25:19.430Z"
+      }
+    ]
+  },
+  "detroit.transit.raw.vehicle_positions": {
+    "partitions": 6,
+    "retained_messages": 215,
+    "tail_records_read": 200,
+    "newest_record_ts": "2026-12-13T09:13:16.589Z",
+    "newest_record_age_seconds": 18865.1,
+    "oldest_tail_record_ts": "2026-12-12T05:40:57.420Z",
+    "per_partition": [
+      {
+        "partition": 0,
+        "low": 0,
+        "high": 46,
+        "retained": 46,
+        "newest_ts": "2026-12-13T09:13:16.589Z"
+      },
+      {
+        "partition": 1,
+        "low": 0,
+        "high": 49,
+        "retained": 49,
+        "newest_ts": "2026-12-13T09:13:16.589Z"
+      },
+      {
+        "partition": 2,
+        "low": 0,
+        "high": 27,
+        "retained": 27,
+        "newest_ts": "2026-12-13T09:13:16.589Z"
+      },
+      {
+        "partition": 3,
+        "low": 0,
+        "high": 31,
+        "retained": 31,
+        "newest_ts": "2026-12-13T09:13:16.589Z"
+      },
+      {
+        "partition": 4,
+        "low": 0,
+        "high": 36,
+        "retained": 36,
+        "newest_ts": "2026-12-13T09:13:16.589Z"
+      },
+      {
+        "partition": 5,
+        "low": 0,
+        "high": 26,
+        "retained": 26,
+        "newest_ts": "2026-12-13T09:13:16.589Z"
+      }
+    ]
+  },
+  "detroit.transit.service_alerts": {
+    "partitions": 6,
+    "retained_messages": 0,
+    "tail_records_read": 0,
+    "newest_record_ts": null,
+    "newest_record_age_seconds": null,
+    "oldest_tail_record_ts": null,
+    "per_partition": [
+      {
+        "partition": 0,
+        "low": 0,
+        "high": 0,
+        "retained": 0,
+        "newest_ts": null
+      },
+      {
+        "partition": 1,
+        "low": 0,
+        "high": 0,
+        "retained": 0,
+        "newest_ts": null
+      },
+      {
+        "partition": 2,
+        "low": 0,
+        "high": 0,
+        "retained": 0,
+        "newest_ts": null
+      },
+      {
+        "partition": 3,
+        "low": 0,
+        "high": 0,
+        "retained": 0,
+        "newest_ts": null
+      },
+      {
+        "partition": 4,
+        "low": 0,
+        "high": 0,
+        "retained": 0,
+        "newest_ts": null
+      },
+      {
+        "partition": 5,
+        "low": 0,
+        "high": 0,
+        "retained": 0,
+        "newest_ts": null
+      }
+    ]
+  },
+  "detroit_transit_dim_gtfs_routes_typed": {
+    "partitions": 1,
+    "retained_messages": 0,
+    "tail_records_read": 0,
+    "newest_record_ts": null,
+    "newest_record_age_seconds": null,
+    "oldest_tail_record_ts": null,
+    "per_partition": [
+      {
+        "partition": 0,
+        "error": "KafkaError{code=UNKNOWN_TOPIC_OR_PART,val=3,str=\"Failed to get watermark offsets: Broker: Unknown topic or partition\"}",
+        "retained": 0,
+        "newest_ts": null
+      }
+    ]
+  },
+  "detroit_transit_dim_gtfs_stops_typed": {
+    "partitions": 1,
+    "retained_messages": 0,
+    "tail_records_read": 0,
+    "newest_record_ts": null,
+    "newest_record_age_seconds": null,
+    "oldest_tail_record_ts": null,
+    "per_partition": [
+      {
+        "partition": 0,
+        "error": "KafkaError{code=UNKNOWN_TOPIC_OR_PART,val=3,str=\"Failed to get watermark offsets: Broker: Unknown topic or partition\"}",
+        "retained": 0,
+        "newest_ts": null
+      }
+    ]
+  },
+  "detroit_transit_raw_vehicle_positions_typed": {
+    "partitions": 1,
+    "retained_messages": 0,
+    "tail_records_read": 0,
+    "newest_record_ts": null,
+    "newest_record_age_seconds": null,
+    "oldest_tail_record_ts": null,
+    "per_partition": [
+      {
+        "partition": 0,
+        "error": "KafkaError{code=UNKNOWN_TOPIC_OR_PART,val=3,str=\"Failed to get watermark offsets: Broker: Unknown topic or partition\"}",
+        "retained": 0,
+        "newest_ts": null
+      }
+    ]
+  }
+}
