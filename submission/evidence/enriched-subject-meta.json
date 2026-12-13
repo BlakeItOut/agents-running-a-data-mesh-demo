@@ -1,0 +1,11 @@
+{
+  "subject": "detroit.transit.enriched.vehicle_positions-value",
+  "version": 1,
+  "id": 100001,
+  "schemaType": "AVRO",
+  "compatibility": null,
+  "source_run": 49125138662,
+  "source_artifact": "submission-form readback was not re-run; schema object is from reconcile artifact 16680293420",
+  "captured_at": "2026-12-13T15:03:17Z",
+  "note": "schema_registry_readback.py parsed the registry schema string with json.loads before writing subjects.json. This file is json.dumps of that object with indent 2. It is not a second copy of the raw schema string."
+}
