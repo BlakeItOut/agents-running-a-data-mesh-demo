@@ -977,8 +977,32 @@ def probe_reauthorized(repo: str) -> bool:
         return False
 
 
+def checkout_branch() -> str:
+    """Feature branch of this checkout. Empty on main, master, or a detached HEAD."""
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except (subprocess.TimeoutExpired, OSError):
+        return ""
+    if proc.returncode != 0:
+        return ""
+    branch = (proc.stdout or "").strip()
+    if branch in {"", "HEAD", "main", "master"}:
+        return ""
+    return branch
+
+
 def self_identity(repo: str, explicit: set[int]) -> tuple[frozenset[int], str, str]:
-    """PRs this run must not merge: the invocation's PR, and the checkout's PR off main."""
+    """PRs this run must not merge: the invocation's PR, and the checkout's PR off main.
+
+    `gh pr view --repo` requires a branch or number. Passing the checkout branch
+    is what makes a local or workflow_dispatch run skip its own PR.
+    """
     numbers = set(explicit)
     ref = os.environ.get("GITHUB_REF", "")
     sha = os.environ.get("GITHUB_SHA", "")
@@ -987,10 +1011,22 @@ def self_identity(repo: str, explicit: set[int]) -> tuple[frozenset[int], str, s
     self_sha = ""
     if not on_main_actions and ref and ref != "refs/heads/main" and sha:
         self_sha = sha
-    if not on_main_actions:
+    branch = "" if on_main_actions else checkout_branch()
+    if branch and not head_ref:
+        head_ref = branch
+    if branch:
         try:
             proc = subprocess.run(
-                ["gh", "pr", "view", "--repo", repo, "--json", "number,headRefOid,headRefName"],
+                [
+                    "gh",
+                    "pr",
+                    "view",
+                    branch,
+                    "--repo",
+                    repo,
+                    "--json",
+                    "number,headRefOid,headRefName",
+                ],
                 capture_output=True,
                 text=True,
                 timeout=25,
@@ -1007,7 +1043,7 @@ def self_identity(repo: str, explicit: set[int]) -> tuple[frozenset[int], str, s
                 numbers.add(int(view["number"]))
             if not self_sha and view.get("headRefOid"):
                 self_sha = str(view["headRefOid"])
-            if not head_ref and view.get("headRefName"):
+            if view.get("headRefName"):
                 head_ref = str(view["headRefName"])
     return frozenset(numbers), self_sha, head_ref
 
