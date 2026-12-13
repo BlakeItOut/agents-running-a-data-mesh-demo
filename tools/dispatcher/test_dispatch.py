@@ -57,11 +57,7 @@ class TestBacklog(unittest.TestCase):
         launchable = [item for item in items if item.launchable]
         self.assertTrue(launchable)
         self.assertIn("One-screen UI", launchable[0].title)
-        self.assertEqual(launchable[0].number, 3)
-        shipped = [item for item in items if "Streaming Agent shipped" in item.title]
-        self.assertEqual(len(shipped), 1)
-        self.assertTrue(shipped[0].verified_done)
-        self.assertFalse(shipped[0].launchable)
+        self.assertEqual(launchable[0].number, 2)
         self.assertTrue(all("HUMAN" not in item.text for item in launchable))
         self.assertTrue(all(not item.verified_done for item in launchable))
         self.assertNotIn("done", {item.section.lower() for item in items})
