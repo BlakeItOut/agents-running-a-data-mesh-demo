@@ -19,11 +19,6 @@ on:
       - ".github/workflows/reconcile-confluent.yml"
       - "scripts/ci/**"
   workflow_dispatch:
-    inputs:
-      form_readback:
-        description: "Also run the submission form Cloud readback"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -354,43 +349,3 @@ jobs:
           rm -f /tmp/tf-state-restore/terraform.tfstate
           rm -f terraform/terraform.tfstate terraform/terraform.tfstate.backup terraform/tfplan
           echo "Credential and state scratch files scrubbed."
-
-  form-readback:
-    name: form-readback
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.form_readback == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      CONFLUENT_CLOUD_API_KEY: ${{ secrets.CONFLUENT_CLOUD_API_KEY }}
-      CONFLUENT_CLOUD_API_SECRET: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4.2.2
-
-      - name: Set up Python
-        uses: actions/setup-python@v5.3.0
-        with:
-          python-version: "3.12"
-
-      - name: Require Confluent Cloud secrets
-        run: |
-          set -euo pipefail
-          if [[ -z "${CONFLUENT_CLOUD_API_KEY:-}" || -z "${CONFLUENT_CLOUD_API_SECRET:-}" ]]; then
-            echo "::error::Missing CONFLUENT_CLOUD_API_KEY and/or CONFLUENT_CLOUD_API_SECRET repo secrets."
-            exit 1
-          fi
-          echo "::add-mask::${CONFLUENT_CLOUD_API_KEY}"
-          echo "::add-mask::${CONFLUENT_CLOUD_API_SECRET}"
-          echo "Confluent Cloud API credentials are present (values not logged)."
-
-      - name: Read form fields from live Cloud APIs
-        run: python3 scripts/ci/submission_form_readback.py --out artifacts/submission-readback
-
-      - name: Upload form readback
-        if: always()
-        uses: actions/upload-artifact@v4.6.0
-        with:
-          name: submission-form-readback-${{ github.run_id }}
-          path: artifacts/submission-readback/
-          if-no-files-found: warn
-          retention-days: 14
