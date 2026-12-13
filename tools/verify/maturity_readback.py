@@ -72,7 +72,7 @@ def _decode(raw: bytes | None, max_bytes: int) -> dict[str, Any]:
         text = body.decode("utf-8")
     except UnicodeDecodeError:
         out["encoding"] = "binary"
-        out["b64_prefix"] = base64.b64encode(body[:96]).decode()
+        out["b64"] = base64.b64encode(body[:max_bytes]).decode()
         return out
     try:
         out["encoding"] = "json"
