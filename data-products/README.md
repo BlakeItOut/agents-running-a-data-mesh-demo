@@ -54,10 +54,11 @@ data-products/
 │   ├── data-product.odps.yaml         ← annotated ODPS v1.1.0 template
 │   └── data-contract.odcs.yaml        ← annotated ODCS v3.x template (streaming output)
 └── examples/
-    └── detroit-transit-vehicle-positions.odps.yaml
+    ├── detroit-transit-vehicle-positions.odps.yaml
+    └── vehicle-positions-enriched.odcs.yaml   ← output port contractId 3a9f1c22-8d4e-4b7a-9c01-5e6f7a8b9c0d
 ```
 
-Start from the templates when compiling a new product; use the Detroit example as a worked streaming reference.
+Start from the templates when compiling a new product; use the Detroit example as a worked streaming reference. Its output port `vehicle-positions-enriched` binds `examples/vehicle-positions-enriched.odcs.yaml`. Input-port `contractId`s are declared on the manifest; companion source contracts are a later unit (real DDOT/SMART endpoints).
 
 ## Validation
 
