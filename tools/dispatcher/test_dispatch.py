@@ -68,7 +68,7 @@ class TestBacklog(unittest.TestCase):
 
     def test_revert_budget_from_steering(self) -> None:
         text = (ROOT / "STEERING.md").read_text(encoding="utf-8")
-        self.assertEqual(d.parse_revert_budget(text), 0.10)
+        self.assertEqual(d.parse_revert_budget(text), 0.01)
 
     def test_swarm_and_human_not_launchable(self) -> None:
         text = "\n".join(
@@ -297,7 +297,7 @@ class TestGates(unittest.TestCase):
         )
         self.assertIsNone(d.active_below_target([below, recovered]))
 
-    def test_idle_green_pr_launches_fleet(self) -> None:
+    def test_schedule_does_not_launch_a_merge_agent(self) -> None:
         updated = (NOW - timedelta(minutes=45)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
         ctx = make_ctx(
             open_prs=[
@@ -319,35 +319,13 @@ class TestGates(unittest.TestCase):
             ]
         )
         actions = d.plan_actions("schedule", ctx)
-        launches = [action for action in actions if action.kind == "launched" and action.role == "fleet"]
-        self.assertEqual(len(launches), 1)
-        self.assertEqual(launches[0].starting_ref, "cursor/odps")
-        self.assertLess((NOW - d.parse_time(updated)).total_seconds(), 60 * 60)
+        self.assertFalse(any(action.role == "fleet" for action in actions))
+        self.assertFalse(any(action.kind == "launched" for action in actions))
 
-    def test_backlog_close_list_is_not_merged(self) -> None:
+    def test_backlog_close_list_is_parsed(self) -> None:
         numbers = d.prs_marked_close((ROOT / "BACKLOG.md").read_text(encoding="utf-8"))
         self.assertIn(51, numbers)
         self.assertIn(49, numbers)
-        updated = (NOW - timedelta(minutes=45)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        ctx = make_ctx(
-            close_pr_numbers=numbers,
-            open_prs=[
-                {
-                    "number": 51,
-                    "title": "superseded bookkeeping",
-                    "updatedAt": updated,
-                    "headRefName": "cursor/old",
-                    "isDraft": False,
-                    "autoMergeRequest": None,
-                    "labels": [],
-                    "comment_bodies": [],
-                    "statusCheckRollup": [{"name": "verify-gate", "conclusion": "SUCCESS"}],
-                }
-            ],
-        )
-        actions = d.plan_actions("schedule", ctx)
-        self.assertTrue(any(action.reason == "backlog_marked_close" for action in actions))
-        self.assertFalse(any(action.kind == "launched" and action.pr_number == 51 for action in actions))
 
     def test_green_check_requires_verify_gate(self) -> None:
         self.assertFalse(
@@ -462,6 +440,11 @@ class TestApiAndEvents(unittest.TestCase):
             self.assertIn("(not called)", proc.stdout)
             self.assertIn("agent.dispatcher.launched", log.read_text(encoding="utf-8"))
 
+    def test_resolve_trigger_includes_the_sweep(self) -> None:
+        self.assertEqual(d.resolve_trigger("auto", "check_suite", {}), "check_suite")
+        self.assertEqual(d.resolve_trigger("merge_sweep", "workflow_dispatch", {}), "merge_sweep")
+        self.assertEqual(d.resolve_trigger("auto", "workflow_run", {}), "gate")
+
     def test_workflow_yaml_declares_triggers(self) -> None:
         text = (ROOT / ".github" / "workflows" / "dispatcher.yml").read_text(encoding="utf-8")
         for snippet in (
@@ -471,6 +454,11 @@ class TestApiAndEvents(unittest.TestCase):
             'workflows: ["verify-gate"]',
             'cron: "*/15 * * * *"',
             "workflow_dispatch:",
+            "check_suite:",
+            "types: [completed]",
+            "merge_sweep",
+            "contents: write",
+            "DISPATCH_SELF_PR",
             "CURSOR_API_KEY",
             "tools/dispatcher/dispatch.py",
             "--dry-run",

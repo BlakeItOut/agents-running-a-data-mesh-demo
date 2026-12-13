@@ -8,6 +8,9 @@ on:
   workflow_run:
     workflows: ["verify-gate"]
     types: [completed]
+  # verify-gate job completion. Unrelated suites exit before hydrate.
+  check_suite:
+    types: [completed]
   schedule:
     # Every 15 minutes. The script no-ops outside the build window
     # (deadline Sun Dec 13, 2026 11:59 PM PST) so this cron does not error-loop.
@@ -29,6 +32,7 @@ on:
           - gate_failed
           - schedule
           - governor
+          - merge_sweep
         default: auto
       backlog_items:
         description: "Comma-separated backlog keys from the run-rate governor"
@@ -52,7 +56,8 @@ on:
         default: ""
 
 permissions:
-  contents: read
+  # contents: write is what lets the Actions token squash-merge an earned PR.
+  contents: write
   pull-requests: write
   issues: write
   actions: read
@@ -85,6 +90,9 @@ jobs:
           DISPATCH_BACKLOG_ITEMS: ${{ github.event.inputs.backlog_items || '' }}
           DISPATCH_LAUNCH_CAP: ${{ github.event.inputs.launch_cap || '1' }}
           DISPATCH_GOVERNOR_SOURCE: ${{ github.event.inputs.governor_source || '' }}
+          # Only the pull_request event's own number. workflow_run pull_requests
+          # are the gate's subjects and must stay eligible to merge.
+          DISPATCH_SELF_PR: ${{ github.event.pull_request && github.event.pull_request.number || '' }}
         run: |
           set -euo pipefail
           args=(--event-path "${GITHUB_EVENT_PATH}" --trigger "${DISPATCH_TRIGGER}" --hydrate)
@@ -100,6 +108,9 @@ jobs:
           args+=(--launch-cap "${DISPATCH_LAUNCH_CAP:-1}")
           if [[ -n "${DISPATCH_GOVERNOR_SOURCE}" ]]; then
             args+=(--governor-source "${DISPATCH_GOVERNOR_SOURCE}")
+          fi
+          if [[ -n "${DISPATCH_SELF_PR}" ]]; then
+            args+=(--self-pr "${DISPATCH_SELF_PR}")
           fi
           python3 tools/dispatcher/dispatch.py "${args[@]}"
 

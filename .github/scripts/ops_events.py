@@ -29,6 +29,9 @@ EVENT_TYPES = frozenset(
         "github.revert.merged",
         "github.main.went_red",
         "github.main.went_green",
+        # Merge sweep (dispatcher). paused halts unattended merges; enabled arms native auto-merge.
+        "github.merge.enabled",
+        "github.merge.paused",
         # billing.* (three-layer manufactured stream — see BILLING_SOURCES.md)
         "billing.grokbuild.cycle_usage",
         "billing.grokbuild.usage_snapshot",
@@ -124,6 +127,7 @@ GARDENER_TRIGGERS: dict[str, frozenset[str]] = {
         {
             "agent.cycle.escalated",
             "agent.dispatcher.escalated",
+            "github.merge.paused",
             "billing.budget.threshold_crossed",
             "billing.runrate_below_target",
             "billing.operating_overrun",

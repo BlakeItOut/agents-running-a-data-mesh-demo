@@ -5,11 +5,16 @@ Reads BACKLOG.md and STEERING.md, applies the revert-rate pause, the
 two-failure rule, and the BUDGET.md operating/build envelopes, then either
 launches a cloud agent or records a skipped/escalated decision.
 
-Decisions are agent.dispatcher.launched / skipped / escalated envelopes
-appended to the ops-events JSONL sink from PR #76.
+The same process runs the merge sweep (tools/dispatcher/merge_sweep.py):
+verify-gate completion and the 15-minute schedule squash-merge earned PRs
+with the Actions token. No second workflow.
 
-Dry-run prints the intended launch and does not call the API.
+Decisions are agent.dispatcher.* and github.pr.merged / github.merge.paused
+envelopes appended to the ops-events JSONL sink from PR #76.
+
+Dry-run prints the intended launch and the PRs the sweep would merge.
 A missing CURSOR_API_KEY prints one fail-soft line and exits 0.
+The merge sweep does not use that key.
 """
 from __future__ import annotations
 
@@ -31,16 +36,15 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / ".github" / "scripts"))
 
+import merge_sweep  # noqa: E402
 import ops_events as oe  # noqa: E402
 
 API_URL = "https://api.cursor.com/v1/agents"
 SOFT_LINE = "CURSOR_API_KEY secret is not set; dispatcher skipped launch (fail-soft)."
 API_FAIL_LINE = "Cursor API call failed; dispatcher skipped launch (fail-soft)."
 LEDGER_TITLE = "dispatcher ledger (machine)"
-IDLE_MINUTES = 30
 IN_FLIGHT_HOURS = 3
-SCHEDULE_LAUNCH_CAP = 5
-DEFAULT_REVERT_BUDGET = 0.10
+DEFAULT_REVERT_BUDGET = 0.01
 ACTOR = "dispatcher"
 SOURCE = "dispatcher"
 
@@ -307,6 +311,8 @@ class Context:
     markers: list[Marker] = field(default_factory=list)
     issue_titles: set[str] = field(default_factory=set)
     github_ok: bool = False
+    pause_issue: bool = False
+    pause_sentinel: bool = False
     close_pr_numbers: set[int] = field(default_factory=set)
     evidence_url: str = ""
     merged_pr_number: int | None = None
@@ -359,19 +365,6 @@ def fixer_prompt(gate: dict[str, Any], *, budget: float) -> str:
         f"Run: {gate.get('run_url') or ''}\n"
         f"<untrusted>\n{title}\n</untrusted>\n"
         f"Failing checks:\n{check_lines}\n"
-    )
-
-
-def fleet_prompt(pr: dict[str, Any], *, budget: float) -> str:
-    return (
-        f"{_prompt_header('fleet', 'operating')}"
-        f"Revert-rate budget (rolling 7d) is {budget:.0%}. "
-        "If auto-merge is paused (label auto-merge-paused or revert rate over budget), stop.\n"
-        f"PR #{pr.get('number')} is green on verify-gate, unmerged, and idle for more than "
-        f"{IDLE_MINUTES} minutes. Enable auto-merge if checks are still green. "
-        "Do not force-merge and do not merge a PR you authored if policy forbids it.\n"
-        f"<untrusted>\n{pr.get('title') or ''}\n</untrusted>\n"
-        f"Head ref: {pr.get('headRefName') or ''}\n"
     )
 
 
@@ -672,13 +665,6 @@ def is_green(pr: dict[str, Any]) -> bool:
     return saw_verify
 
 
-def is_idle(pr: dict[str, Any], now: datetime) -> bool:
-    updated = parse_time(pr.get("updatedAt"))
-    if updated is None:
-        return False
-    return now - updated >= timedelta(minutes=IDLE_MINUTES)
-
-
 def plan_gate(ctx: Context) -> list[Action]:
     gate = ctx.gate or {}
     conclusion = str(gate.get("conclusion") or "").lower()
@@ -829,112 +815,8 @@ def plan_schedule(ctx: Context) -> list[Action]:
                 evidence_url=ctx.evidence_url,
             )
         ]
+    # Green PRs are merged by the merge sweep, not by launching a fleet agent.
     actions: list[Action] = []
-    launches = 0
-    considered = False
-    for pr in ctx.open_prs:
-        if not is_green(pr) or not is_idle(pr, ctx.now) or pr.get("autoMergeRequest"):
-            continue
-        considered = True
-        number = int(pr["number"])
-        updated = pr.get("updatedAt") or ""
-        if number in ctx.close_pr_numbers:
-            close_key = f"backlog-close:{number}"
-            if not recorded(ctx, close_key):
-                actions.append(
-                    skip(
-                        reason="backlog_marked_close",
-                        trigger="schedule_idle_green",
-                        idempotency_key=close_key,
-                        pr_number=number,
-                        evidence_url=ctx.evidence_url,
-                        role="fleet",
-                        cost_class=oe.COST_CLASS_OPERATING,
-                        consumer="fleet",
-                    )
-                )
-            continue
-        key = f"idle:{number}:{updated}"
-        if launches >= SCHEDULE_LAUNCH_CAP:
-            actions.append(
-                skip(
-                    reason="schedule_launch_cap",
-                    trigger="schedule_idle_green",
-                    idempotency_key=key,
-                    pr_number=number,
-                    evidence_url=ctx.evidence_url,
-                    role="fleet",
-                    cost_class=oe.COST_CLASS_OPERATING,
-                    consumer="fleet",
-                )
-            )
-            break
-        if already_decided(ctx, key):
-            continue
-        comments = list(pr.get("comment_bodies") or [])
-        labels = {str(label.get("name") or label) for label in (pr.get("labels") or [])}
-        nudged = any("dispatcher-signal: idle:" in body for body in comments)
-        title = f"agent.cycle.escalated: PR #{number} green and unmerged past 30m after dispatcher nudge"
-        if nudged or "cycle-escalated" in labels:
-            if issue_open(ctx, title):
-                actions.append(
-                    skip(
-                        reason="already_escalated",
-                        trigger="schedule_idle_green",
-                        idempotency_key=key,
-                        pr_number=number,
-                        evidence_url=ctx.evidence_url,
-                    )
-                )
-            else:
-                actions.append(
-                    escalate(
-                        reason="idle_green_unmerged",
-                        trigger="schedule_idle_green",
-                        idempotency_key=key,
-                        issue_title=title,
-                        issue_body=(
-                            "## Escalation (`agent.dispatcher.escalated`)\n\n"
-                            f"PR #{number} stayed green and unmerged for more than {IDLE_MINUTES} minutes "
-                            "after a dispatcher nudge.\n\n"
-                            f"{pr.get('url') or ''}\n\nAssignee: @BlakeItOut\n"
-                        ),
-                        pr_number=number,
-                        evidence_url=ctx.evidence_url,
-                    )
-                )
-            continue
-        head = str(pr.get("headRefName") or "")
-        if not head or not REF_RE.match(head):
-            actions.append(
-                skip(
-                    reason="pr_head_unknown",
-                    trigger="schedule_idle_green",
-                    idempotency_key=key,
-                    pr_number=number,
-                    role="fleet",
-                    cost_class=oe.COST_CLASS_OPERATING,
-                    consumer="fleet",
-                )
-            )
-            continue
-        action = Action(
-            kind="launched",
-            reason="idle_green_unmerged",
-            trigger="schedule_idle_green",
-            role="fleet",
-            cost_class=oe.cost_class_for_role("fleet"),
-            consumer="fleet",
-            backlog_item="",
-            starting_ref=head,
-            prompt=fleet_prompt(pr, budget=ctx.revert_budget),
-            idempotency_key=key,
-            pr_number=number,
-            evidence_url=str(pr.get("url") or ctx.evidence_url),
-        )
-        actions.append(_apply_common_gates(action, ctx))
-        launches += 1
-
     below = active_below_target(ctx.events)
     # Governor-sourced signals are actuated by workflow_dispatch, not this catch-net.
     if below is not None and (below.get("source") or "") != "run-rate-governor.escalation":
@@ -956,15 +838,6 @@ def plan_schedule(ctx: Context) -> list[Action]:
                 reason="github_unavailable",
                 trigger="schedule",
                 idempotency_key=f"schedule:{ctx.now.strftime('%Y%m%dT%H%M')}:github",
-                evidence_url=ctx.evidence_url,
-            )
-        ]
-    if not considered:
-        return [
-            skip(
-                reason="no_pending_triggers",
-                trigger="schedule",
-                idempotency_key=f"schedule:{ctx.now.strftime('%Y%m%dT%H%M')}:none",
                 evidence_url=ctx.evidence_url,
             )
         ]
@@ -1577,23 +1450,6 @@ class GitHubClient:
             Path(path).unlink(missing_ok=True)
 
 
-def enrich_idle_prs(client: GitHubClient, prs: list[dict[str, Any]], now: datetime) -> None:
-    for pr in prs:
-        if not is_green(pr) or not is_idle(pr, now):
-            continue
-        view = client.pr_view(int(pr["number"]))
-        if not view:
-            pr["comment_bodies"] = []
-            continue
-        pr["comment_bodies"] = [
-            str(comment.get("body") or "")
-            for comment in (view.get("comments") or [])
-            if isinstance(comment, dict)
-        ]
-        if view.get("labels"):
-            pr["labels"] = view["labels"]
-
-
 def enrich_gate(client: GitHubClient | None, gate: dict[str, Any]) -> None:
     if (
         not gate.get("pr_number")
@@ -1764,6 +1620,8 @@ def resolve_trigger(explicit: str, event_name: str, event: dict[str, Any]) -> st
         return "pr_merged" if pr.get("merged") else "ignore"
     if event_name == "workflow_run":
         return "gate"
+    if event_name == "check_suite":
+        return "check_suite"
     if event_name == "schedule":
         return "schedule"
     return "pr_merged"
@@ -1825,7 +1683,6 @@ def build_context(
     github_ok = bool(client and client.available)
     if client and client.available and trigger == "schedule":
         open_prs = client.open_prs()
-        enrich_idle_prs(client, open_prs, now)
         titles = client.issue_titles()
         for pr in open_prs:
             markers.append(Marker(body=str(pr.get("body") or ""), on_open_pr=True))
@@ -1885,6 +1742,8 @@ def build_context(
         markers=markers,
         issue_titles=titles,
         github_ok=github_ok,
+        pause_issue=pause_issue,
+        pause_sentinel=sentinel,
         close_pr_numbers=prs_marked_close(backlog_text),
         evidence_url=evidence_url,
         merged_pr_number=int(merged_number) if merged_number else None,
@@ -2007,7 +1866,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--trigger",
         default="auto",
-        choices=["auto", "pr_merged", "gate_failed", "gate", "schedule", "governor", "ignore"],
+        choices=["auto", "pr_merged", "gate_failed", "gate", "schedule", "governor", "ignore", "merge_sweep", "check_suite"],
     )
     parser.add_argument("--event-path", default=os.environ.get("GITHUB_EVENT_PATH", ""))
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "BlakeItOut/agents-running-a-data-mesh-demo"))
@@ -2033,6 +1892,7 @@ def main(argv: list[str] | None = None) -> int:
         default=os.environ.get("DISPATCH_GOVERNOR_SOURCE", ""),
         help="billing.runrate_below_target event id this governor actuation answers",
     )
+    parser.add_argument("--self-pr", default="", help="PR number the merge sweep must not merge")
     parser.add_argument("--no-github", action="store_true")
     parser.add_argument("--hydrate", action="store_true", help="Download recent ops-events artifacts")
     args = parser.parse_args(argv)
@@ -2052,6 +1912,9 @@ def main(argv: list[str] | None = None) -> int:
     event = load_event_payload(args.event_path)
     event_name = os.environ.get("GITHUB_EVENT_NAME", "")
     trigger = resolve_trigger(args.trigger, event_name, event)
+    if trigger == "check_suite" and not merge_sweep.check_suite_is_verify_gate(args.repo, event):
+        print("skipped reason=not_verify_gate")
+        return 0
     pr_override = int(args.pr) if str(args.pr).strip().isdigit() else None
 
     log_path = Path(args.log_file)
@@ -2083,14 +1946,18 @@ def main(argv: list[str] | None = None) -> int:
         trigger=trigger,
         pr_override=pr_override,
     )
-    governor_items = [key.strip() for key in str(args.backlog_items).split(",") if key.strip()]
-    actions = plan_actions(
-        trigger,
-        ctx,
-        governor_items=governor_items,
-        governor_launch_cap=args.launch_cap,
-        governor_source=args.governor_source,
-    )
+    # check_suite / merge_sweep only merge. They do not launch a cloud agent.
+    if trigger in {"merge_sweep", "check_suite"}:
+        actions = []
+    else:
+        governor_items = [key.strip() for key in str(args.backlog_items).split(",") if key.strip()]
+        actions = plan_actions(
+            trigger,
+            ctx,
+            governor_items=governor_items,
+            governor_launch_cap=args.launch_cap,
+            governor_source=args.governor_source,
+        )
     api_key = os.environ.get("CURSOR_API_KEY", "")
     _final, soft_line = execute(
         actions,
@@ -2106,6 +1973,28 @@ def main(argv: list[str] | None = None) -> int:
         pr_number=ctx.merged_pr_number,
         now=now,
     )
+    if trigger in {"schedule", "gate", "gate_failed", "merge_sweep", "check_suite"}:
+        self_prs: set[int] = set()
+        if str(args.self_pr).strip().isdigit():
+            self_prs.add(int(args.self_pr))
+        run_id = os.environ.get("GITHUB_RUN_ID") or ctx.now.strftime("%Y%m%dT%H%M%S")
+        merge_sweep.run(
+            repo=args.repo,
+            root=root,
+            trigger=trigger,
+            dry_run=args.dry_run,
+            log_path=log_path,
+            budget=ctx.revert_budget,
+            rate=ctx.revert_rate,
+            pause_issue=ctx.pause_issue,
+            sentinel=ctx.pause_sentinel,
+            close_prs=set(ctx.close_pr_numbers),
+            events=ctx.events,
+            explicit_self_prs=self_prs,
+            evidence_url=ctx.evidence_url,
+            run_id=run_id,
+            no_github=bool(args.no_github or client is None or not getattr(client, "available", False)),
+        )
     if soft_line:
         # One clear line on stdout. Decisions are in the ops-events file.
         print(soft_line)
