@@ -48,6 +48,10 @@ EVENT_TYPES = frozenset(
         "agent.cycle.started",
         "agent.cycle.completed",
         "agent.cycle.escalated",
+        # Dispatcher decisions (actuator). launched / skipped (with reason) / escalated.
+        "agent.dispatcher.launched",
+        "agent.dispatcher.skipped",
+        "agent.dispatcher.escalated",
         # infra.*
         "infra.terraform.planned",
         "infra.terraform.applied",
@@ -117,6 +121,7 @@ GARDENER_TRIGGERS: dict[str, frozenset[str]] = {
     "escalation": frozenset(
         {
             "agent.cycle.escalated",
+            "agent.dispatcher.escalated",
             "billing.budget.threshold_crossed",
             "billing.runrate_below_target",
             "billing.operating_overrun",

@@ -1,0 +1,86 @@
+# Event-driven Cursor cloud-agent actuator. See DISPATCHER.md.
+# A missing CURSOR_API_KEY is fail-soft (one log line, exit 0) — do not fail this job.
+name: dispatcher
+
+on:
+  pull_request:
+    types: [closed]
+  workflow_run:
+    workflows: ["verify-gate"]
+    types: [completed]
+  schedule:
+    # Every 15 minutes. The script no-ops outside the build window
+    # (deadline Sun Dec 13, 2026 11:59 PM PST) so this cron does not error-loop.
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print intended launches and do not call the Cursor API"
+        required: true
+        type: boolean
+        default: true
+      trigger:
+        description: "Which path to evaluate"
+        required: true
+        type: choice
+        options:
+          - auto
+          - pr_merged
+          - gate_failed
+          - schedule
+        default: auto
+      pr_number:
+        description: "PR number for a manual gate_failed or pr_merged run"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  actions: read
+  checks: read
+
+concurrency:
+  group: dispatcher
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    name: dispatch
+    # Closed-without-merge is not a cycle. workflow_run / schedule / dispatch always run.
+    if: github.event_name != 'pull_request' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Run dispatcher
+        env:
+          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          DISPATCH_TRIGGER: ${{ github.event.inputs.trigger || 'auto' }}
+          DISPATCH_DRY_RUN: ${{ github.event.inputs.dry_run || '' }}
+          DISPATCH_PR: ${{ github.event.inputs.pr_number || '' }}
+        run: |
+          set -euo pipefail
+          args=(--event-path "${GITHUB_EVENT_PATH}" --trigger "${DISPATCH_TRIGGER}" --hydrate)
+          if [[ "${DISPATCH_DRY_RUN}" == "true" ]]; then
+            args+=(--dry-run)
+          fi
+          if [[ -n "${DISPATCH_PR}" ]]; then
+            args+=(--pr "${DISPATCH_PR}")
+          fi
+          python3 tools/dispatcher/dispatch.py "${args[@]}"
+
+      - name: Upload dispatcher decisions
+        if: always()
+        uses: actions/upload-artifact@v4.6.0
+        with:
+          name: ops-events-dispatcher-${{ github.run_id }}
+          path: artifacts/ops-events/
+          if-no-files-found: ignore
