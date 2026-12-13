@@ -17,8 +17,8 @@ Deadline: **Sun Dec 13, 2026 11:59 PM PST**. Submission field map: [SUBMISSION_C
 
 Missing / stale form fields first — highest risk of an invalid entry if left until late Sunday. (From #69; append-merged with gardening lanes + #73 poteto-mode labels.)
 
-1. **D — Streaming Agent and/or Lightning Tables on the enriched stream (competition must-have).** Neither is shipped. Entry today uses Flink Materialized Table only (`flink/sql/03_enrich_vehicle_positions.sql`, statement RUNNING). Prefer one: enable Lightning Tables on `detroit.transit.enriched.vehicle_positions`, **or** land a minimal `CREATE AGENT` bound to the enriched stream. Do not claim either until CLI/Console/MCP read-back proves it. → [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md) §3 — mode: `feature` — ⚠️ no verification path (extend `verify-confluent` with a Streaming Agent / Lightning Tables feature recipe before claiming done; Flink statement list alone is not product proof)  
-   **Verify:** agent or Lightning Table demonstrably bound to enriched topic; evidence in PR + CYCLELOG.
+1. **D — Streaming Agent shipped.** `detroit_transit_live_agent` (`amazon.nova-micro` via `detroit_transit_llm`) reads enriched positions through `detroit.transit.insight_input` and service alerts, and writes `detroit.transit.insights`. Statements `detroit-transit-live-insights` and `detroit-transit-live-alert-insights` were RUNNING with consumed `agent_status=SUCCESS` rows. Lightning Tables are still not enabled. → [flink/agents/README.md](flink/agents/README.md) — mode: `feature` — verification: [`verify-confluent`](.cursor/skills/verify-confluent/SKILL.md) feature `streaming-agent.md`  
+   **Verify:** done for the agent. Next open submission blocker is item 2.
 
 2. **H — HUMAN: Capture Stream Lineage screenshot and host a public image URL.** Console targets exist (`env-n9y8kv` / `lkc-81owqp7` stream-lineage) but are auth-walled; no `.png` / public link in repo. Form needs the hosted screenshot, not the Console URL. → checklist §2 — mode: `shipping` — ⚠️ no verification path (HUMAN artifact; no `verify-*` for hosted screenshot URL)  
    **Verify:** public image URL in checklist / submission package.
@@ -69,6 +69,7 @@ Append-merged from `main` (#68/#69) and gardening sweep 1 — history kept, not 
 8. ~~Connector list for the form.~~ ready to paste — no Confluent Connect; DDOT GTFS-RT poller + GTFS dim publisher (see checklist §4). — mode: `feature`
 9. ~~Credential/exposure audit + repeatable inventory check.~~ done (`SECURITY_AUDIT.md`, `tools/verify/check_credential_inventory.*`, `credential-inventory` workflow) — #72 — mode: `investigation`
 10. ~~Ops event backbone (all families + billing 3-layer + runrate; extends #46).~~ done (`data-products/build-events/`, `tools/ops_events/`, `events/DESIGN.md`, ops-events workflows) — #76 — mode: `feature`
+11. ~~Streaming Agent on the enriched stream and service alerts.~~ done (`flink/agents/`, statements RUNNING, insights consumed) — mode: `feature` (verification: [`verify-confluent`](.cursor/skills/verify-confluent/SKILL.md) → `features/streaming-agent.md`)
 
 ## Gate hardenings (from [GATE_AUDIT.md](GATE_AUDIT.md) / #68)
 

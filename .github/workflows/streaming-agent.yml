@@ -1,0 +1,96 @@
+# Deploy the Detroit Transit Live Streaming Agent (Flink statements only).
+#
+# Does not run terraform apply. A full apply still drifts enriched retention
+# (BACKLOG item 20). Topics are declared in terraform/insights_topic.tf and
+# created by the Flink statements.
+#
+# Manual: Actions → streaming-agent → Run workflow
+#   gh workflow run streaming-agent.yml
+
+name: streaming-agent
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+  STATE_ARTIFACT: terraform-state
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  deploy:
+    name: deploy-streaming-agent
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Set up Python
+        uses: actions/setup-python@v5.3.0
+        with:
+          python-version: "3.12"
+
+      - name: Restore terraform-state artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tf-state-restore
+          ARTIFACT_ID="$(
+            gh api \
+              -H "Accept: application/vnd.github+json" \
+              "/repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${STATE_ARTIFACT}&per_page=20" \
+              --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | reverse | .[0].id // empty'
+          )"
+          if [[ -z "${ARTIFACT_ID}" ]]; then
+            echo "::error::No '${STATE_ARTIFACT}' artifact found."
+            exit 1
+          fi
+          gh api \
+            -H "Accept: application/vnd.github+json" \
+            "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}/zip" \
+            > /tmp/tf-state-restore/state.zip
+          unzip -qo /tmp/tf-state-restore/state.zip -d /tmp/tf-state-restore/out
+          FOUND="$(find /tmp/tf-state-restore/out -type f -name 'terraform.tfstate' | head -n 1)"
+          test -n "${FOUND}"
+          cp -f "${FOUND}" /tmp/tf-state-restore/terraform.tfstate
+          chmod 600 /tmp/tf-state-restore/terraform.tfstate
+          echo "STATE_PATH=/tmp/tf-state-restore/terraform.tfstate" >> "$GITHUB_ENV"
+
+      - name: Load Flink credentials from state
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/load_flink_env_from_tfstate.py \
+            --state "${STATE_PATH}" \
+            --out /tmp/flink-creds.env
+          set -a
+          # shellcheck disable=SC1091
+          source /tmp/flink-creds.env
+          set +a
+          echo "::add-mask::${FLINK_API_KEY}"
+          echo "::add-mask::${FLINK_API_SECRET}"
+          {
+            echo "FLINK_ENV_ID=${FLINK_ENV_ID}"
+            echo "FLINK_COMPUTE_POOL_ID=${FLINK_COMPUTE_POOL_ID}"
+            echo "FLINK_REST_ENDPOINT=${FLINK_REST_ENDPOINT}"
+            echo "FLINK_ORG_ID=${FLINK_ORG_ID}"
+            echo "FLINK_CATALOG_NAME=${FLINK_CATALOG_NAME}"
+            echo "FLINK_DATABASE_NAME=${FLINK_DATABASE_NAME}"
+            echo "FLINK_PRINCIPAL_ID=${FLINK_PRINCIPAL_ID:-}"
+            echo "FLINK_API_KEY=${FLINK_API_KEY}"
+            echo "FLINK_API_SECRET=${FLINK_API_SECRET}"
+          } >> "$GITHUB_ENV"
+
+      - name: Deploy Streaming Agent statements
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/deploy_streaming_agent.py --recreate detroit-transit-insight-input-copy
+
+      - name: Scrub credential files
+        if: always()
+        run: rm -f /tmp/flink-creds.env /tmp/tf-state-restore/terraform.tfstate /tmp/tf-state-restore/state.zip
