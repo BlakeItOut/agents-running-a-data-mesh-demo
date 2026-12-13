@@ -13,6 +13,7 @@ Position = tuple[int, int]
 WireRecord = tuple[bytes, bytes]
 DELIVERY_TIMEOUT_SECONDS = 30.0
 VERIFICATION_TIMEOUT_SECONDS = 30.0
+MAX_KAFKA_BATCH = 20_000
 JSON_TYPE_NAMES = {str: "string", float: "number", int: "number", type(None): "null"}
 
 
@@ -23,6 +24,8 @@ class KafkaSink:
         *,
         verify: bool = False,
     ) -> None:
+        assert isinstance(client_config, dict) and client_config, "Kafka client config must be a non-empty mapping"
+        assert isinstance(verify, bool), "verify must be a bool"
         try:
             import confluent_kafka
         except ImportError as exc:
@@ -45,9 +48,13 @@ class KafkaSink:
         self._records: list[dict[str, Any]] = []
 
     def emit(self, envelope: dict[str, Any]) -> None:
+        assert isinstance(envelope, dict) and "record" in envelope, "envelope must carry a record"
+        assert isinstance(envelope["record"], dict), "Open311 record must be a mapping"
         self._records.append(envelope["record"])
 
     def flush(self) -> None:
+        assert self._producer is not None, "flush requires a producer"
+        assert isinstance(self._records, list), "buffered records must be a list"
         records, self._records = self._records, []
         if not records:
             if self._verify:
@@ -65,8 +72,13 @@ class KafkaSink:
         failed = 0
 
         def delivery_callback(record: WireRecord) -> Callable[[Any, Any], None]:
+            assert isinstance(record, tuple) and len(record) == 2, "wire record must be a key/value pair"
+            assert all(isinstance(part, bytes) for part in record), "wire record parts must be bytes"
+
             def on_delivery(error: Any, message: Any) -> None:
                 nonlocal failed
+                assert failed >= 0, "failed delivery count cannot be negative"
+                assert isinstance(record, tuple), "delivery callback must close over a wire record"
                 if error is not None or message.partition() < 0 or message.offset() < 0:
                     failed += 1
                 else:
@@ -75,6 +87,7 @@ class KafkaSink:
             return on_delivery
 
         deadline = time.monotonic() + DELIVERY_TIMEOUT_SECONDS
+        assert len(batch) <= MAX_KAFKA_BATCH, "Kafka batch exceeds the publish bound"
         for key, value in batch:
             on_delivery = delivery_callback((key, value))
             while True:
@@ -113,8 +126,10 @@ class KafkaSink:
         """Compare bytes at acknowledged partition/offset positions without committing offsets."""
         if not acknowledged:
             return 0
+        assert len(acknowledged) <= MAX_KAFKA_BATCH, "verification set exceeds the publish bound"
         pending = dict(acknowledged)
         starts: dict[int, int] = {}
+        assert len(pending) <= MAX_KAFKA_BATCH, "verification set exceeds the publish bound"
         for partition, offset in pending:
             starts[partition] = min(starts.get(partition, offset), offset)
 
@@ -161,5 +176,7 @@ class KafkaSink:
         return len(acknowledged)
 
     def close(self) -> None:
+        assert isinstance(self._records, list), "buffered records must be a list"
         self._records.clear()
         self._producer = None
+        assert self._producer is None, "close must drop the producer"

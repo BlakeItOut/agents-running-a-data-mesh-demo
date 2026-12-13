@@ -29,6 +29,15 @@ outputPorts:
         value: detroit.civic.open311.requests
         vendor: confluent
 
+team:
+  name: Streamhouse Civic
+  description: Owns the Detroit Open311 data product
+  members:
+    - username: BlakeItOut
+      name: Blake
+      role: owner
+      dateIn: "2026-12-13"
+
 authoritativeDefinitions:
   - type: source
     url: https://seeclickfix.com/open311/v2/507/requests.json
