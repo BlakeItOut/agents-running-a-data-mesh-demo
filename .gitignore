@@ -46,7 +46,12 @@ ingest/**/out/
 # Local MCP / verification scratch (keep skill recipes; ignore captured evidence & local overrides)
 .cursor/mcp-confluent.local.yaml
 artifacts/verify-confluent/
+artifacts/verify-mesh-telemetry/
 artifacts/telemetry/
 artifacts/build-events/
+artifacts/ops-events/
 terraform/tfplan
 terraform/tfplan.json
+
+# GitHub Actions script caches
+.github/scripts/**/__pycache__/

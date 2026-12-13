@@ -1,0 +1,186 @@
+# Build / ops events — the mesh's operational event backbone (ODPS v1.1.0)
+# Spec: https://bitol-io.github.io/open-data-product-standard/v1.1.0/
+# Extends PR #46 build-events into ALL operational context families.
+# Canonical Kafka topic: detroit.transit.ops.events
+# (Dedicated ops topic — NOT detroit.transit.data_products; see README.)
+
+apiVersion: v1.1.0
+kind: DataProduct
+
+id: 8f3c1a70-2d4e-4b9a-9c5e-1a2b3c4d5e6f
+name: Streamhouse Build Events
+version: 0.2.0
+status: draft
+domain: platform
+tenant: streamhouse-builders-day
+type: sourceAligned
+
+synonyms:
+  - synonym: build-events
+    source: product-id
+  - synonym: ops-events
+    description: Operational event backbone consumed by gardeners and builders
+
+description:
+  purpose: >
+    Publish every operational fact that might be context for action as a
+    governed event — GitHub PR/gate/main/revert lifecycle, billing and budget
+    thresholds, data-quality feed/contract/topic verdicts, agent cycle
+    start/complete/escalate, and infra terraform/key lifecycle — so gardeners
+    and builders consume events, never clocks or dashboards.
+  limitations: >
+    Draft product (maturity M2). GitHub Actions materialize events as JSONL
+    artifacts, labels, comments, CYCLELOG rows, and escalation issues. Kafka
+    publish to detroit.transit.ops.events requires the topic declared in
+    Terraform and cluster credentials in the emitter environment. Billing
+    sources vary (API / self-reported / snapshot) — see BILLING_SOURCES.md.
+    Not a substitute for GitHub webhook delivery guarantees.
+  usage: >
+    Consume the `build-events` output port (eventStream) on topic
+    detroit.transit.ops.events. Filter on `type` (namespaced) or `family`.
+    Bind gardener cycles via GARDENING.md. Envelope schema:
+    data-products/build-events/schemas/event-envelope.schema.json.
+
+tags:
+  - streaming
+  - build
+  - ops
+  - cycles
+  - gardeners
+  - platform
+  - confluent
+  - github-actions
+
+customProperties:
+  - property: maturity
+    value: M2
+  - property: intendedKafkaTopic
+    value: detroit.transit.ops.events
+    vendor: confluent
+  - property: topicDecision
+    value: >
+      Dedicated ops topic (not detroit.transit.data_products). Product output
+      streams stay product-shaped; ops control-plane events get their own
+      retention and consumer contracts.
+  - property: eventFamilies
+    value: github,billing,dataquality,agent,infra
+
+context:
+  instructions: >
+    This product is the single event backbone for operational context
+    (STEERING.md event-driven loop + Blake's doctrine). Prefer the
+    build-events output port. Do not invent event types outside the ODCS/
+    JSON Schema enum. Escalation (agent.cycle.escalated and
+    billing.budget.threshold_crossed) is how humans enter the loop.
+    Gardeners wake on event families — see GARDENING.md — never on cron
+    alone once the dispatcher is enabled.
+  verifiedStatements:
+    - id: kafka-topic
+      question: "What Kafka topic carries ops / build events?"
+      answer: >
+        detroit.transit.ops.events (declared in ODPS/ODCS and terraform/
+        topics.tf). Not detroit.transit.data_products.
+    - id: gardener-wake
+      question: "How do gardeners wake?"
+      answer: >
+        On contracted event types for their family (e.g. two consecutive
+        dataquality.feed.checked failures wake the feed gardener;
+        billing.budget.threshold_crossed wakes the budget gardener and
+        escalates). Dispatcher stays disabled-by-default.
+    - id: billing-honesty
+      question: "Which billing layers are push vs polled?"
+      answer: >
+        See BILLING_SOURCES.md. Layer 1 billing.grokbuild.cycle_usage is true
+        push (agent self-report; primary). Layer 2 grokbuild.usage_snapshot is
+        polled from the dashboard only (no Grok Build API) and emits on delta
+        never heartbeat. Layer 3 confluent.spend_snapshot polls Costs API
+        (daily, up to 72h lag) + Metrics proxy; material drift emits
+        dataquality.billing_drift_detected.
+  constraints:
+    - id: honor-envelope
+      constraint: >
+        Every event must carry event_id, type, family, occurred_at, repo,
+        actor, source, topic, and payload.
+    - id: no-secret-payloads
+      constraint: "Never put credentials or API secrets in payload."
+    - id: no-clocks
+      constraint: >
+        Gardeners and builders must not schedule work from wall clocks or
+        dashboards once events exist for that context; cron may only emit
+        snapshot events that become the wake signal.
+
+outputPorts:
+  - name: build-events
+    description: >
+      Operational event stream for github.*, billing.*, dataquality.*,
+      agent.*, and infra.* families. Canonical topic detroit.transit.ops.events.
+    type: eventStream
+    version: 0.2.0
+    contractId: 9e4d2b81-3e5f-4c0b-ad6f-2b3c4d5e6f70
+    tags:
+      - kafka
+      - github-actions
+      - ops
+      - gardeners
+    customProperties:
+      - property: kafkaTopic
+        value: detroit.transit.ops.events
+        vendor: confluent
+      - property: valueFormat
+        value: json
+        vendor: confluent
+      - property: schemaPath
+        value: data-products/build-events/schemas/event-envelope.schema.json
+      - property: avroSchemaPath
+        value: data-products/build-events/schemas/event-envelope.avsc
+    context:
+      instructions: >
+        Key by event_id. Filter by family or type. Treat pr_number as
+        optional. Honor idempotency keys for merge/gate bookkeeping.
+      constraints:
+        - constraint: "Do not publish undeclared type values."
+
+managementPorts:
+  - name: build-events-catalog
+    content: discoverability
+    type: rest
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/tree/main/data-products/build-events
+    description: Canonical ODPS/ODCS and envelope schemas in this repository
+  - name: build-events-cyclelog
+    content: observability
+    type: rest
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/blob/main/CYCLELOG.md
+    description: Append-only cycle completion log derived from agent.cycle.completed
+  - name: build-events-gardening
+    content: observability
+    type: rest
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/blob/main/GARDENING.md
+    description: Gardener ↔ event-family wake map
+
+team:
+  name: Streamhouse Build Platform
+  description: Owns the event-driven agent cycle and gardener loop
+  members:
+    - username: BlakeItOut
+      name: Blake
+      role: owner
+      dateIn: "2026-12-12"
+
+support:
+  - channel: GitHub Issues
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/issues
+    description: Escalation queue (agent.cycle.escalated → issue assigned to BlakeItOut)
+    tool: ticket
+    scope: issues
+
+authoritativeDefinitions:
+  - type: canonicalUrl
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/blob/main/data-products/build-events/build-events.odps.yaml
+  - type: businessDefinition
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/blob/main/STEERING.md
+    description: Event-driven loop and human-out-of-loop principles
+  - type: implementation
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/blob/main/events/DESIGN.md
+    description: Dispatcher and producer design
+
+productCreatedTs: "2026-12-12T00:00:00Z"

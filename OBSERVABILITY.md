@@ -43,12 +43,25 @@ cycle
 cost estimate — out of the $400 Confluent envelope (see BUDGET “not a separate
 billable line”).
 
-### Envelope alignment TODO
+### Envelope alignment with ops / build-events
 
-`data-products/build-events/` does **not** exist on `main` yet. The telemetry
-envelope defines `event_id`, `event_ts`, `event_type`, `source`, and correlation
-ids here. When build-events lands, align shared fields and note the mapping in
-both ODCS contracts.
+Operational control-plane events live in
+[`data-products/build-events/`](data-products/build-events/) on topic
+`detroit.transit.ops.events` (envelope: `event_id`, `type`, `family`,
+`occurred_at`, `repo`, `actor`, `source`, `topic`, `payload`).
+
+Telemetry (`mesh.telemetry`) remains the OTEL signal product (`event_id`,
+`event_ts`, `event_type`, `source`, …). Map loosely:
+
+| Telemetry field | Ops-events field |
+| --- | --- |
+| `event_id` | `event_id` |
+| `event_ts` | `occurred_at` |
+| `event_type` | `type` (namespaced families) |
+| `source` | `source` |
+
+Do not conflate OTEL spans with gardener wake events — gardeners consume
+**ops-events**, not dashboards.
 
 ## Where signals go today
 

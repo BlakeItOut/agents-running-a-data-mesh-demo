@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This repository demonstrates autonomous agents transforming raw, stream-based data into a product-oriented, discoverable data mesh. Platform tooling for agents includes Confluent MCP (`.cursor/mcp.json`), skills under `.cursor/skills/` (Confluent workflows, vendored pstack, `verify-confluent`), and a Detroit-transit Terraform scaffold. Claims that infrastructure works must be proven with live checks (plan, CLI, or MCP) — see `VERIFICATION.md`.
+This repository demonstrates autonomous agents transforming raw, stream-based data into a product-oriented, discoverable data mesh. Platform tooling for agents includes Confluent MCP (`.cursor/mcp.json`), skills under `.cursor/skills/` (Confluent workflows, vendored pstack / poteto-mode, `verify-confluent`, `verify-mesh-telemetry`), and a Detroit-transit Terraform scaffold. The agent operating system is pstack (vendored into `.cursor/skills/` for Grok Build); routing and the three prove / sequence / subtract principles live in `STEERING.md`. Claims that infrastructure or data products work must be proven with live checks — see `VERIFICATION.md` and `VERIFY.md`.
 
 ## Architecture
 

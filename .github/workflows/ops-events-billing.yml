@@ -1,0 +1,110 @@
+# Billing manufactured stream — Layers 2 (Grok dashboard delta) + 3 (Confluent Costs/Metrics).
+# Layer 1 is agent push via tools/ops_events/billing_layer1.py (not this workflow).
+# Cadence polls to MINT events; gardeners consume events — never clocks.
+# See data-products/build-events/BILLING_SOURCES.md.
+name: ops-events-billing
+
+on:
+  workflow_dispatch:
+    inputs:
+      included_usage_pct:
+        description: "Grok Build dashboard included-usage % (Layer 2; leave empty to skip)"
+        required: false
+        type: string
+        default: ""
+      credit_grant_balance_usd:
+        description: "Grok Build credit-grant balance USD (Layer 2; leave empty to skip)"
+        required: false
+        type: string
+        default: ""
+      ledger_remaining_usd:
+        description: "BUDGET.md remaining USD for Layer 3 drift/threshold (optional)"
+        required: false
+        type: string
+        default: "400"
+      run_layer3:
+        description: "Poll Confluent Costs/Metrics (Layer 3)"
+        required: false
+        type: boolean
+        default: true
+  schedule:
+    # Tight cadence during US build hours (Fri–Sun contest window): every 15 minutes
+    # 15:00–04:00 UTC ≈ morning–evening PT. Layer 2 still emits ONLY on delta.
+    - cron: "*/15 15-23,0-4 * * 5-0"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  billing-emit:
+    name: billing-emit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - name: Restore prior Layer 2 snapshot state (best-effort)
+        uses: actions/download-artifact@v4.1.8
+        continue-on-error: true
+        with:
+          name: grokbuild-snapshot-state
+          path: artifacts/ops-events/
+
+      - name: Layer 2 — Grok Build dashboard snapshot (delta-only, polled)
+        env:
+          REPO: ${{ github.repository }}
+          INCLUDED: ${{ inputs.included_usage_pct }}
+          BALANCE: ${{ inputs.credit_grant_balance_usd }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/ops-events
+          ARGS=(--repo "$REPO" --no-kafka)
+          if [[ -n "${INCLUDED:-}" ]]; then
+            ARGS+=(--included-usage-pct "$INCLUDED")
+          fi
+          if [[ -n "${BALANCE:-}" ]]; then
+            ARGS+=(--credit-grant-balance-usd "$BALANCE")
+          fi
+          # Scheduled runs without inputs emit nothing unless dashboard file exists.
+          python3 tools/ops_events/billing_layer2.py "${ARGS[@]}"
+
+      - name: Layer 3 — Confluent Costs API + Metrics proxy (polled; up to 72h Costs lag)
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_layer3 }}
+        env:
+          REPO: ${{ github.repository }}
+          CONFLUENT_CLOUD_API_KEY: ${{ secrets.CONFLUENT_CLOUD_API_KEY }}
+          CONFLUENT_CLOUD_API_SECRET: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
+          LEDGER: ${{ inputs.ledger_remaining_usd || '400' }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/ops-events
+          # Parse ledger remaining from BUDGET.md when possible.
+          REMAINING="$(python3 - <<'PY'
+          import re, pathlib, os
+          text = pathlib.Path("BUDGET.md").read_text(encoding="utf-8")
+          rows = re.findall(r"^\|\s*\d{4}-\d{2}-\d{2}\s*\|.*\|\s*([-+]?\d+(?:\.\d+)?)\s*\|?\s*$", text, flags=re.M)
+          print(rows[-1] if rows else os.environ.get("LEDGER", "400"))
+          PY
+          )"
+          python3 tools/ops_events/billing_layer3.py \
+            --repo "$REPO" \
+            --ledger-remaining-usd "$REMAINING" \
+            --no-kafka
+
+      - name: Upload ops-events + Layer 2 state
+        if: always()
+        uses: actions/upload-artifact@v4.6.0
+        with:
+          name: ops-events-billing-${{ github.run_id }}
+          path: artifacts/ops-events/
+          if-no-files-found: warn
+
+      - name: Persist Layer 2 state artifact name
+        if: always() && hashFiles('artifacts/ops-events/grokbuild-snapshot-state.json') != ''
+        uses: actions/upload-artifact@v4.6.0
+        with:
+          name: grokbuild-snapshot-state
+          path: artifacts/ops-events/grokbuild-snapshot-state.json
+          overwrite: true
+          if-no-files-found: warn

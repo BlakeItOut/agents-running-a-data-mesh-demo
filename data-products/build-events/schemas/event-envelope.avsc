@@ -1,0 +1,96 @@
+{
+  "type": "record",
+  "name": "OpsEvent",
+  "namespace": "detroit.transit.ops",
+  "doc": "Avro-ready envelope for detroit.transit.ops.events. Mirrors event-envelope.schema.json. Avro enums cannot contain dots; map github.pr.opened ↔ github_pr_opened at the serde boundary.",
+  "fields": [
+    {
+      "name": "event_id",
+      "type": "string",
+      "doc": "Unique id for this event instance."
+    },
+    {
+      "name": "type",
+      "type": {
+        "type": "enum",
+        "name": "OpsEventType",
+        "symbols": [
+          "github_pr_opened",
+          "github_pr_merged",
+          "github_pr_closed",
+          "github_gate_passed",
+          "github_gate_failed",
+          "github_revert_opened",
+          "github_revert_merged",
+          "github_main_went_red",
+          "github_main_went_green",
+          "billing_grokbuild_cycle_usage",
+          "billing_grokbuild_usage_snapshot",
+          "billing_confluent_spend_snapshot",
+          "billing_budget_spent",
+          "billing_budget_threshold_crossed",
+          "billing_runrate",
+          "billing_runrate_below_target",
+          "billing_operating_overrun",
+          "billing_build_envelope_exhausted",
+          "dataquality_feed_checked",
+          "dataquality_contract_validation_failed",
+          "dataquality_topic_freshness_breached",
+          "dataquality_billing_drift_detected",
+          "agent_cycle_started",
+          "agent_cycle_completed",
+          "agent_cycle_escalated",
+          "infra_terraform_planned",
+          "infra_terraform_applied",
+          "infra_key_created",
+          "infra_key_deleted",
+          "infra_key_orphan_detected"
+        ]
+      }
+    },
+    {
+      "name": "family",
+      "type": {
+        "type": "enum",
+        "name": "OpsEventFamily",
+        "symbols": ["github", "billing", "dataquality", "agent", "infra"]
+      }
+    },
+    {
+      "name": "occurred_at",
+      "type": "string",
+      "doc": "RFC 3339 UTC timestamp string."
+    },
+    {
+      "name": "repo",
+      "type": "string",
+      "doc": "GitHub repository full name (owner/name)."
+    },
+    {
+      "name": "pr_number",
+      "type": ["null", "int"],
+      "default": null,
+      "doc": "PR number when PR-scoped; null otherwise."
+    },
+    {
+      "name": "actor",
+      "type": "string",
+      "doc": "GitHub login, agent id, or system actor."
+    },
+    {
+      "name": "source",
+      "type": "string",
+      "doc": "Emitter id."
+    },
+    {
+      "name": "topic",
+      "type": "string",
+      "doc": "Canonical topic detroit.transit.ops.events."
+    },
+    {
+      "name": "payload",
+      "type": "string",
+      "doc": "Type-specific payload as a UTF-8 JSON object string (no secrets)."
+    }
+  ]
+}

@@ -1,0 +1,119 @@
+# Emit dataquality.* from feed checks / ODPS validation (edge poller → events).
+# Feed gardener wakes on two consecutive feed.checked failures (GARDENING.md).
+name: ops-events-dataquality
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Poll to mint events during build hours — gardeners act on events, not this cron.
+    - cron: "*/20 15-23,0-4 * * 5-0"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  feed-and-contracts:
+    name: feed-and-contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - name: Set up Python
+        uses: actions/setup-python@v5.3.0
+        with:
+          python-version: "3.12"
+
+      - name: Install verify deps
+        run: python3 -m pip install --quiet -r tools/verify/requirements.txt
+
+      - name: Check DDOT feeds + emit dataquality.feed.checked
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/ops-events
+          STATE=artifacts/ops-events/feed-check-state.json
+          python3 <<'PY'
+          import json, os, subprocess, sys
+          from pathlib import Path
+          sys.path.insert(0, ".github/scripts")
+          import ops_events as oe
+
+          feeds = {
+              "ddot.vehicles": "https://www.myddotbus.com/gtfsrt/vehicles",
+              "ddot.trips": "https://www.myddotbus.com/gtfsrt/trips",
+              "ddot.alerts": "https://www.myddotbus.com/gtfsrt/alerts",
+          }
+          state_path = Path("artifacts/ops-events/feed-check-state.json")
+          prev = {}
+          if state_path.exists():
+              try:
+                  prev = json.loads(state_path.read_text(encoding="utf-8"))
+              except json.JSONDecodeError:
+                  prev = {}
+          log = Path("artifacts/ops-events/ops-events.jsonl")
+          new_state = dict(prev)
+          for feed_id, url in feeds.items():
+              cp = subprocess.run(
+                  ["curl", "-sS", "-L", "-o", "/dev/null", "-w", "%{http_code}",
+                   "--connect-timeout", "10", "--max-time", "30", url],
+                  capture_output=True, text=True,
+              )
+              code = (cp.stdout or "").strip()
+              live = code.startswith("2")
+              verdict = "pass" if live else "fail"
+              consecutive = int(prev.get(feed_id, {}).get("consecutive_failures") or 0)
+              consecutive = 0 if live else consecutive + 1
+              ev = oe.make_event(
+                  "dataquality.feed.checked",
+                  repo=os.environ["REPO"],
+                  actor="ops-events-dataquality",
+                  source="ops-events-dataquality",
+                  payload={
+                      "feed_id": feed_id,
+                      "liveness": "live" if live else "down",
+                      "freshness": "unknown",
+                      "verdict": verdict,
+                      "consecutive_failures": consecutive or 1,
+                      "evidence_url": url,
+                      "gardener": "feed",
+                      "http_status": code,
+                  },
+                  event_id=f"feed-checked-{feed_id}-{oe.utc_now_iso()}",
+              )
+              oe.append_event_jsonl(log, ev)
+              print(oe.event_json_line(ev))
+              new_state[feed_id] = {"consecutive_failures": consecutive, "last_verdict": verdict}
+          state_path.write_text(json.dumps(new_state, indent=2) + "\n", encoding="utf-8")
+          PY
+
+      - name: ODPS/ODCS validate + emit contract.validation_failed on fail
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/ops-events
+          set +e
+          tools/verify/check_odps_odcs.sh
+          RC=$?
+          set -e
+          if [[ "$RC" -ne 0 ]]; then
+            python3 tools/ops_events/emit.py \
+              --type dataquality.contract.validation_failed \
+              --repo "$REPO" \
+              --actor ops-events-dataquality \
+              --source ops-events-dataquality \
+              --no-kafka \
+              --payload '{"verdict":"fail","gardener":"contract"}'
+          fi
+          # Do not fail the workflow solely to keep emitting; gardeners act on events.
+          exit 0
+
+      - uses: actions/upload-artifact@v4.6.0
+        if: always()
+        with:
+          name: ops-events-dataquality-${{ github.run_id }}
+          path: artifacts/ops-events/
+          if-no-files-found: warn

@@ -6,6 +6,8 @@ They **report, groom, and flag**. They never merge feature code. They never dele
 
 Builders take [BACKLOG.md](BACKLOG.md) units per [CYCLES.md](CYCLES.md). Gardeners run the cycles below on the **event stream**, write findings into a sweep note, and land **BACKLOG** items for anything that needs a builder or a Blake decision.
 
+Gardeners wake when an ops event in their family says something needs action — they do not poll clocks or refresh dashboards. Ops events live on `detroit.transit.ops.events` ([data-products/build-events/](data-products/build-events/); design: [events/DESIGN.md](events/DESIGN.md)). Automatic launch is **disabled by default** (`CYCLE_DISPATCH_ENABLED` / `GARDENER_DISPATCH_ENABLED` must both be opted in).
+
 ## Compressed-runway doctrine
 
 The submission runway is on the order of **~36 hours**. The Confluent envelope is **deliberately being burned** on the critical path ([BUDGET.md](BUDGET.md)). Therefore:
@@ -19,7 +21,7 @@ The submission runway is on the order of **~36 hours**. The Confluent envelope i
 | Gardeners poll public feeds themselves | Gardeners **consume `dataquality.*`** from the events backbone |
 | Wait for the next scheduled cycle | **Blunt force:** when in doubt, **run the check again** |
 
-Gardeners' **primary tool is the event stream** (ops/events backbone — sibling PR [#76](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/76)). **Event type vocabulary defers to that backbone** (`dataquality.*`, `billing.*`, `github.gate.*`, `agent.cycle.*`, topic `detroit.transit.ops.events`). This file keeps the seven compressed-runway **cycles**; where a cycle names the same concern as a #76 gardener role, use #76's wake/escalate event types. Until the backbone is live on `main`, record those names when running manually so wiring is mechanical later.
+Gardeners' **primary tool is the event stream** (ops/events backbone from [#76](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/76)). **Event type vocabulary is authoritative from that backbone** (`dataquality.*`, `billing.*`, `github.gate.*`, `agent.cycle.*`, topic `detroit.transit.ops.events`). This file keeps the seven compressed-runway **cycles**; where a cycle names the same concern as a #76 gardener role, use the wake/escalate event types in the gardener map below.
 
 ## Hard rules
 
@@ -33,6 +35,29 @@ Gardeners' **primary tool is the event stream** (ops/events backbone — sibling
 | Compress, don't erase | CYCLELOG consolidation shortens or summarizes bookkeeping; historical rows stay. |
 | Blunt force | Prefer a redundant check over waiting. Re-fire the cycle on suspicion; do not sit on the next tick. |
 
+## Gardener ↔ event map
+
+Authoritative wake/escalate vocabulary from the ops event backbone (#76). Compressed-runway cycles below implement the same families.
+
+| Gardener | Wakes on | Action | Escalate when |
+| --- | --- | --- | --- |
+| **feed** | `dataquality.feed.checked` with `verdict=fail` **twice consecutively** for the same `feed_id`; also `dataquality.topic.freshness_breached` | Diagnose DDOT/Open311/topic freshness; open fixer PR or mark feed degraded in contract limitations | Third consecutive failure or irreversible feed retirement judgment |
+| **budget** | `billing.budget.threshold_crossed`; `billing.runrate`; `billing.operating_overrun`; `dataquality.billing_drift_detected`; L1/L2/L3 | Update BUDGET.md Run Rate / two-envelope actuals; protect operating reserve; Confluent threshold handling | threshold_crossed; operating_overrun; 100% Confluent stop; material drift |
+| **fleet** | `billing.runrate_below_target` (build variance < 0 twice); `billing.build_envelope_exhausted`; `agent.cycle.completed` with backlog remaining; `billing.runrate` | Launch next BACKLOG item against **build envelope**; below-target → launch more build agents; exhausted → completion (hold build; operating continues for Sunday) | Human only if irreversible / out-of-policy |
+| **gate-fixer** | `github.gate.failed`; `github.main.went_red`; `github.revert.opened` / `github.revert.merged` (and short-name aliases from [REVERTS.md](REVERTS.md)) | Fix the failing unit / main; coordinate with automated revert path on red main (never force-push) | Same unit fails gate twice → `agent.cycle.escalated` (human queue) |
+| **infra** | `infra.key.orphan_detected`; `infra.terraform.planned` / `applied` anomalies; key create/delete audit | Reconcile declared↔actual; rotate/delete orphans within policy | Destroy / out-of-scaffold / >$80 single action |
+| **contract** | `dataquality.contract.validation_failed` | Fix ODPS/ODCS or emitters so Bitol validation passes | Schema dispute needing human product judgment |
+| **builder-next** | `github.pr.merged` / `agent.cycle.completed` with next BACKLOG named; `agent.cycle.started` via `cycle-ready` | Spawn next builder cycle (CYCLES.md) | N/A — escalation gardener owns human queue |
+| **escalation** | `agent.cycle.escalated` (incl. `reason=revert_rate_budget`); `billing.budget.threshold_crossed` | Open/assign GitHub issue to @BlakeItOut; **no further agent cycling** on that unit; on revert-rate breach ensure auto-merge stays paused per [STEERING.md](STEERING.md) / [REVERTS.md](REVERTS.md) | This *is* the human interface |
+
+### Failure counting (feeds)
+
+`dataquality.feed.checked` payloads carry `feed_id`, `liveness`, `freshness`, `verdict`, and `consecutive_failures`. The feed gardener wakes only when `consecutive_failures >= 2` (or on `topic.freshness_breached`). A single blip is an event — not a wake.
+
+### Cron is for emitting, not deciding
+
+Periodic workflows (billing snapshot, feed check) may run on a schedule **only** to *emit* snapshot/check events. Deciding to act is the gardener's job upon consuming those events (once dispatch is enabled). Until then, humans/agents read the JSONL artifacts and labels. Compressed-runway schedule ticks below remain as blunt-force catch nets during the ~36h build.
+
 ## Event model
 
 ### Families gardeners consume
@@ -41,12 +66,13 @@ Gardeners' **primary tool is the event stream** (ops/events backbone — sibling
 | --- | --- | --- |
 | `github.pr.*` | forge | PR opened / updated / idle / merged / checks |
 | `github.push.*` | forge | Pushes to `main` or PR heads |
-| `schedule.gardening.*` | schedule | Compressed timers (hourly / 30m) during the build window |
-| `dataquality.*` | backbone | Authoritative types from #76: `dataquality.feed.checked`, `dataquality.topic.freshness_breached`, `dataquality.contract.validation_failed`, `dataquality.billing_drift_detected` — **not** gardener-owned HTTP polls |
-| `billing.*` | backbone | #76 budget gardener: `billing.budget.threshold_crossed`, `billing.runrate`, `billing.operating_overrun`, … |
+| `schedule.gardening.*` | schedule | Compressed timers (hourly / 30m) during the build window — catch nets only |
+| `dataquality.*` | backbone | Authoritative: `dataquality.feed.checked`, `dataquality.topic.freshness_breached`, `dataquality.contract.validation_failed`, `dataquality.billing_drift_detected` — **not** gardener-owned HTTP polls |
+| `billing.*` | backbone | `billing.budget.threshold_crossed`, `billing.runrate`, `billing.operating_overrun`, … |
 | `product.*` | mesh | ODPS/ODCS paths changed; maturity claimed or raised |
-| `github.gate.*` / `github.main.*` | verify | #76: `github.gate.failed`, `github.main.went_red` |
-| `agent.cycle.*` | cycles | #76 / build-events: `agent.cycle.completed`, `agent.cycle.escalated`, … |
+| `github.gate.*` / `github.main.*` | verify | `github.gate.failed`, `github.main.went_red` |
+| `agent.cycle.*` | cycles | `agent.cycle.completed`, `agent.cycle.escalated`, … |
+| `infra.*` | backbone | `infra.key.orphan_detected`, `infra.terraform.planned` / `applied` |
 | `manual.gardening.*` | manual | Blake or agent invokes a sweep |
 
 ### Families gardeners emit
@@ -125,12 +151,12 @@ Every cycle table includes **Trigger family**, **Emits**, and **Escalation**.
 
 | | |
 | --- | --- |
-| **Trigger family** | `dataquality.*` from the **events backbone** (#76 **feed** gardener vocabulary wins): wake on `dataquality.feed.checked` with `verdict=fail` **twice consecutively** for the same `feed_id`, and on `dataquality.topic.freshness_breached`. Gardeners **do not** own standing HTTP polls of DDOT/Open311 as the primary loop. Blunt force: if the backbone is silent while the cluster should be live, emit escalation and optionally run one diagnostic check — then return to events. |
+| **Trigger family** | `dataquality.*` from the **events backbone** (**feed** gardener vocabulary wins): wake on `dataquality.feed.checked` with `verdict=fail` **twice consecutively** for the same `feed_id`, and on `dataquality.topic.freshness_breached`. Gardeners **do not** own standing HTTP polls of DDOT/Open311 as the primary loop. Blunt force: if the backbone is silent while the cluster should be live, emit escalation and optionally run one diagnostic check — then return to events. |
 | **Scope** | Freshness of DDOT / Open311 (and producer/topic freshness) **as reported by** those `dataquality.*` events; map `feed_id` / topic attributes to workflows |
-| **SLO** | Defined by backbone producers (#76 failure counting: single blip is an event, not a wake; act at `consecutive_failures >= 2`) |
+| **SLO** | Defined by backbone producers (failure counting: single blip is an event, not a wake; act at `consecutive_failures >= 2`) |
 | **Output** | Freshness table sourced from events; backlog for dead producers, missing civic topics, or sustained feed/topic breaches |
 | **Emits** | `gardening.findings.feed_freshness`; `gardening.backlog.added` on sustained stale/missing |
-| **Escalation** | `gardening.escalate.feed_stale` — aligns with #76 feed escalate: **third consecutive** failure or irreversible feed retirement judgment; also **backbone silence** during the build window |
+| **Escalation** | `gardening.escalate.feed_stale` — aligns with feed escalate: **third consecutive** failure or irreversible feed retirement judgment; also **backbone silence** during the build window |
 | **Verify** | Event ids + payloads (`feed_id`, `verdict`, `consecutive_failures`) (+ optional single diagnostic `tools/verify/check_ddot_feeds.sh` only under blunt force / silence) |
 
 ### 7. Dead-surface cleanup
@@ -154,7 +180,7 @@ Every cycle table includes **Trigger family**, **Emits**, and **Escalation**.
 | `schedule.gardening.hourly` | every **hour** during the build | Doc-drift + backlog grooming (+ dead-surface catch net, CYCLELOG roll-up) |
 | `manual.gardening.sweep` | on demand | Full or single-cycle blunt-force pass |
 
-Day-scale schedules (`daily`, `4h`) are **retired** for this runway.
+Day-scale schedules (`daily`, `4h`) are **retired** for this runway. Cron ticks **emit** catch-net signals; deciding to act remains event-driven per the gardener map.
 
 ---
 
@@ -169,6 +195,10 @@ Day-scale schedules (`daily`, `4h`) are **retired** for this runway.
 
 ## References
 
+- Envelope + producers: [data-products/build-events/](data-products/build-events/)
+- Dispatcher design: [events/DESIGN.md](events/DESIGN.md)
+- Revert-rate budget + auto-revert ledger: [REVERTS.md](REVERTS.md)
+- Budget 80% line + token run rate: [BUDGET.md](BUDGET.md)
 - Builder loop: [CYCLES.md](CYCLES.md)
 - Ordered work: [BACKLOG.md](BACKLOG.md)
 - Mission: [STEERING.md](STEERING.md)

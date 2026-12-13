@@ -9,4 +9,8 @@ Observability signals (traces, metrics, structured logs) as a Bitol data product
 
 See [OBSERVABILITY.md](../../OBSERVABILITY.md) for emitters, the signal model, and backend env vars.
 
-**TODO:** Align the event envelope with `data-products/build-events/` when that product exists on `main`.
+**Prove it works:** use the project verification skill [`.cursor/skills/verify-mesh-telemetry/`](../../.cursor/skills/verify-mesh-telemetry/SKILL.md) (ODPS/ODCS gate, live JSONL emit, emitter unit tests). Committed YAML alone is not proof.
+
+**Envelope alignment:** Ops control-plane events are
+[`data-products/build-events/`](../build-events/) (`detroit.transit.ops.events`).
+Shared id/time/source mapping is noted in [OBSERVABILITY.md](../../OBSERVABILITY.md).
