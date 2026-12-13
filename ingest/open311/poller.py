@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
@@ -30,6 +31,56 @@ def _envelope(record: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+@dataclass
+class PollBatch:
+    checkpoint: PollerState
+    records: list[dict[str, Any]]
+    stats: dict[str, int]
+
+    @classmethod
+    def prepare(
+        cls,
+        raw_requests: list[dict[str, Any]],
+        state: PollerState,
+        *,
+        agency_id: str,
+        ingested_at: str,
+    ) -> PollBatch:
+        checkpoint = state.stage()
+        checkpoint.last_poll_at = ingested_at
+        stats = {"fetched": len(raw_requests), "created": 0, "updated": 0, "skipped": 0}
+        records: list[dict[str, Any]] = []
+        ordered = sorted(
+            raw_requests,
+            key=lambda item: str(item.get("updated_datetime") or item.get("requested_datetime") or ""),
+        )
+        for raw in ordered:
+            request_id = raw.get("service_request_id")
+            if request_id is None:
+                stats["skipped"] += 1
+                logger.warning("skipping Open311 request without service_request_id")
+                continue
+            event_type = checkpoint.event_type(str(request_id))
+            record = normalize_request(
+                raw, agency_id=agency_id, event_type=event_type, ingested_at=ingested_at
+            )
+            updated_at = record["updated_datetime"]
+            if not checkpoint.should_emit(record["service_request_id"], updated_at):
+                stats["skipped"] += 1
+                continue
+            records.append(record)
+            checkpoint.mark_emitted(record["service_request_id"], updated_at)
+            stats[event_type] += 1
+        return cls(checkpoint, records, stats)
+
+    def deliver(self, state: PollerState, sink: RecordSink) -> dict[str, int]:
+        for record in self.records:
+            sink.emit(_envelope(record))
+        sink.flush()
+        state.commit(self.checkpoint)
+        return self.stats
+
+
 class Open311Poller:
     def __init__(
         self,
@@ -47,6 +98,7 @@ class Open311Poller:
         self.agency_id = agency_id
         self.status = status
         self.max_pages = max_pages
+        self._pending: PollBatch | None = None
 
     def poll_once(self) -> dict[str, int]:
         """Fetch, dedupe, emit, and persist state. Returns emit counters."""
@@ -58,93 +110,48 @@ class Open311Poller:
         with tracer.start_as_current_span("open311.poll_cycle") as span:
             span.set_attribute("agency_id", self.agency_id)
             span.set_attribute("feed", FEED_REQUESTS)
-            updated_after = self.state.last_seen_updated_at
-            raw_requests = self.client.fetch_all_pages(
-                updated_after=updated_after,
-                status=self.status,
-                max_pages=self.max_pages,
-            )
-
-            created = 0
-            updated = 0
-            skipped = 0
-            ingested_at = _utcnow_iso()
-
-            # Process oldest-first so last_seen advances monotonically within a cycle.
-            ordered = sorted(
-                raw_requests,
-                key=lambda item: str(
-                    item.get("updated_datetime") or item.get("requested_datetime") or ""
-                ),
-            )
-
-            for raw in ordered:
-                request_id = raw.get("service_request_id")
-                if request_id is None:
-                    skipped += 1
-                    logger.warning("skipping request without service_request_id: %s", raw)
-                    continue
-
-                updated_datetime = raw.get("updated_datetime")
-                updated_stamp = str(updated_datetime) if updated_datetime is not None else None
-                if not self.state.should_emit(str(request_id), updated_stamp):
-                    skipped += 1
-                    continue
-
-                event_type = self.state.event_type(str(request_id))
-                record = normalize_request(
-                    raw,
-                    agency_id=self.agency_id,
-                    event_type=event_type,
-                    ingested_at=ingested_at,
+            if self._pending is None:
+                # Detroit ignores updated_after; dedupe the bounded scan locally.
+                raw_requests = self.client.fetch_all_pages(
+                    status=self.status,
+                    max_pages=self.max_pages,
                 )
-                self.sink.emit(_envelope(record))
-                self.state.mark_emitted(str(request_id), updated_stamp)
-                if event_type == "created":
-                    created += 1
-                else:
-                    updated += 1
+                self._pending = PollBatch.prepare(
+                    raw_requests,
+                    self.state,
+                    agency_id=self.agency_id,
+                    ingested_at=_utcnow_iso(),
+                )
 
-            self.sink.flush()
-            self.state.last_poll_at = ingested_at
-            self.state.save()
+            stats = self._pending.deliver(self.state, self.sink)
+            self._pending = None
 
-            emitted = created + updated
+            emitted = stats["created"] + stats["updated"]
             emitted_metric.add(
                 emitted,
                 {"feed": FEED_REQUESTS, "agency_id": self.agency_id},
             )
-            span.set_attribute("fetched", len(raw_requests))
-            span.set_attribute("created", created)
-            span.set_attribute("updated", updated)
-            span.set_attribute("skipped", skipped)
+            for name, count in stats.items():
+                span.set_attribute(name, count)
             span.set_attribute("records_emitted", emitted)
 
             logger.info(
-                "Open311 poll complete: fetched=%s created=%s updated=%s skipped=%s updated_after=%s",
-                len(raw_requests),
-                created,
-                updated,
-                skipped,
-                updated_after,
+                "Open311 poll complete: fetched=%(fetched)s created=%(created)s "
+                "updated=%(updated)s skipped=%(skipped)s",
+                stats,
             )
-            return {
-                "fetched": len(raw_requests),
-                "created": created,
-                "updated": updated,
-                "skipped": skipped,
-            }
+            return stats
 
     def run(self, *, interval_seconds: float, once: bool = False) -> None:
-        self.state.load()
         try:
+            self.state.load()
             while True:
                 try:
                     self.poll_once()
                 except Exception:
-                    logger.exception("Open311 poll cycle failed; will retry after interval")
                     if once:
                         raise
+                    logger.exception("Open311 poll cycle failed; will retry after interval")
                 if once:
                     return
                 time.sleep(interval_seconds)
@@ -160,44 +167,11 @@ def process_requests(
     agency_id: str = "507",
     ingested_at: str | None = None,
 ) -> dict[str, int]:
-    """Pure helper used by unit tests: normalize/dedupe/emit without HTTP."""
-    created = 0
-    updated = 0
-    skipped = 0
-    stamp = ingested_at or _utcnow_iso()
-    ordered = sorted(
+    """Run the same batch pipeline without an HTTP fetch."""
+    batch = PollBatch.prepare(
         raw_requests,
-        key=lambda item: str(item.get("updated_datetime") or item.get("requested_datetime") or ""),
+        state,
+        agency_id=agency_id,
+        ingested_at=ingested_at or _utcnow_iso(),
     )
-    for raw in ordered:
-        request_id = raw.get("service_request_id")
-        if request_id is None:
-            skipped += 1
-            continue
-        updated_datetime = raw.get("updated_datetime")
-        updated_stamp = str(updated_datetime) if updated_datetime is not None else None
-        if not state.should_emit(str(request_id), updated_stamp):
-            skipped += 1
-            continue
-        event_type = state.event_type(str(request_id))
-        record = normalize_request(
-            raw,
-            agency_id=agency_id,
-            event_type=event_type,
-            ingested_at=stamp,
-        )
-        sink.emit(_envelope(record))
-        state.mark_emitted(str(request_id), updated_stamp)
-        if event_type == "created":
-            created += 1
-        else:
-            updated += 1
-    sink.flush()
-    state.last_poll_at = stamp
-    state.save()
-    return {
-        "fetched": len(raw_requests),
-        "created": created,
-        "updated": updated,
-        "skipped": skipped,
-    }
+    return batch.deliver(state, sink)

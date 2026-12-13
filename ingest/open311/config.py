@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import argparse
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .topics import AGENCY_ID, DEFAULT_BASE_URL
 
 
 DEFAULT_INTERVAL_SECONDS = 60.0
 DEFAULT_STATE_PATH = "data/open311/state.json"
+DEFAULT_KAFKA_STATE_PATH = "data/open311/kafka-state.json"
 DEFAULT_OUTPUT_DIR = "out"
 DEFAULT_SINK = "file"
 DEFAULT_PAGE_SIZE = 100
@@ -32,6 +33,8 @@ class Config:
     max_pages: int = 20
     once: bool = False
     status: str | None = None
+    verify_kafka: bool = False
+    kafka_client_config: dict[str, str] | None = field(default=None, repr=False)
 
 
 def _env(name: str, default: str | None = None) -> str | None:
@@ -41,10 +44,45 @@ def _env(name: str, default: str | None = None) -> str | None:
     return value
 
 
+def _kafka_client_config() -> dict[str, str]:
+    bootstrap = (
+        (_env("KAFKA_BOOTSTRAP_ENDPOINT") or "").strip()
+        or (_env("KAFKA_BOOTSTRAP_SERVERS") or "").strip()
+        or (_env("BOOTSTRAP_SERVERS") or "").strip()
+    )
+    if not bootstrap:
+        raise ValueError("Kafka sink requires KAFKA_BOOTSTRAP_ENDPOINT or KAFKA_BOOTSTRAP_SERVERS")
+    key = (_env("KAFKA_API_KEY") or "").strip()
+    secret = (_env("KAFKA_API_SECRET") or "").strip()
+    if bool(key) != bool(secret):
+        raise ValueError("KAFKA_API_KEY and KAFKA_API_SECRET are required together")
+
+    secured = bool(key)
+    protocol = "SASL_SSL" if secured else "PLAINTEXT"
+    servers = []
+    for server in bootstrap.split(","):
+        server = server.strip()
+        if "://" in server:
+            scheme, server = server.split("://", 1)
+            if scheme.upper() != protocol:
+                raise ValueError("Kafka bootstrap scheme does not match the Kafka credentials")
+        if not server:
+            raise ValueError("Kafka bootstrap servers must not be empty")
+        host = server.rsplit(":", 1)[0].lower().rstrip(".")
+        if not secured and host.endswith(".confluent.cloud"):
+            raise ValueError("Confluent Cloud requires KAFKA_API_KEY and KAFKA_API_SECRET")
+        servers.append(server)
+
+    config = {"bootstrap.servers": ",".join(servers), "security.protocol": protocol}
+    if secured:
+        config.update({"sasl.mechanism": "PLAIN", "sasl.username": key, "sasl.password": secret})
+    return config
+
+
 def load_config(argv: list[str] | None = None) -> Config:
     parser = argparse.ArgumentParser(
         prog="python -m ingest.open311",
-        description="Poll Improve Detroit / SeeClickFix Open311 and emit normalized JSONL.",
+        description="Poll Improve Detroit / SeeClickFix Open311 and emit normalized records.",
     )
     parser.add_argument(
         "--base-url",
@@ -64,12 +102,12 @@ def load_config(argv: list[str] | None = None) -> Config:
     )
     parser.add_argument(
         "--state-path",
-        default=_env("OPEN311_STATE_PATH", DEFAULT_STATE_PATH),
-        help=f"Path to persistent state file (default: {DEFAULT_STATE_PATH})",
+        help=f"Checkpoint path (file/stdout default: {DEFAULT_STATE_PATH}; "
+        f"Kafka default: {DEFAULT_KAFKA_STATE_PATH})",
     )
     parser.add_argument(
         "--sink",
-        choices=("file", "stdout"),
+        choices=("file", "stdout", "kafka"),
         default=_env("OPEN311_SINK", DEFAULT_SINK),
         help=f"Output sink (default: {DEFAULT_SINK})",
     )
@@ -112,12 +150,31 @@ def load_config(argv: list[str] | None = None) -> Config:
         action="store_true",
         help="Run a single poll cycle and exit",
     )
+    parser.add_argument(
+        "--verify-kafka",
+        action="store_true",
+        help="Read back this batch's exact Kafka records (requires --once --sink kafka)",
+    )
     args = parser.parse_args(argv)
+    if args.sink not in ("file", "stdout", "kafka"):
+        parser.error("OPEN311_SINK must be file, stdout, or kafka")
+    if args.verify_kafka and (args.sink != "kafka" or not args.once):
+        parser.error("--verify-kafka requires --once --sink kafka")
+    kafka_config = None
+    if args.sink == "kafka":
+        try:
+            kafka_config = _kafka_client_config()
+        except ValueError as exc:
+            parser.error(str(exc))
+        default_state = _env("OPEN311_KAFKA_STATE_PATH", DEFAULT_KAFKA_STATE_PATH)
+    else:
+        default_state = _env("OPEN311_STATE_PATH", DEFAULT_STATE_PATH)
+
     return Config(
         base_url=args.base_url,
         agency_id=args.agency_id,
         interval_seconds=args.interval_seconds,
-        state_path=args.state_path,
+        state_path=args.state_path or default_state,
         sink=args.sink,
         output_dir=args.output_dir,
         page_size=args.page_size,
@@ -126,4 +183,6 @@ def load_config(argv: list[str] | None = None) -> Config:
         max_pages=args.max_pages,
         once=args.once,
         status=args.status,
+        verify_kafka=args.verify_kafka,
+        kafka_client_config=kafka_config,
     )
