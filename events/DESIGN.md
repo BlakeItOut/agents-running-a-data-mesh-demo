@@ -51,7 +51,8 @@ Canonical topic: **`detroit.transit.ops.events`**
 | `billing.operating_overrun` | budget + escalation | Operating burn ahead of protected reserve |
 | `billing.build_envelope_exhausted` | fleet | Completion signal near deadline (not an alarm) |
 | `dataquality.feed.checked` (fail ×2) | feed | `ops-events-dataquality.yml` |
-| `dataquality.contract.validation_failed` | contract | `ops-events-dataquality.yml` |
+| `dataquality.contract.validation_failed` | contract | `ops-events-dataquality.yml`, [Detroit runtime assertions](../tools/data_quality/) |
+| `dataquality.topic.freshness_breached` | feed | [Detroit runtime assertions](../tools/data_quality/) |
 | `infra.terraform.*` / `infra.key.*` | infra | `ops-events-infra.yml` |
 
 ## Launch mechanisms (enable later)

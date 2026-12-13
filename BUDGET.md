@@ -180,5 +180,6 @@ After submission evidence is captured (lineage screenshot, connector list, Flink
 | date | backlog item | plan line | action | amount USD | remaining |
 | --- | --- | --- | --- | ---: | ---: |
 | 2026-12-12 | — | — | opening balance (account credit) | 0 | 400 |
+| 2026-12-13 | Detroit runtime state assertions | B1 / A2 | Bounded SQL verification on the existing pool, then Kafka CEL fallback. Failed statements removed; no additional standing Flink work. | B1 ≤0.20 estimated at plan rate; A2 usage pending | pending actuals |
 | 2026-12-13 | BACKLOG Streaming Agent | B2 | Statements running on `amazon.nova-micro` (1-minute route windows + alert rows). No Costs API amount yet. Stop with the three deletes in `flink/agents/README.md` if the statement is left up past the proof. | 0 | 400 |
 | 2026-12-13 | D Lightning Table | B3 | Enable RTCE on `detroit.transit.enriched.vehicle_positions` (phase ACTIVE). Metered CCU; estimate ~1 CCU × ~18 h × $0.105 ≈ $2 through submission. Earlier A1/B1 cluster-hour actuals are still unlogged (open budget item). | 2 | 398 |
