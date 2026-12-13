@@ -43,6 +43,31 @@ python3 tools/ops_events/billing_layer1.py \
   --role builder   # → cost_class=build; use gardener/verifier/submission for operating
 ```
 
+Cycle completion (dispatcher or gardener) emits `agent.cycle.started`,
+`agent.cycle.completed`, `billing.grokbuild.cycle_usage`, and `billing.runrate`
+in one call. The dispatcher script calls the same function at the end of a
+cycle when `BILLING_TOKENS_IN`, `BILLING_TOKENS_OUT`, and `BILLING_MODEL` are
+set. Missing counts emit nothing (no zero-token heartbeat). The dispatcher
+workflow file is not the emitter.
+
+```bash
+python3 tools/ops_events/billing_cycle.py complete \
+  --caller dispatcher --role builder \
+  --tokens-in 1200 --tokens-out 400 --model grok-4.7 --no-kafka
+
+python3 tools/ops_events/billing_cycle.py complete \
+  --caller gardener --role gardener \
+  --tokens-in 200 --tokens-out 50 --model grok-4.7 --no-kafka
+```
+
+Fixture dry-run (no Kafka, no dashboard API):
+
+```bash
+python3 tools/ops_events/billing_dry_run.py \
+  --fixture tools/ops_events/fixtures/billing-cycles.json \
+  --proof tools/ops_events/fixtures/dry-run-proof.jsonl
+```
+
 Also mirror tokens in the PR **Token accounting** block and CYCLELOG columns.
 
 ---

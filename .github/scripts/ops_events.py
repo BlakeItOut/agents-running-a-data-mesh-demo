@@ -572,36 +572,49 @@ def compute_runrate(
         if build["tokens_per_hour_rolling_1h"] > 0
         else build["tokens_per_hour_since_midnight_pt"]
     )
-    # Fleet governor targets the BUILD envelope path-to-zero.
+    # Top-level variance_pct stays the BUILD fleet signal (BILLING_SOURCES / dispatcher).
     variance_pct = _variance(build_actual, build_required) if hours_left > 0 else 0.0
 
     op_allowed = (operating_reserve / hours_left) if hours_left > 0 else 0.0
+    # Required operating rate spends the protected reserve by the deadline.
+    op_required = op_allowed
+    combined_actual = combined_1h if combined_1h > 0 else combined_mid
+    combined_required = (reservoir / hours_left) if hours_left > 0 else 0.0
+    if reservoir_known and hours_left > 0:
+        op_variance = _variance(op_rate, op_required)
+        combined_variance = _variance(combined_actual, combined_required)
+    else:
+        op_variance = 0.0
+        combined_variance = 0.0
     operating_overrun = bool(
         reservoir_known and hours_left > 0 and operating_reserve > 0 and op_rate > op_allowed
     )
     build_exhausted = bool(reservoir_known and build_envelope <= 0)
 
     return {
-        # Combined (backward-compatible top-level fields = total)
+        # Combined totals at the top level. variance_pct / required_tokens_per_hour are BUILD.
         "tokens_per_hour_rolling_1h": round(combined_1h, 4),
         "tokens_per_hour_since_midnight_pt": round(combined_mid, 4),
         "usd_per_hour": round(combined_usd, 6),
         "reservoir_remaining_tokens_est": round(reservoir, 2),
         "hours_to_deadline": round(hours_left, 4),
-        # Fleet targets build envelope
         "required_tokens_per_hour": round(build_required, 4),
         "variance_pct": round(variance_pct, 6),
-        # Per-class rates
+        "variance_scope": "build",
         "operating": {
             "tokens_per_hour_rolling_1h": round(op["tokens_per_hour_rolling_1h"], 4),
             "tokens_per_hour_since_midnight_pt": round(op["tokens_per_hour_since_midnight_pt"], 4),
+            "actual_tokens_per_hour": round(op_rate, 4),
             "usd_per_hour": round(op["usd_per_hour"], 6),
             "reservoir_remaining_tokens_est": round(operating_reserve, 2),
             "allowed_tokens_per_hour": round(op_allowed, 4),
+            "required_tokens_per_hour": round(op_required, 4),
+            "variance_pct": round(op_variance, 6),
         },
         "build": {
             "tokens_per_hour_rolling_1h": round(build["tokens_per_hour_rolling_1h"], 4),
             "tokens_per_hour_since_midnight_pt": round(build["tokens_per_hour_since_midnight_pt"], 4),
+            "actual_tokens_per_hour": round(build_actual, 4),
             "usd_per_hour": round(build["usd_per_hour"], 6),
             "reservoir_remaining_tokens_est": round(build_envelope, 2),
             "required_tokens_per_hour": round(build_required, 4),
@@ -610,8 +623,11 @@ def compute_runrate(
         "combined": {
             "tokens_per_hour_rolling_1h": round(combined_1h, 4),
             "tokens_per_hour_since_midnight_pt": round(combined_mid, 4),
+            "actual_tokens_per_hour": round(combined_actual, 4),
             "usd_per_hour": round(combined_usd, 6),
             "reservoir_remaining_tokens_est": round(reservoir, 2),
+            "required_tokens_per_hour": round(combined_required, 4),
+            "variance_pct": round(combined_variance, 6),
         },
         "operating_reserve_tokens": round(operating_reserve, 2),
         "build_envelope_tokens": round(build_envelope, 2),

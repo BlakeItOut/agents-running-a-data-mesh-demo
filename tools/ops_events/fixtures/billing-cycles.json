@@ -1,0 +1,48 @@
+{
+  "repo": "BlakeItOut/agents-running-a-data-mesh-demo",
+  "note": "Manufactured Grok Build usage. xAI has no billing API. Figures are fixtures, not a dashboard read.",
+  "steps": [
+    {
+      "op": "complete",
+      "caller": "gardener",
+      "role": "gardener",
+      "cycle_id": "gardener-1",
+      "actor": "gardener",
+      "backlog_item": "observe run rate",
+      "tokens_in": 200,
+      "tokens_out": 50,
+      "model": "grok-4.7",
+      "occurred_at": "2026-12-13T19:40:00.000Z"
+    },
+    {
+      "op": "snapshot",
+      "included_usage_pct": 40.0,
+      "credit_grant_balance_usd": 10.0,
+      "occurred_at": "2026-12-13T19:50:00.000Z"
+    },
+    {
+      "op": "complete",
+      "caller": "dispatcher",
+      "role": "builder",
+      "cycle_id": "builder-1",
+      "actor": "dispatcher",
+      "backlog_item": "build fleet cycle",
+      "tokens_in": 4000,
+      "tokens_out": 1000,
+      "model": "grok-4.7",
+      "occurred_at": "2026-12-13T19:52:00.000Z"
+    },
+    {
+      "op": "snapshot",
+      "included_usage_pct": 40.0,
+      "credit_grant_balance_usd": 10.0,
+      "occurred_at": "2026-12-13T19:55:00.000Z"
+    },
+    {
+      "op": "snapshot",
+      "included_usage_pct": 61.0,
+      "credit_grant_balance_usd": 0.01,
+      "occurred_at": "2026-12-13T19:58:00.000Z"
+    }
+  ]
+}
