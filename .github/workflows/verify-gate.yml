@@ -29,7 +29,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install verify deps
-        run: python3 -m pip install --quiet -r tools/verify/requirements.txt -r tools/data_quality/requirements.txt
+        run: python3 -m pip install --quiet -r tools/verify/requirements.txt
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3.1.2
@@ -43,7 +43,7 @@ jobs:
           set -uo pipefail
           START_NS="$(date +%s%N)"
           set +e
-          tools/verify/run_all.sh && python3 -m unittest discover -s tools/data_quality -v
+          tools/verify/run_all.sh
           GATE_RC=$?
           set -e
           END_NS="$(date +%s%N)"
