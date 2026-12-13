@@ -1,0 +1,95 @@
+# ODCS v3.2.0 for the DDOT service-alert input.
+
+apiVersion: v3.2.0
+kind: DataContract
+
+id: f4a5b6c7-d8e9-4f0a-8b1c-2d3e4f506172
+name: DDOT Service Alerts
+version: 0.1.0
+status: draft
+domain: transportation
+dataProduct: Detroit Transit Live
+tenant: streamhouse-builders-day
+
+description:
+  purpose: >
+    Contract for detroit.transit.service_alerts from
+    https://www.myddotbus.com/gtfsrt/alerts.
+  limitations: header and description are absent when the feed omits translated text.
+  usage: The alert agent reads header text from the typed view over this topic.
+
+servers:
+  - server: ddot-http
+    type: custom
+    environment: production
+    endpointUrl: https://www.myddotbus.com/gtfsrt/alerts
+    format: protobuf
+    description: Public GTFS-Realtime Alert feed.
+  - server: confluent-kafka
+    type: kafka
+    environment: builders-day
+    host: "${KAFKA_BOOTSTRAP}"
+    format: json
+    description: Topic detroit.transit.service_alerts.
+
+schema:
+  - name: DdotServiceAlert
+    physicalName: detroit.transit.service_alerts
+    logicalType: object
+    physicalType: topic
+    description: One normalized GTFS-Realtime alert.
+    properties:
+      - name: entity_id
+        logicalType: string
+        physicalType: string
+        required: true
+        description: GTFS-Realtime FeedEntity id.
+        classification: public
+      - name: agency_id
+        logicalType: string
+        physicalType: string
+        required: true
+        description: DDOT.
+        classification: public
+      - name: ingest_ts
+        logicalType: string
+        physicalType: string
+        required: true
+        description: UTC time the poller emitted the record.
+        classification: public
+      - name: header
+        logicalType: string
+        physicalType: string
+        required: false
+        description: First English header translation, when present.
+        classification: public
+      - name: cause
+        logicalType: string
+        physicalType: string
+        required: false
+        description: GTFS-Realtime Alert.Cause name.
+        classification: public
+      - name: effect
+        logicalType: string
+        physicalType: string
+        required: false
+        description: GTFS-Realtime Alert.Effect name.
+        classification: public
+    quality:
+      - type: library
+        metric: nullValues
+        mustBe: 0
+        dimension: completeness
+        severity: error
+        businessImpact: operational
+        description: entity_id, agency_id, and ingest_ts must be present.
+
+team:
+  name: Streamhouse Build Platform
+  members:
+    - username: BlakeItOut
+      name: Blake
+      role: owner
+      dateIn: "2026-12-11"
+
+contractCreatedTs: "2026-12-13T00:00:00Z"
