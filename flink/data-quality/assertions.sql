@@ -67,9 +67,10 @@ violations AS (
     SHA2(JSON_ARRAY(topic_name, source_key, CAST(published_at AS STRING), rule_id), 256) AS event_id
   FROM checks CROSS JOIN UNNEST(rule_ids) AS rules(rule_id)
   WHERE rule_id IS NOT NULL
-)
-SELECT CAST(event_id AS BYTES) AS `key`,
-  CAST(JSON_OBJECT(
+),
+envelopes AS (
+  SELECT CAST(event_id AS BYTES) AS `key`, source_key,
+  JSON_OBJECT(
     'event_id' VALUE event_id,
     'type' VALUE event_type,
     'family' VALUE 'dataquality',
@@ -80,10 +81,9 @@ SELECT CAST(event_id AS BYTES) AS `key`,
     'topic' VALUE 'detroit.transit.ops.events',
     'payload' VALUE JSON_OBJECT(
       'topic_name' VALUE topic_name,
-      'rule_id' VALUE rule_id,
-      'record_key' VALUE source_key,
-      'message_timestamp' VALUE CONCAT(REPLACE(CAST(published_at AS STRING), ' ', 'T'), 'Z'),
-      'event_timestamp' VALUE CONCAT(REPLACE(CAST(event_ts AS STRING), ' ', 'T'), 'Z'),
+      'signal' VALUE rule_id,
+      'title' VALUE CONCAT(rule_id, ': record ', COALESCE(source_key, '(no key)'),
+                           '; event time ', COALESCE(CAST(event_ts AS STRING), '(missing)')),
       'verdict' VALUE 'fail',
       'gardener' VALUE CASE WHEN rule_id LIKE '%.freshness' THEN 'feed' ELSE 'contract' END,
       'freshness' VALUE CASE WHEN rule_id LIKE '%.freshness' AND published_at > event_ts
@@ -93,5 +93,6 @@ SELECT CAST(event_id AS BYTES) AS `key`,
                           ELSE 'event_timestamp_too_old' END,
       'delivery' VALUE 'push'
     )
-  ) AS BYTES) AS val
-FROM violations
+  ) AS envelope
+  FROM violations
+)

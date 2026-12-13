@@ -1,0 +1,9 @@
+INSERT INTO `detroit.transit.ops.events`
+  (`key`, actor, event_id, family, occurred_at, payload, repo, source, topic, `type`)
+${assertions}
+SELECT `key`, JSON_VALUE(envelope, '$.actor'), JSON_VALUE(envelope, '$.event_id'),
+       JSON_VALUE(envelope, '$.family'), JSON_VALUE(envelope, '$.occurred_at'),
+       CAST(ROW(${payload_values}) AS ${payload_type}),
+       JSON_VALUE(envelope, '$.repo'), JSON_VALUE(envelope, '$.source'),
+       JSON_VALUE(envelope, '$.topic'), JSON_VALUE(envelope, '$.type')
+FROM envelopes

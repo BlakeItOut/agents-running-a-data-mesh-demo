@@ -16,7 +16,6 @@ import deploy_flink_statements_api as flink
 ROOT = Path(__file__).resolve().parents[2]
 SQL = ROOT / "flink/data-quality"
 NAME = "detroit-transit-data-quality"
-INSERT = "INSERT INTO `detroit.transit.ops.events` (`key`, val)"
 EXPECTED = {
     "vehicle-off-route": {
         "vehicle.id.required", "vehicle.position.detroit_bounds",
@@ -109,20 +108,24 @@ class API:
             self.request("DELETE", suffix)
 
 
-def verify_fixtures(api: API) -> None:
+def envelope_validator():
     from jsonschema import Draft202012Validator, FormatChecker
 
     envelope = ROOT / "data-products/build-events/schemas/event-envelope.schema.json"
-    validator = Draft202012Validator(json.loads(envelope.read_text()), format_checker=FormatChecker())
+    return Draft202012Validator(json.loads(envelope.read_text()), format_checker=FormatChecker())
+
+
+def verify_fixtures(api: API) -> None:
+    validator = envelope_validator()
     sql = query("fixture_sources.sql")
-    rows = api.run_bounded("SELECT CAST(val AS STRING) FROM (\n" + sql + "\n)")
+    rows = api.run_bounded(sql + "\nSELECT source_key, envelope FROM envelopes")
     observed: dict[str, set[str]] = {}
     ids = set()
-    for (row,) in rows:
+    for source_key, row in rows:
         event = json.loads(row)
         validator.validate(event)
         p = event["payload"]
-        rule = p["rule_id"]
+        rule = p["signal"]
         freshness = rule.endswith(".freshness")
         expected_type = (
             "dataquality.topic.freshness_breached" if freshness else "dataquality.contract.validation_failed"
@@ -132,26 +135,77 @@ def verify_fixtures(api: API) -> None:
         if event["event_id"] in ids:
             raise SystemExit(f"duplicate violation event id: {event['event_id']}")
         ids.add(event["event_id"])
-        observed.setdefault(p["record_key"], set()).add(rule)
+        observed.setdefault(source_key, set()).add(rule)
     if observed != EXPECTED:
         raise SystemExit(f"unexpected violations: {observed}")
     print(json.dumps({key: sorted(rules) for key, rules in observed.items()}, sort_keys=True))
     print(f"PASS: {len(rows)} expected ops envelopes; no events for healthy fixtures")
 
 
+def verify_ops_topic() -> None:
+    """Read recent records without committing offsets or writing fixtures."""
+    from confluent_kafka import Consumer, TopicPartition
+
+    e = os.environ
+    validator = envelope_validator()
+    topic = "detroit.transit.ops.events"
+    consumer = Consumer({
+        "bootstrap.servers": e["KAFKA_BOOTSTRAP_SERVERS"],
+        "security.protocol": "SASL_SSL", "sasl.mechanisms": "PLAIN",
+        "sasl.username": e["KAFKA_API_KEY"], "sasl.password": e["KAFKA_API_SECRET"],
+        "group.id": f"{NAME}-verify", "enable.auto.commit": False,
+    })
+    try:
+        metadata = consumer.list_topics(topic, timeout=8).topics[topic]
+        ends = {}
+        assignments = []
+        for partition in metadata.partitions:
+            low, high = consumer.get_watermark_offsets(TopicPartition(topic, partition), timeout=5)
+            if high > low:
+                ends[partition] = high
+                assignments.append(TopicPartition(topic, partition, max(low, high - 100)))
+        consumer.assign(assignments)
+        deadline = time.monotonic() + 15
+        while ends and time.monotonic() < deadline:
+            record = consumer.poll(1)
+            if record is None:
+                continue
+            if record.error():
+                raise SystemExit(str(record.error()))
+            if record.offset() + 1 >= ends.get(record.partition(), 0):
+                ends.pop(record.partition(), None)
+            if not record.value() or not record.value().startswith(b"{"):
+                continue
+            event = json.loads(record.value())
+            if event.get("source") != "flink.data-quality":
+                continue
+            validator.validate(event)
+            if record.key() != event["event_id"].encode():
+                raise SystemExit("Kafka key does not match the event id")
+            print(json.dumps({
+                "event_id": event["event_id"], "type": event["type"], "topic": topic,
+                "partition": record.partition(), "offset": record.offset(),
+                "source_topic": event["payload"]["topic_name"], "rule": event["payload"]["signal"],
+            }, sort_keys=True))
+            return
+        raise SystemExit("no recent Flink data quality envelope was observed on the ops topic")
+    finally:
+        consumer.close()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["read-back", "dry-run", "explain"])
+    parser.add_argument("mode", choices=["read-back", "dry-run", "ops-read-back"])
+    parser.add_argument("--expected-sha", help="statement_sha256 output of the isolated Terraform root")
     args = parser.parse_args()
+    if args.mode == "ops-read-back":
+        verify_ops_topic()
+        return
+    if args.mode == "read-back" and not args.expected_sha:
+        parser.error("read-back requires --expected-sha")
     api = API()
-    live = INSERT + "\n" + query("live_sources.sql")
     if args.mode == "dry-run":
         verify_fixtures(api)
-    elif args.mode == "explain":
-        rows = api.run_bounded("EXPLAIN " + live)
-        if not rows:
-            raise SystemExit("EXPLAIN returned no plan")
-        print("PASS: live source and sink SQL planned")
     else:
         status = api.request("GET", "/" + NAME)
         spec = status["spec"]
@@ -161,7 +215,7 @@ def main() -> None:
             "statement": NAME, "environment": api.env, "compute_pool": spec["compute_pool_id"],
             "phase": phase, "sql_sha256": actual,
         }, sort_keys=True))
-        if phase != "RUNNING" or actual != digest(live) or spec["compute_pool_id"] != api.pool:
+        if phase != "RUNNING" or actual != args.expected_sha or spec["compute_pool_id"] != api.pool:
             raise SystemExit(f"not the expected running statement: {flink._detail(status)}")
 
 
