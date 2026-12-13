@@ -27,6 +27,17 @@ python3 -m pytest                                    # fixture-based unit tests
 
 Continuous file sink (default 30s interval) and Kafka wiring are documented in [ingest/ddot_gtfsrt/README.md](ingest/ddot_gtfsrt/README.md).
 
+## Opportunity Scan UI
+
+One screen ranks school clusters from live DDOT vehicle positions, portal schools, bus stops, and parcels. Claims stay **provisional** unless every cited input product is M3 or M4.
+
+```bash
+./ui/serve.sh
+# http://127.0.0.1:8080/
+```
+
+Details: [docs/ui/OPPORTUNITY_SCAN.md](docs/ui/OPPORTUNITY_SCAN.md).
+
 ## Quick Start
 
 ### 1. Set Up Infrastructure
