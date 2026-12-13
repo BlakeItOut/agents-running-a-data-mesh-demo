@@ -56,8 +56,14 @@ class TestBacklog(unittest.TestCase):
         items = d.parse_backlog((ROOT / "BACKLOG.md").read_text(encoding="utf-8"))
         launchable = [item for item in items if item.launchable]
         self.assertTrue(launchable)
-        self.assertIn("Streaming Agent", launchable[0].title)
+        self.assertIn("One-screen UI", launchable[0].title)
+        self.assertEqual(launchable[0].number, 3)
+        shipped = [item for item in items if "Streaming Agent shipped" in item.title]
+        self.assertEqual(len(shipped), 1)
+        self.assertTrue(shipped[0].verified_done)
+        self.assertFalse(shipped[0].launchable)
         self.assertTrue(all("HUMAN" not in item.text for item in launchable))
+        self.assertTrue(all(not item.verified_done for item in launchable))
         self.assertNotIn("done", {item.section.lower() for item in items})
 
     def test_revert_budget_from_steering(self) -> None:
@@ -76,6 +82,25 @@ class TestBacklog(unittest.TestCase):
         items = d.parse_backlog(text)
         self.assertEqual([item.number for item in items if item.launchable], [3])
 
+    def test_verify_done_is_not_launchable(self) -> None:
+        text = "\n".join(
+            [
+                "## Open",
+                "1. **Agent shipped** — mode: `feature`",
+                "   **Verify:** done for the agent.",
+                "2. **HUMAN: screenshot** — mode: `shipping`",
+                "   **Verify:** public image URL.",
+                "3. **One-screen UI** — mode: `feature`",
+                "   **Verify:** app loads.",
+                "4. **Still open** — mode: `feature`",
+                "   **Verify:** not done until the topic exists.",
+            ]
+        )
+        items = d.parse_backlog(text)
+        self.assertEqual([item.number for item in items if item.launchable], [3, 4])
+        self.assertTrue(items[0].verified_done)
+        self.assertFalse(items[3].verified_done)
+
 
 class TestGates(unittest.TestCase):
     def test_merge_launches_next_item(self) -> None:
@@ -86,7 +111,8 @@ class TestGates(unittest.TestCase):
         self.assertEqual(actions[0].role, "builder")
         self.assertEqual(actions[0].cost_class, "build")
         self.assertEqual(actions[0].starting_ref, "main")
-        self.assertIn("Streaming Agent", actions[0].prompt)
+        self.assertIn("One-screen UI", actions[0].prompt)
+        self.assertNotIn("Streaming Agent shipped", actions[0].prompt)
         self.assertNotIn("CURSOR_API_KEY", actions[0].prompt)
 
     def test_revert_pause_skips_launch(self) -> None:
