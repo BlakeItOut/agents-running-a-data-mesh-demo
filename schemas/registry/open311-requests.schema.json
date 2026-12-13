@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/schemas/registry/open311-requests.schema.json",
+  "title": "Open311Request",
+  "description": "SeeClickFix Open311 request as normalized by ingest/open311. The poller topic name is detroit.civic.raw.open311_requests. Blake's note also names detroit.civic.open311.requests. Neither topic exists on lkc-81owqp7, so this schema is not registered. Register it on the poller subject when the topic is created.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["source", "agency_id", "event_type", "service_request_id", "ingested_at"],
+  "properties": {
+    "source": {"type": "string", "description": "seeclickfix.open311"},
+    "agency_id": {"type": "string", "description": "Open311 jurisdiction id. Detroit SeeClickFix is 507."},
+    "event_type": {"type": "string", "description": "created or updated."},
+    "service_request_id": {"type": "string"},
+    "service_code": {"type": ["string", "null"]},
+    "service_name": {"type": ["string", "null"]},
+    "status": {"type": ["string", "null"]},
+    "status_notes": {"type": ["string", "null"]},
+    "description": {"type": ["string", "null"]},
+    "agency_responsible": {"type": ["string", "null"]},
+    "address": {"type": ["string", "null"]},
+    "address_id": {"type": ["string", "null"]},
+    "zipcode": {"type": ["string", "null"]},
+    "lat": {"type": ["number", "null"]},
+    "lon": {"type": ["number", "null"], "description": "Mapped from the Open311 long field."},
+    "media_url": {"type": ["string", "null"]},
+    "requested_datetime": {"type": ["string", "null"]},
+    "updated_datetime": {"type": ["string", "null"]},
+    "expected_datetime": {"type": ["string", "null"]},
+    "service_notice": {"type": ["string", "null"]},
+    "ingested_at": {"type": "string", "description": "UTC ingest timestamp."}
+  }
+}

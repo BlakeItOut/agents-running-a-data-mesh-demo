@@ -21,6 +21,9 @@ resource "confluent_environment" "detroit_transit" {
   # Package is the provider ~> 2.0 declaration (the schema registry cluster
   # resource was removed). ADVANCED matches the 2026-12-13 console upgrade.
   # Cluster id, region, and package read-back: terraform/stream_governance.tf.
+  # Live package is ADVANCED (environment read 2026-12-13T14:36Z).
+  # Confluent cannot downgrade Advanced to Essentials without deleting the environment.
+  # Business metadata, which this mesh uses, is an Advanced feature. Cost is BUDGET.md A3.
   stream_governance {
     package = "ADVANCED"
   }
