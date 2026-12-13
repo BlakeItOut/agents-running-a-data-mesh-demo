@@ -41,7 +41,7 @@ BASELINE_PATH = Path(__file__).resolve().parent / "assertion_density_baseline.tx
 
 # Pinned hash of the grandfather rows (not the comment header). Growing the
 # file fails until this constant changes in the same diff as the row.
-BASELINE_SHA256 = "101653d28d9dbfbbd66f32772637448c88671bc1a1e3c6e30012a50145308c6c"
+BASELINE_SHA256 = "01a2ff25311f9c7708d7adeba4cf523791b2b9f2c8f625c0b6c07dbea4ae53eb"
 
 MIN_ASSERTIONS = 2
 MIN_WAIVER_REASON = 24

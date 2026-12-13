@@ -73,8 +73,6 @@ tools/dispatcher/dispatch.py	dedupe_events	NASA05_ASSERTION_DENSITY	1
 tools/dispatcher/dispatch.py	emit_action	LOOP_BOUND	1
 tools/dispatcher/dispatch.py	emit_action	NASA05_ASSERTION_DENSITY	1
 tools/dispatcher/dispatch.py	enrich_gate	NASA05_ASSERTION_DENSITY	1
-tools/dispatcher/dispatch.py	enrich_idle_prs	LOOP_BOUND	1
-tools/dispatcher/dispatch.py	enrich_idle_prs	NASA05_ASSERTION_DENSITY	1
 tools/dispatcher/dispatch.py	envelope_block	NASA05_ASSERTION_DENSITY	1
 tools/dispatcher/dispatch.py	envelope_from_events	LOOP_BOUND	1
 tools/dispatcher/dispatch.py	envelope_from_events	NASA05_ASSERTION_DENSITY	1
@@ -84,13 +82,11 @@ tools/dispatcher/dispatch.py	execute	NASA05_ASSERTION_DENSITY	1
 tools/dispatcher/dispatch.py	failure_run_ids	LOOP_BOUND	2
 tools/dispatcher/dispatch.py	failure_run_ids	NASA05_ASSERTION_DENSITY	1
 tools/dispatcher/dispatch.py	fixer_prompt	NASA05_ASSERTION_DENSITY	1
-tools/dispatcher/dispatch.py	fleet_prompt	NASA05_ASSERTION_DENSITY	1
 tools/dispatcher/dispatch.py	gate_from_event	NASA05_ASSERTION_DENSITY	1
 tools/dispatcher/dispatch.py	hydrate_events	LOOP_BOUND	2
 tools/dispatcher/dispatch.py	hydrate_events	NASA05_ASSERTION_DENSITY	1
 tools/dispatcher/dispatch.py	is_green	LOOP_BOUND	1
 tools/dispatcher/dispatch.py	is_green	NASA05_ASSERTION_DENSITY	1
-tools/dispatcher/dispatch.py	is_idle	NASA05_ASSERTION_DENSITY	1
 tools/dispatcher/dispatch.py	issue_open	NASA05_ASSERTION_DENSITY	1
 tools/dispatcher/dispatch.py	item_in_flight	LOOP_BOUND	1
 tools/dispatcher/dispatch.py	item_in_flight	NASA05_ASSERTION_DENSITY	1

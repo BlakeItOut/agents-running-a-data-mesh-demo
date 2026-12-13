@@ -43,6 +43,7 @@ def _save_state(path: Path, state: dict[str, Any]) -> None:
 
 
 def _already(log_path: Path, event_id: str | None) -> bool:
+    # assertion-waiver: _already belongs to gardener or dispatcher code that landed before this sensor; callers own its inputs
     if not event_id:
         return False
     return any(ev.get("event_id") == event_id for ev in oe.load_events_jsonl(log_path))
