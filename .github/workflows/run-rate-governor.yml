@@ -1,0 +1,73 @@
+# Run-rate governor. GitHub's scheduler is the clock; the script exits after the
+# deadline and disables this workflow. Actuals come from Layer 1 billing events.
+# The vendor dashboard is never the control signal. The dispatcher is the only
+# actuator — this workflow workflow_dispatches it and does not launch agents.
+name: run-rate-governor
+
+on:
+  schedule:
+    # Every 30 minutes. GitHub cron has no end date; the script disables this
+    # workflow after Sun Dec 13, 2026 11:59 PM PST (2026-12-14 07:59:59 UTC).
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print the verdict and the dispatch. Do not emit or call the dispatcher."
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: run-rate-governor
+  cancel-in-progress: false
+
+jobs:
+  govern:
+    name: govern
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Restore governor streak (best-effort)
+        uses: actions/download-artifact@v4.1.8
+        continue-on-error: true
+        with:
+          name: governor-state
+          path: artifacts/ops-events/
+
+      - name: Evaluate run rate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/ops-events
+          args=(--hydrate --repo "$REPO" --no-kafka)
+          if [[ "${DRY_RUN}" == "true" ]]; then
+            args+=(--dry-run)
+          fi
+          python3 tools/ops_events/runrate_governor.py "${args[@]}"
+
+      - name: Upload governor events
+        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false))
+        uses: actions/upload-artifact@v4.6.0
+        with:
+          name: ops-events-governor-${{ github.run_id }}
+          path: artifacts/ops-events/ops-events.jsonl
+          if-no-files-found: ignore
+
+      - name: Persist governor streak
+        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false))
+        uses: actions/upload-artifact@v4.6.0
+        with:
+          name: governor-state
+          path: artifacts/ops-events/governor-state.json
+          overwrite: true
+          if-no-files-found: ignore

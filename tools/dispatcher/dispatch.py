@@ -238,12 +238,19 @@ def envelope_block(cost_class: str, envelope: Envelope) -> str | None:
     return None
 
 
+_RUNRATE_CLEARING = frozenset({"billing.runrate", "billing.runrate_evaluated"})
+
+
 def active_below_target(events: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """Latest billing.runrate_below_target that a later non-negative runrate has not cleared."""
+    """Latest below-target signal a later non-negative run-rate reading has not cleared.
+
+    ``billing.runrate`` and ``billing.runrate_evaluated`` both clear the signal
+    when their build ``variance_pct`` is >= 0. A negative reading does not.
+    """
     ordered = sorted(events, key=lambda event: event.get("occurred_at") or "")
     for event in reversed(ordered):
         kind = event.get("type")
-        if kind == "billing.runrate":
+        if kind in _RUNRATE_CLEARING:
             variance = (event.get("payload") or {}).get("variance_pct")
             if variance is not None and float(variance) >= 0:
                 return None
@@ -929,7 +936,8 @@ def plan_schedule(ctx: Context) -> list[Action]:
         launches += 1
 
     below = active_below_target(ctx.events)
-    if below is not None:
+    # Governor-sourced signals are actuated by workflow_dispatch, not this catch-net.
+    if below is not None and (below.get("source") or "") != "run-rate-governor.escalation":
         source = str(below.get("event_id") or "runrate")
         actions.extend(
             plan_backlog(
@@ -970,7 +978,136 @@ def plan_schedule(ctx: Context) -> list[Action]:
     ]
 
 
-def plan_actions(trigger: str, ctx: Context) -> list[Action]:
+def plan_governor(
+    ctx: Context,
+    keys: list[str],
+    *,
+    launch_cap: int,
+    source_id: str,
+) -> list[Action]:
+    """Launch the governor's backlog keys. This is the only build actuator for that signal."""
+    source = source_id or "governor"
+    cap = max(0, int(launch_cap))
+    if ctx.envelope.hours_to_deadline <= 0:
+        return [
+            skip(
+                reason="outside_build_window",
+                trigger="governor",
+                idempotency_key=f"governor:{source}:window",
+                evidence_url=ctx.evidence_url,
+            )
+        ]
+    if ctx.paused:
+        return [
+            skip(
+                reason="revert_rate_budget",
+                trigger="governor",
+                idempotency_key=f"governor:{source}:pause",
+                evidence_url=ctx.evidence_url,
+            )
+        ]
+    block = envelope_block(oe.COST_CLASS_BUILD, ctx.envelope)
+    if block:
+        return [
+            skip(
+                reason=block,
+                trigger="governor",
+                idempotency_key=f"governor:{source}:envelope",
+                role="builder",
+                cost_class=oe.COST_CLASS_BUILD,
+                consumer="builder-next",
+                evidence_url=ctx.evidence_url,
+            )
+        ]
+    if cap == 0 or not keys:
+        return [
+            skip(
+                reason="no_unblocked_backlog_item",
+                trigger="governor",
+                idempotency_key=f"governor:{source}:none",
+                evidence_url=ctx.evidence_url,
+            )
+        ]
+    by_key = {item.key: item for item in ctx.items}
+    actions: list[Action] = []
+    launched = 0
+    saw_in_flight = False
+    for key in keys:
+        if launched >= cap:
+            break
+        item = by_key.get(key)
+        if item is None or not item.launchable:
+            actions.append(
+                skip(
+                    reason="not_launchable",
+                    trigger="governor",
+                    idempotency_key=f"governor:{source}:{key}:skip",
+                    backlog_item=key,
+                    evidence_url=ctx.evidence_url,
+                )
+            )
+            continue
+        if _item_failed_twice(ctx, item):
+            fail_key = f"two-fail:{item.key}"
+            if already_decided(ctx, fail_key) or issue_open(ctx, f"agent.cycle.escalated: {item.key} failed the gate twice"):
+                continue
+            title, body = _two_fail_issue(None, item.key, ctx.evidence_url, "")
+            actions.append(
+                escalate(
+                    reason="two_gate_failures",
+                    trigger="governor",
+                    idempotency_key=fail_key,
+                    issue_title=title,
+                    issue_body=body,
+                    backlog_item=item.key,
+                    evidence_url=ctx.evidence_url,
+                )
+            )
+            continue
+        if item_in_flight(ctx, item.key):
+            saw_in_flight = True
+            continue
+        action = Action(
+            kind="launched",
+            reason="runrate_below_target",
+            trigger="governor",
+            role="builder",
+            cost_class=oe.cost_class_for_role("builder"),
+            consumer="builder-next",
+            backlog_item=item.key,
+            starting_ref="main",
+            prompt=builder_prompt(item, why="billing.runrate_below_target from the run-rate governor", budget=ctx.revert_budget),
+            idempotency_key=f"governor:{source}:{item.key}",
+            evidence_url=ctx.evidence_url,
+        )
+        gated = _apply_common_gates(action, ctx)
+        actions.append(gated)
+        if gated.kind == "launched":
+            launched += 1
+        elif gated.reason in {"revert_rate_budget", "outside_build_window", "build_envelope_exhausted"}:
+            return actions
+    if launched == 0 and not any(action.kind == "launched" for action in actions):
+        if not actions:
+            reason = "already_in_flight" if saw_in_flight else "no_unblocked_backlog_item"
+            actions.append(
+                skip(
+                    reason=reason,
+                    trigger="governor",
+                    idempotency_key=f"governor:{source}:none",
+                    evidence_url=ctx.evidence_url,
+                )
+            )
+    return actions
+
+
+def plan_actions(
+    trigger: str,
+    ctx: Context,
+    *,
+    governor_items: list[str] | None = None,
+    governor_launch_cap: int = 1,
+    governor_source: str = "",
+) -> list[Action]:
     if trigger == "ignore":
         return [
             skip(
@@ -994,6 +1131,13 @@ def plan_actions(trigger: str, ctx: Context) -> list[Action]:
         return plan_gate(ctx)
     if trigger == "schedule":
         return plan_schedule(ctx)
+    if trigger == "governor":
+        return plan_governor(
+            ctx,
+            list(governor_items or []),
+            launch_cap=governor_launch_cap,
+            source_id=governor_source,
+        )
     return [
         skip(
             reason="unknown_trigger",
@@ -1547,6 +1691,7 @@ def hydrate_events(repo: str, dest: Path) -> list[dict[str, Any]]:
         "ops-events-billing.yml",
         "cycle-events-gate.yml",
         "cycle-events-pr.yml",
+        "run-rate-governor.yml",
     ):
         try:
             proc = subprocess.run(
@@ -1862,7 +2007,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--trigger",
         default="auto",
-        choices=["auto", "pr_merged", "gate_failed", "gate", "schedule", "ignore"],
+        choices=["auto", "pr_merged", "gate_failed", "gate", "schedule", "governor", "ignore"],
     )
     parser.add_argument("--event-path", default=os.environ.get("GITHUB_EVENT_PATH", ""))
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "BlakeItOut/agents-running-a-data-mesh-demo"))
@@ -1873,6 +2018,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--now", default="", help="Override clock (ISO-8601) for tests")
     parser.add_argument("--revert-rate", type=float, default=None, help="Override rolling 7d revert rate")
     parser.add_argument("--pr", default="", help="PR number for a manual gate_failed or pr_merged run")
+    parser.add_argument(
+        "--backlog-items",
+        default=os.environ.get("DISPATCH_BACKLOG_ITEMS", ""),
+        help="Comma-separated backlog keys from the run-rate governor",
+    )
+    parser.add_argument(
+        "--launch-cap",
+        type=int,
+        default=int(os.environ.get("DISPATCH_LAUNCH_CAP") or "1"),
+    )
+    parser.add_argument(
+        "--governor-source",
+        default=os.environ.get("DISPATCH_GOVERNOR_SOURCE", ""),
+        help="billing.runrate_below_target event id this governor actuation answers",
+    )
     parser.add_argument("--no-github", action="store_true")
     parser.add_argument("--hydrate", action="store_true", help="Download recent ops-events artifacts")
     args = parser.parse_args(argv)
@@ -1923,7 +2083,14 @@ def main(argv: list[str] | None = None) -> int:
         trigger=trigger,
         pr_override=pr_override,
     )
-    actions = plan_actions(trigger, ctx)
+    governor_items = [key.strip() for key in str(args.backlog_items).split(",") if key.strip()]
+    actions = plan_actions(
+        trigger,
+        ctx,
+        governor_items=governor_items,
+        governor_launch_cap=args.launch_cap,
+        governor_source=args.governor_source,
+    )
     api_key = os.environ.get("CURSOR_API_KEY", "")
     _final, soft_line = execute(
         actions,
