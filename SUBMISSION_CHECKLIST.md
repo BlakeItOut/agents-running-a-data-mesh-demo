@@ -47,11 +47,11 @@ Paste that URL into the form.
 
 | | |
 | --- | --- |
-| **Status** | **missing** for both competition products |
-| **What this entry actually uses** | **Flink Materialized Table** enrichment only — `CREATE OR ALTER MATERIALIZED TABLE` in [`flink/sql/03_enrich_vehicle_positions.sql`](flink/sql/03_enrich_vehicle_positions.sql). Live statement `detroit-transit-enrich-vehicle-positions` = **RUNNING** ([48986857055](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/48986857055) → `artifacts/verify-confluent/flink-enrichment/statement-phases.json`). |
-| **Streaming Agents** | **Do not exist yet.** No `CREATE AGENT` / `CREATE MODEL` / `AI_RUN_AGENT` SQL in `flink/sql/`. Skill [`.cursor/skills/confluent-streaming-agents/SKILL.md`](.cursor/skills/confluent-streaming-agents/SKILL.md) is planning + illustrative DDL only (“future, version-controlled”). Repo-local Python under `agents/` is a **separate** discovery/implementation pipeline, **not** Confluent Streaming Agents. [BACKLOG.md](BACKLOG.md) item still open. |
-| **Lightning Tables** | **Not enabled.** Flink Materialized Table ≠ Lightning Table. Lightning Tables are a separate Console/API enablement on a topic for low-latency SQL ([Confluent docs](https://docs.confluent.io/cloud/current/lightning-tables/overview.html)). No Terraform, SQL, CLI, or Actions evidence that Lightning Tables were turned on for `detroit.transit.enriched.vehicle_positions`. The materialized-table topic is a *candidate* backing topic if/when Lightning is enabled. |
-| **Honest form answer** | Neither Streaming Agents nor Lightning Tables are in the product path yet. Current path: DDOT poller → Kafka → Flink Materialized Table join → enriched topic. |
+| **Status** | **ready** — Lightning Table on the enriched topic (phase ACTIVE). Streaming Agents are not in this entry. |
+| **What this entry actually uses** | Flink Materialized Table enrichment (`CREATE OR ALTER MATERIALIZED TABLE` in [`flink/sql/03_enrich_vehicle_positions.sql`](flink/sql/03_enrich_vehicle_positions.sql)) **and** a Lightning Table on that same topic. |
+| **Streaming Agents** | Not in this entry. No `CREATE AGENT` / `CREATE MODEL` / `AI_RUN_AGENT` SQL in `flink/sql/`. Repo-local Python under `agents/` is a separate pipeline. |
+| **Lightning Tables** | **Enabled.** `confluent_rtce_topic.enriched_vehicle_positions` on `detroit.transit.enriched.vehicle_positions` (AWS us-east-1, env `env-n9y8kv`, cluster `lkc-81owqp7`). Phase **ACTIVE** at 2026-12-13T14:23:45Z. Read-back: [49121098330](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/49121098330) (`GET /rtce/v1/rtce-topics`). Create: [49120509810](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/49120509810) (plan 1 to add, 0 to change, 0 to destroy). Proof file: [`docs/evidence/lightning-enriched.proof.json`](docs/evidence/lightning-enriched.proof.json). |
+| **Honest form answer** | Lightning Table on the enriched vehicle-positions topic (phase ACTIVE). Enrichment is still the Flink materialized-table join; Lightning serves that topic for low-latency reads. |
 
 ---
 
@@ -139,7 +139,7 @@ Cannot satisfy the form until a runnable UI exists and a public screenshot is ca
 | --- | --- |
 | Public repo link | ready |
 | Stream Lineage screenshot | missing |
-| Streaming Agents / Lightning Tables | missing (neither shipped; Flink Materialized Table only) |
+| Streaming Agents / Lightning Tables | ready (Lightning Table ACTIVE on the enriched topic; see §3) |
 | Connector(s) | ready (custom pollers; zero managed Connect) |
 | Flink query paste | ready |
 | Schema paste | ready (from §5 DDL; 02b stale) |

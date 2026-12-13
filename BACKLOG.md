@@ -17,42 +17,39 @@ Deadline: **Sun Dec 13, 2026 11:59 PM PST**. Submission field map: [SUBMISSION_C
 
 Missing / stale form fields first — highest risk of an invalid entry if left until late Sunday. (From #69; append-merged with gardening lanes + #73 poteto-mode labels.)
 
-1. **D — Streaming Agent and/or Lightning Tables on the enriched stream (competition must-have).** Neither is shipped. Entry today uses Flink Materialized Table only (`flink/sql/03_enrich_vehicle_positions.sql`, statement RUNNING). Prefer one: enable Lightning Tables on `detroit.transit.enriched.vehicle_positions`, **or** land a minimal `CREATE AGENT` bound to the enriched stream. Do not claim either until CLI/Console/MCP read-back proves it. → [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md) §3 — mode: `feature` — ⚠️ no verification path (extend `verify-confluent` with a Streaming Agent / Lightning Tables feature recipe before claiming done; Flink statement list alone is not product proof)  
-   **Verify:** agent or Lightning Table demonstrably bound to enriched topic; evidence in PR + CYCLELOG.
-
-2. **H — HUMAN: Capture Stream Lineage screenshot and host a public image URL.** Console targets exist (`env-n9y8kv` / `lkc-81owqp7` stream-lineage) but are auth-walled; no `.png` / public link in repo. Form needs the hosted screenshot, not the Console URL. → checklist §2 — mode: `shipping` — ⚠️ no verification path (HUMAN artifact; no `verify-*` for hosted screenshot URL)  
+1. **H — HUMAN: Capture Stream Lineage screenshot and host a public image URL.** Console targets exist (`env-n9y8kv` / `lkc-81owqp7` stream-lineage) but are auth-walled; no `.png` / public link in repo. Form needs the hosted screenshot, not the Console URL. → checklist §2 — mode: `shipping` — ⚠️ no verification path (HUMAN artifact; no `verify-*` for hosted screenshot URL)  
    **Verify:** public image URL in checklist / submission package.
 
-3. **B — One-screen UI + public app screenshot.** UI scaffold still missing (map, current-state board, opportunity feed, prompt bar). Form app-screenshot field has no source. Wire to live enriched stream if possible; mocks OK if labeled. Prefer rebase/land [#45](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/45). → checklist §7 — mode: `feature` — ⚠️ no verification path (no `verify-*` UI skill; mock UI must not claim live stream proof)  
+2. **B — One-screen UI + public app screenshot.** UI scaffold still missing (map, current-state board, opportunity feed, prompt bar). Form app-screenshot field has no source. Wire to live enriched stream if possible; mocks OK if labeled. Prefer rebase/land [#45](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/45). → checklist §7 — mode: `feature` — ⚠️ no verification path (no `verify-*` UI skill; mock UI must not claim live stream proof)  
    **Verify:** app loads desktop + mobile; four regions present; mocks labeled if not live.
 
-4. **H — HUMAN: Blake’s business-problem paragraph** (own words on the form). AI draft is disqualifying. Listed here with no draft text. → checklist §8 — mode: `shipping`  
+3. **H — HUMAN: Blake’s business-problem paragraph** (own words on the form). AI draft is disqualifying. Listed here with no draft text. → checklist §8 — mode: `shipping`  
    **Verify:** Blake confirms text is human-authored and pasted.
 
-5. **B — ODPS manifests + ODCS contracts for Detroit Transit Live with the real DDOT endpoints (no placeholders).** Still open; strengthens product claim even if not a named form paste field. Open [#34](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/34) may seed templates — rebase or re-cut onto `main`. — mode: `feature` — ⚠️ no verification path (`verify-detroit-transit-live` skill does not exist yet; create it with the ODPS in the same unit or immediately after; until then use `tools/verify/check_odps_odcs.sh` only as a schema gate)  
+4. **B — ODPS manifests + ODCS contracts for Detroit Transit Live with the real DDOT endpoints (no placeholders).** Still open; strengthens product claim even if not a named form paste field. Open [#34](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/34) may seed templates — rebase or re-cut onto `main`. — mode: `feature` — ⚠️ no verification path (`verify-detroit-transit-live` skill does not exist yet; create it with the ODPS in the same unit or immediately after; until then use `tools/verify/check_odps_odcs.sh` only as a schema gate)  
    **Verify:** `tools/verify` ODPS/ODCS PASS; manifest endpoints match [DATA_SOURCES.md](DATA_SOURCES.md); no `PLACEHOLDER` feed URLs.
 
-6. **G — Stale paste/doc cleanup (lower risk once pastes are locked):** retire or clearly supersede `flink/sql/02b_create_enriched_vehicle_positions.sql` (`key` STRING) vs live Materialized Table (`key` BYTES); stop README/CLAUDE/TERRAFORM_GUIDE claiming 37 datagen connectors for this environment. → checklist §4 / §6 — mode: `feature`  
+5. **G — Stale paste/doc cleanup (lower risk once pastes are locked):** retire or clearly supersede `flink/sql/02b_create_enriched_vehicle_positions.sql` (`key` STRING) vs live Materialized Table (`key` BYTES); stop README/CLAUDE/TERRAFORM_GUIDE claiming 37 datagen connectors for this environment. → checklist §4 / §6 — mode: `feature`  
    **Verify:** cited claims match repo tree; superseded SQL clearly marked.
 
 ## Gardening / ops hygiene (from GARDENING_SWEEP_1 — keep alongside blockers)
 
-7. **C — Feed producer freshness + `dataquality.*` backbone:** ensure producers leave successful evidence while the demo cluster is live, and that the events backbone emits `dataquality.*` for gardeners to consume (`ingest-pollers` had **0** Actions runs at gardening sweep 1; gardeners consume backbone events rather than owning standing HTTP polls). — mode: `feature`  
+6. **C — Feed producer freshness + `dataquality.*` backbone:** ensure producers leave successful evidence while the demo cluster is live, and that the events backbone emits `dataquality.*` for gardeners to consume (`ingest-pollers` had **0** Actions runs at gardening sweep 1; gardeners consume backbone events rather than owning standing HTTP polls). — mode: `feature`  
    **Verify:** recent `dataquality.feed.checked` / `dataquality.producer.success` on `detroit.transit.ops.events` (backbone in-tree via #76), **or** interim: `gh run list --workflow=ingest-pollers.yml` / `ops-events-dataquality.yml` success with retained_messages cited.
 
-8. **A/C — Open311 civic topic decision:** either add `detroit.civic.raw.open311_requests` (or chosen name) via Terraform + wire Kafka sink, or explicitly scope submission to file-sink-only and say so in ODPS limitations. — mode: `feature`  
+7. **A/C — Open311 civic topic decision:** either add `detroit.civic.raw.open311_requests` (or chosen name) via Terraform + wire Kafka sink, or explicitly scope submission to file-sink-only and say so in ODPS limitations. — mode: `feature`  
    **Verify:** Terraform plan logged + topic in CLI/MCP read-back, **or** submission docs/ODPS limitations state file-sink-only with evidence path.
 
-9. **G/B — Land maturity model + gate docs** (rebase [#40](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/40) or re-cut `MATURITY.md` / `GATE.md`) before any product claims **M3+**. — mode: `feature`  
+8. **G/B — Land maturity model + gate docs** (rebase [#40](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/40) or re-cut `MATURITY.md` / `GATE.md`) before any product claims **M3+**. — mode: `feature`  
    **Verify:** `MATURITY.md` on `main`; contracts job (or documented equivalent) can enforce claimed levels.
 
-10. **G — Doc-drift patch:** bring [PLAN.md](PLAN.md) current-state, [README.md](README.md) architecture/features, and/or replace superseding guidance for [docs/project/VISION_AND_STATUS.md](docs/project/VISION_AND_STATUS.md) into alignment with Detroit-transit `main` (see [GARDENING_SWEEP_1.md](GARDENING_SWEEP_1.md)). — mode: `feature`  
+9. **G — Doc-drift patch:** bring [PLAN.md](PLAN.md) current-state, [README.md](README.md) architecture/features, and/or replace superseding guidance for [docs/project/VISION_AND_STATUS.md](docs/project/VISION_AND_STATUS.md) into alignment with Detroit-transit `main` (see [GARDENING_SWEEP_1.md](GARDENING_SWEEP_1.md)). — mode: `feature`  
     **Verify:** cited claims match repo tree; no “37 datagen topics” as current architecture.
 
-11. **H — Blake stale-surface close-out** (gardeners only flag): close superseded PRs **#30, #31, #41, #43, #49, #51**; prune orphan branches / spent Actions artifacts listed in sweep 1 when safe. — mode: `shipping`  
+10. **H — Blake stale-surface close-out** (gardeners only flag): close superseded PRs **#30, #31, #41, #43, #49, #51**; prune orphan branches / spent Actions artifacts listed in sweep 1 when safe. — mode: `shipping`  
     **Verify:** those PRs closed; flag list checked off in a later gardening sweep.
 
-12. **B/H — Submission package (C8) remainder:** Stream Lineage public screenshot, Streaming Agent/Lightning proof, BUDGET ledger + teardown plan (repo link + connector list + Flink pastes already ready — see Done). — mode: `shipping`  
+11. **B/H — Submission package (C8) remainder:** Stream Lineage public screenshot and BUDGET teardown plan. Repo link, connector list, Flink pastes, and the Lightning Table proof are in Done. — mode: `shipping`  
     **Verify:** checklist complete in-repo; [VERIFY.md](VERIFY.md) applicable checks PASS.
 
 ## Done
@@ -69,6 +66,8 @@ Append-merged from `main` (#68/#69) and gardening sweep 1 — history kept, not 
 8. ~~Connector list for the form.~~ ready to paste — no Confluent Connect; DDOT GTFS-RT poller + GTFS dim publisher (see checklist §4). — mode: `feature`
 9. ~~Credential/exposure audit + repeatable inventory check.~~ done (`SECURITY_AUDIT.md`, `tools/verify/check_credential_inventory.*`, `credential-inventory` workflow) — #72 — mode: `investigation`
 10. ~~Ops event backbone (all families + billing 3-layer + runrate; extends #46).~~ done (`data-products/build-events/`, `tools/ops_events/`, `events/DESIGN.md`, ops-events workflows) — #76 — mode: `feature`
+
+11. ~~**D — Lightning Table on the enriched stream.**~~ done — `confluent_rtce_topic.enriched_vehicle_positions` phase **ACTIVE** (env `env-n9y8kv`, cluster `lkc-81owqp7`, AWS us-east-1). Create run [49120509810](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/49120509810); read-back [49121098330](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/49121098330) (`GET /rtce/v1/rtce-topics`, 2026-12-13T14:23:45Z). Proof: [docs/evidence/lightning-enriched.proof.json](docs/evidence/lightning-enriched.proof.json). Streaming Agent not part of this unit. — mode: `feature` (verification: [`verify-confluent`](.cursor/skills/verify-confluent/SKILL.md) → `features/lightning-tables.md`)
 
 ## Gate hardenings (from [GATE_AUDIT.md](GATE_AUDIT.md) / #68)
 
