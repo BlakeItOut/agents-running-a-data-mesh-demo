@@ -62,6 +62,8 @@ Proof standards:
 | Topic topology | CLI/MCP topic list includes all four Detroit topics | Topic names only in `.tf` |
 | Flink pool ready | CLI/MCP compute pool `PROVISIONED` (or equivalent) | Pool resource in HCL |
 | Flink SQL/agent live | Statement list/describe or MCP query | SQL file committed |
+| Lightning Table on a topic | `scripts/verify-lightning-table.sh` proof with phase `ACTIVE` and matching `topic_name` (CLI describe, or the RTCE GET it calls) (`features/lightning-tables.md`) | Materialized-table SQL, Flink statement list, or apply exit 0 |
+| Streaming Agent | `SHOW AGENTS` or a statement whose SQL is `CREATE AGENT` bound to the enriched table | Python under `agents/`, or SQL that was not applied |
 
 Capture: command, exit code, stdout/stderr (redact secrets), and timestamp. For plan, keep the non-sensitive summary (adds/changes/destroys).
 

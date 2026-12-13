@@ -1,0 +1,9 @@
+{
+  "topic_name": "detroit.transit.enriched.vehicle_positions",
+  "phase": "ACTIVE",
+  "environment": "env-n9y8kv",
+  "cluster": "lkc-81owqp7",
+  "error_message": null,
+  "checked_at": "2026-12-13T14:23:45Z",
+  "command": "GET /rtce/v1/rtce-topics"
+}
