@@ -25,17 +25,23 @@ DEFAULT_STOPS = REPO_ROOT / "data" / "dimensions" / "gtfs_stops.json"
 
 TOPIC_ROUTES = "detroit.transit.dim.gtfs_routes"
 TOPIC_STOPS = "detroit.transit.dim.gtfs_stops"
+MAX_DIM_RECORDS = 100_000
 
 
 def _load_records(path: Path) -> list[dict[str, Any]]:
+    assert isinstance(path, Path), "path must be a Path"
     envelope = json.loads(path.read_text(encoding="utf-8"))
+    assert isinstance(envelope, dict), "dimension file must be a JSON object"
     records = envelope.get("records")
     if not isinstance(records, list):
         raise ValueError(f"{path}: missing records[]")
+    assert len(records) <= MAX_DIM_RECORDS, "dimension snapshot exceeds the publish bound"
     return records
 
 
 def _build_producer(bootstrap: str, api_key: str | None, api_secret: str | None):
+    assert isinstance(bootstrap, str) and bootstrap.strip(), "bootstrap servers are required"
+    assert api_key is None or isinstance(api_key, str), "api key must be a string when set"
     try:
         from confluent_kafka import Producer  # type: ignore
     except ImportError as exc:
@@ -65,7 +71,12 @@ def _build_producer(bootstrap: str, api_key: str | None, api_secret: str | None)
 
 
 def _publish(producer: Any, topic: str, key_field: str, records: list[dict[str, Any]]) -> int:
+    assert producer is not None and hasattr(producer, "produce"), "producer must expose produce"
+    assert isinstance(topic, str) and topic and isinstance(key_field, str) and key_field, (
+        "topic and key field are required"
+    )
     count = 0
+    assert len(records) <= MAX_DIM_RECORDS, "publish batch exceeds the dimension bound"
     for rec in records:
         key = str(rec.get(key_field) or "")
         if not key:
@@ -76,10 +87,12 @@ def _publish(producer: Any, topic: str, key_field: str, records: list[dict[str, 
         if count % 500 == 0:
             producer.poll(0)
     producer.flush(60)
+    assert count <= MAX_DIM_RECORDS, "published count exceeded the dimension bound"
     return count
 
 
 def main(argv: list[str] | None = None) -> int:
+    assert argv is None or isinstance(argv, list), "argv must be a list when provided"
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--routes", type=Path, default=DEFAULT_ROUTES)
     parser.add_argument("--stops", type=Path, default=DEFAULT_STOPS)
@@ -96,6 +109,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Print counts only; do not connect to Kafka",
     )
     args = parser.parse_args(argv)
+    assert args.routes is not None and args.stops is not None, "route and stop paths are required"
 
     routes = _load_records(args.routes)
     stops = _load_records(args.stops)

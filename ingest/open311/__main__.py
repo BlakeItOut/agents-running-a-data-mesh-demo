@@ -13,6 +13,7 @@ from .state import PollerState
 
 
 def main(argv: list[str] | None = None) -> int:
+    assert argv is None or isinstance(argv, list), "argv must be a list when provided"
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s trace_id=%(otelTraceID)s span_id=%(otelSpanID)s %(message)s",
@@ -22,6 +23,8 @@ def main(argv: list[str] | None = None) -> int:
 
     configure()
     config = load_config(argv)
+    assert isinstance(config.agency_id, str) and config.agency_id, "agency_id must be non-empty"
+    assert config.max_pages >= 1, "max_pages must be at least 1"
     client = Open311Client(
         config.base_url,
         timeout_seconds=config.timeout_seconds,

@@ -16,6 +16,8 @@ def build_sink(
     kafka_client_config: dict[str, str] | None = None,
     verify_kafka: bool = False,
 ) -> RecordSink:
+    assert isinstance(sink, str), "sink name must be a string"
+    assert isinstance(output_dir, str) and output_dir, "output_dir must be a non-empty string"
     if sink == "stdout":
         return StdoutSink()
     if sink == "file":
