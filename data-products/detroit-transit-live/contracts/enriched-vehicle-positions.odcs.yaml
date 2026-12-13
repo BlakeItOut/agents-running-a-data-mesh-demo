@@ -146,13 +146,32 @@ schema:
         logicalType: string
         physicalType: string
         required: false
-        description: Null on 50/50 samples. Raw payloads did not carry stop_id.
+        description: >
+          Raw GTFS-RT stop_id when the feed sends one. DDOT vehicle
+          positions did not (0/30 Kafka samples, 0/102 live feed
+          entities at 2026-12-13T15:07:51Z). Otherwise the stop on
+          route_id nearest the 0.001-degree cell center in
+          detroit.transit.dim.gtfs_route_stop_cell. A 12-vehicle
+          replay at 2026-12-13T15:43:49Z returned stop_id on 12/12
+          enriched records.
         classification: public
+        quality:
+          - type: text
+            dimension: accuracy
+            severity: warning
+            businessImpact: operational
+            description: >
+              Cell lookup agreed with the exact nearest stop on the
+              route for 78 of 97 live vehicles (19 adjacent-cell
+              disagreements, 0 misses). Vehicles with no route_id
+              stay null.
       - name: stop_name
         logicalType: string
         physicalType: string
         required: false
-        description: Null on 50/50 samples. The stops join did not match.
+        description: >
+          Stop name for stop_id, from the cell record or the stops
+          dimension. Non-null on the same 12/12 replay.
         classification: public
       - name: stop_lat
         logicalType: number
@@ -250,6 +269,37 @@ schema:
           Avro timestamp-millis. Set from feed_timestamp, not from
           CURRENT_TIMESTAMP.
         classification: public
+
+slaProperties:
+  - property: latency
+    value: 120
+    unit: s
+    element: event_ts
+    driver: operational
+    description: >
+      Seconds from a raw vehicle record landing to the enriched
+      record. The 12-vehicle replay at 2026-12-13T15:43:49Z was
+      visible on the enriched topic within 16 seconds. Target 120.
+  - property: freshness
+    value: 86400
+    unit: s
+    element: ingest_ts
+    driver: operational
+    description: >
+      Age of the newest raw burst the retained topic must stay
+      inside. Observed ingest bursts 2026-12-12T05:40:57Z,
+      2026-12-12T21:17:09Z, 2026-12-13T09:13:16Z,
+      2026-12-13T14:34:23Z. Gaps were 56166, 42979, and 19253
+      seconds. The poller cron is every 30 minutes. The retained
+      history does not meet that cadence. 86400 seconds covers the
+      longest observed gap.
+  - property: generalAvailability
+    value: "2026-12-13T15:43:49Z"
+    driver: operational
+    description: >
+      12 of 12 replayed vehicles that had route_id and a position
+      produced an enriched record with stop_id, stop_name, and
+      route_short_name after the cell topic changelog had been read.
 
 team:
   name: Detroit Transit Live

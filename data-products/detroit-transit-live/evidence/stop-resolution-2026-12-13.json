@@ -1,0 +1,223 @@
+{
+  "captured_at": "2026-12-13T15:43:49Z",
+  "environment_id": "env-n9y8kv",
+  "cluster_id": "lkc-81owqp7",
+  "statement": "detroit-transit-enrich-vehicle-positions",
+  "cell_topic": "detroit.transit.dim.gtfs_route_stop_cell",
+  "cell_count": 168782,
+  "scale": 1000,
+  "static_gtfs": {
+    "feed_version": "S1000180",
+    "feed_start_date": "20260427",
+    "feed_end_date": "20260703",
+    "source": "Mobility Database mdb-464"
+  },
+  "why_not_trip_id": {
+    "live_vehicles": 103,
+    "trip_id_in_static_trips": 30,
+    "schedule_time_delta_p50_seconds": 17466,
+    "schedule_stop_distance_p50_meters": 10695,
+    "note": "Static feed ended 2026-07-03. Timestamp proximity to stop_times attaches the wrong stop."
+  },
+  "route_spatial": {
+    "live_feed_scored": 97,
+    "exact_nearest_agree": 78,
+    "adjacent_cell_disagree": 19,
+    "cell_miss": 0,
+    "no_route_id": 6
+  },
+  "enriched_replay": {
+    "captured_at": "2026-12-13T15:45:00Z",
+    "stamp": "2026-12-13T15:43:49.000000Z",
+    "replayed": 12,
+    "matched": 12,
+    "stop_non_null": 12,
+    "route_short_name_non_null": 12,
+    "samples": [
+      {
+        "vehicle_id": "1405",
+        "route_id": "67",
+        "route_short_name": "67",
+        "route_long_name": "Cadillac-Harper",
+        "route_color": "5f6369",
+        "stop_id": "2152",
+        "stop_name": "McClellan & Charlevoix",
+        "stop_lat": 42.36774,
+        "stop_lon": -82.990914,
+        "latitude": 42.3678092956543,
+        "longitude": -82.9909439086914,
+        "ingest_ts": "2026-12-13T15:43:49.000000Z"
+      },
+      {
+        "vehicle_id": "2532",
+        "route_id": "17",
+        "route_short_name": "17",
+        "route_long_name": "Eight Mile",
+        "route_color": "0088ce",
+        "stop_id": "5184",
+        "stop_name": "7 Mile & Lenore",
+        "stop_lat": 42.428901,
+        "stop_lon": -83.281905,
+        "latitude": 42.42879867553711,
+        "longitude": -83.28182220458984,
+        "ingest_ts": "2026-12-13T15:43:49.000000Z"
+      },
+      {
+        "vehicle_id": "1923",
+        "route_id": "60",
+        "route_short_name": "60",
+        "route_long_name": "Evergreen",
+        "route_color": "0088ce",
+        "stop_id": "4385",
+        "stop_name": "Evergreen & Tireman",
+        "stop_lat": 42.350011,
+        "stop_lon": -83.235692,
+        "latitude": 42.349788665771484,
+        "longitude": -83.23565673828125,
+        "ingest_ts": "2026-12-13T15:43:49.000000Z"
+      },
+      {
+        "vehicle_id": "1511",
+        "route_id": "52",
+        "route_short_name": "52",
+        "route_long_name": "Chene",
+        "route_color": "5f6369",
+        "stop_id": "2969",
+        "stop_name": "Chene & Vernor",
+        "stop_lat": 42.350207,
+        "stop_lon": -83.030433,
+        "latitude": 42.34953689575195,
+        "longitude": -83.03038024902344,
+        "ingest_ts": "2026-12-13T15:43:49.000000Z"
+      },
+      {
+        "vehicle_id": "1725",
+        "route_id": "12",
+        "route_short_name": "12",
+        "route_long_name": "Conant",
+        "route_color": "5f6369",
+        "stop_id": "4876",
+        "stop_name": "Mt Elliott & Vernor",
+        "stop_lat": 42.354803,
+        "stop_lon": -83.017432,
+        "latitude": 42.354557037353516,
+        "longitude": -83.01717376708984,
+        "ingest_ts": "2026-12-13T15:43:49.000000Z"
+      },
+      {
+        "vehicle_id": "2018",
+        "route_id": "54",
+        "route_short_name": "54",
+        "route_long_name": "Wyoming",
+        "route_color": "5f6369",
+        "stop_id": "2313",
+        "stop_name": "Wyoming & Diversey",
+        "stop_lat": 42.348566,
+        "stop_lon": -83.15725,
+        "latitude": 42.348758697509766,
+        "longitude": -83.15734100341797,
+        "ingest_ts": "2026-12-13T15:43:49.000000Z"
+      },
+      {
+        "vehicle_id": "1526",
+        "route_id": "41",
+        "route_short_name": "41",
+        "route_long_name": "Schaefer",
+        "route_color": "5f6369",
+        "stop_id": "4127",
+        "stop_name": "Schaefer & Capitol",
+        "stop_lat": 42.376869,
+        "stop_lon": -83.178207,
+        "latitude": 42.377403259277344,
+        "longitude": -83.17817687988281,
+        "ingest_ts": "2026-12-13T15:43:49.000000Z"
+      },
+      {
+        "vehicle_id": "2209",
+        "route_id": "8",
+        "route_short_name": "8",
+        "route_long_name": "Warren",
+        "route_color": "004851",
+        "stop_id": "11",
+        "stop_name": "Warren & Ann Arbor Tr",
+        "stop_lat": 42.341833,
+        "stop_lon": -83.262611,
+        "latitude": 42.34175491333008,
+        "longitude": -83.26219940185547,
+        "ingest_ts": "2026-12-13T15:43:49.000000Z"
+      },
+      {
+        "vehicle_id": "1728",
+        "route_id": "6",
+        "route_short_name": "6",
+        "route_long_name": "Gratiot",
+        "route_color": "004851",
+        "stop_id": "5020",
+        "stop_name": "Michigan & First",
+        "stop_lat": 42.331817,
+        "stop_lon": -83.054709,
+        "latitude": 42.33169937133789,
+        "longitude": -83.05490112304688,
+        "ingest_ts": "2026-12-13T15:43:49.000000Z"
+      },
+      {
+        "vehicle_id": "1726",
+        "route_id": "31",
+        "route_short_name": "31",
+        "route_long_name": "Mack",
+        "route_color": "0088ce",
+        "stop_id": "4017",
+        "stop_name": "Mack & Berkshire",
+        "stop_lat": 42.389175,
+        "stop_lon": -82.937283,
+        "latitude": 42.389251708984375,
+        "longitude": -82.93717956542969,
+        "ingest_ts": "2026-12-13T15:43:49.000000Z"
+      },
+      {
+        "vehicle_id": "1803",
+        "route_id": "7",
+        "route_short_name": "7",
+        "route_long_name": "Seven Mile",
+        "route_color": "004851",
+        "stop_id": "2230",
+        "stop_name": "Chester & Hereford",
+        "stop_lat": 42.419679,
+        "stop_lon": -82.931121,
+        "latitude": 42.419708251953125,
+        "longitude": -82.93074798583984,
+        "ingest_ts": "2026-12-13T15:43:49.000000Z"
+      },
+      {
+        "vehicle_id": "1406",
+        "route_id": "67",
+        "route_short_name": "67",
+        "route_long_name": "Cadillac-Harper",
+        "route_color": "5f6369",
+        "stop_id": "2130",
+        "stop_name": "Kercheval & Sheridan",
+        "stop_lat": 42.356786,
+        "stop_lon": -83.004479,
+        "latitude": 42.3568000793457,
+        "longitude": -83.00416564941406,
+        "ingest_ts": "2026-12-13T15:43:49.000000Z"
+      }
+    ]
+  },
+  "freshness": {
+    "raw_ingest_bursts": [
+      "2026-12-12T05:40:57.420421Z",
+      "2026-12-12T21:17:09.634589Z",
+      "2026-12-13T09:13:16.588411Z",
+      "2026-12-13T14:34:23.124300Z"
+    ],
+    "gaps_seconds": [
+      56166,
+      42979,
+      19253
+    ],
+    "sla_freshness_seconds": 86400,
+    "enrichment_latency_target_seconds": 120,
+    "replay_visible_within_seconds": 16
+  }
+}

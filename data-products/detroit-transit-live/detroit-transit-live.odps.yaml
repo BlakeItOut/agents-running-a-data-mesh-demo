@@ -27,21 +27,21 @@ description:
     the Flink enrichment of those positions with static GTFS routes and
     stops, and DDOT service alerts, on cluster lkc-81owqp7.
   limitations: >
-    Maturity is M2 (contracted), not M3. MATURITY.md (PR #40) requires
-    flowing data, data-quality rules, green feed liveness, and lineage
-    visible in Confluent Cloud before M3. Feeds answered HTTP 200
-    protobuf on 2026-12-13. PR #87 produced vehicles=96 and alerts=2 at
-    2026-12-13T14:34:23Z and enriched retention moved 223 to 319. Stream
-    Catalog lineage returned HTTP 404 for the Flink and Kafka API keys
-    (flink/agents/lineage.json). Schema Registry GET /subjects returned
-    HTTP 401 at Actions run 49121511725, so subject names are not
-    confirmed. The enrichment statement phase is COMPLETED, not RUNNING.
-    Sampled enriched Kafka keys were null (50/50) and stop fields were
-    null (50/50) because raw payloads carried no stop_id. Schools,
-    portal bus stops, and parcels are ArcGIS inputs. They are not Kafka
-    topics and the Flink statement does not join them. PR #34's draft
-    topic transportation.detroit.vehicle_positions.enriched does not
-    exist. No SLA is declared.
+    Maturity stays M2 until a Schema Registry key reads Stream Catalog
+    lineage for the enriched topic. The HTTP 404 in
+    flink/agents/lineage.json is the catalog path on the Kafka and
+    Flink hosts, not a missing ADVANCED package. env-n9y8kv is
+    ADVANCED. Kafka and Flink keys get HTTP 401 on the Schema Registry
+    host. See evidence/lineage-diagnosis.md. Raw vehicle records still
+    carry no stop_id. The enrichment resolves a stop from
+    detroit.transit.dim.gtfs_route_stop_cell. A 12-vehicle replay at
+    2026-12-13T15:43:49Z returned stop_id on 12/12 enriched records.
+    The enriched ODCS declares latency 120 seconds and freshness
+    86400 seconds, measured from the retained ingest bursts. That
+    declaration is not an M4 claim. Schools, portal bus stops, and
+    parcels are ArcGIS inputs and are not joined. The enrichment
+    statement phase is COMPLETED. Enriched Kafka keys were null on
+    the earlier 50-record sample.
   usage: >
     Read output port enriched-vehicle-positions for the governed stream.
     Read raw-vehicle-positions for the poller JSON. Read service-alerts
@@ -61,8 +61,9 @@ customProperties:
   - property: maturity
     value: M2
     description: >
-      Contracted per MATURITY.md on PR #40. Not M3. Lineage is not
-      visible in Stream Catalog (HTTP 404, flink/agents/lineage.json).
+      Contracted per MATURITY.md on PR #40. Not M3 until Stream Catalog
+      entity lineage is read with a Schema Registry key. Stop resolution
+      and the enriched SLA are evidenced separately.
   - property: maturityEvidence
     value: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/40
     description: Ladder definition. Not merged to main.
@@ -82,9 +83,9 @@ context:
     Bind ports to the contracts in contracts/. Do not copy Schema
     Registry Avro into this file. When a subject is confirmed, keep the
     subject name on the ODCS server and leave the Avro in the registry.
-    Do not raise maturity above M2 until Stream Catalog or a console
-    lineage capture shows raw to enriched, and until stop enrichment
-    or its removal is explicit.
+    Do not raise maturity above M2 until a Schema Registry key reads
+    Stream Catalog relationshipAttributes for the enriched topic.
+    Stop resolution evidence is evidence/stop-resolution-2026-12-13.json.
   verifiedStatements:
     - id: where-it-runs
       question: "Which Confluent resources does this product use?"
@@ -98,10 +99,10 @@ context:
       answer: >
         The manifest and output contracts validate, and each output
         contract has a schema and an owner. M3 also needs lineage
-        visible in Confluent Cloud. Stream Catalog returned HTTP 404
-        (flink/agents/lineage.json, captured 2026-12-13T14:36:00Z).
-        Schema Registry subject listing returned HTTP 401 (Actions run
-        49121511725).
+        visible in Confluent Cloud. Catalog calls on the Kafka and
+        Flink hosts return HTTP 404. The same keys on the Schema
+        Registry host return HTTP 401. A Schema Registry key is the
+        missing scope. See evidence/lineage-diagnosis.md.
   constraints:
     - id: no-placeholder-endpoints
       constraint: >

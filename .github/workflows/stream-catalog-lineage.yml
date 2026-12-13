@@ -1,0 +1,104 @@
+# Read Stream Catalog lineage for Detroit Transit Live.
+#
+# Mints a short-lived Schema Registry API key with the Cloud API secret,
+# records HTTP status for the catalog entity path and for the Kafka/Flink
+# keys on the wrong hosts, then deletes the short-lived key.
+# Secrets are masked and never written to the artifact.
+#
+# Manual: Actions → stream-catalog-lineage → Run workflow
+#   gh workflow run stream-catalog-lineage.yml --ref <branch>
+
+name: stream-catalog-lineage
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  STATE_ARTIFACT: terraform-state
+  PYTHONUNBUFFERED: "1"
+  DETROIT_ENV_ID: env-n9y8kv
+  DETROIT_KAFKA_CLUSTER_ID: lkc-81owqp7
+
+jobs:
+  lineage:
+    name: stream-catalog-lineage
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CONFLUENT_CLOUD_API_KEY: ${{ secrets.CONFLUENT_CLOUD_API_KEY }}
+      CONFLUENT_CLOUD_API_SECRET: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Require Cloud API secrets
+        run: |
+          set -euo pipefail
+          if [[ -z "${CONFLUENT_CLOUD_API_KEY:-}" || -z "${CONFLUENT_CLOUD_API_SECRET:-}" ]]; then
+            echo "::error::Missing CONFLUENT_CLOUD_API_KEY and/or CONFLUENT_CLOUD_API_SECRET."
+            exit 1
+          fi
+          echo "Cloud API credentials are present (values not logged)."
+
+      - name: Restore terraform-state artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tf-state-restore
+          ARTIFACT_ID="$(
+            gh api \
+              -H "Accept: application/vnd.github+json" \
+              "/repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${STATE_ARTIFACT}&per_page=20" \
+              --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | reverse | .[0].id // empty'
+          )"
+          if [[ -z "${ARTIFACT_ID}" ]]; then
+            echo "::error::No '${STATE_ARTIFACT}' artifact found."
+            exit 1
+          fi
+          gh api \
+            -H "Accept: application/vnd.github+json" \
+            "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}/zip" \
+            > /tmp/tf-state-restore/state.zip
+          unzip -qo /tmp/tf-state-restore/state.zip -d /tmp/tf-state-restore/out
+          find /tmp/tf-state-restore/out -type f -name 'terraform.tfstate' -exec cp -f {} /tmp/tf-state-restore/terraform.tfstate \;
+          chmod 600 /tmp/tf-state-restore/terraform.tfstate
+          echo "Restored terraform.tfstate (secrets not logged)."
+
+      - name: Load Kafka and Flink keys for the negative probes
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/load_kafka_env_from_tfstate.py \
+            --state /tmp/tf-state-restore/terraform.tfstate \
+            --out /tmp/tf-state-restore/kafka.env
+          python3 scripts/ci/load_flink_env_from_tfstate.py \
+            --state /tmp/tf-state-restore/terraform.tfstate \
+            --out /tmp/tf-state-restore/flink.env
+          chmod 600 /tmp/tf-state-restore/kafka.env /tmp/tf-state-restore/flink.env
+
+      - name: Probe Stream Catalog
+        run: |
+          set -euo pipefail
+          set -a
+          # shellcheck disable=SC1091
+          source /tmp/tf-state-restore/kafka.env
+          # shellcheck disable=SC1091
+          source /tmp/tf-state-restore/flink.env
+          set +a
+          python3 scripts/ci/stream_catalog_lineage.py \
+            --out data-products/detroit-transit-live/evidence/stream-catalog-lineage.json
+
+      - name: Upload lineage evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: stream-catalog-lineage
+          path: data-products/detroit-transit-live/evidence/stream-catalog-lineage.json
+          retention-days: 14
+
+      - name: Scrub credential files
+        if: always()
+        run: rm -rf /tmp/tf-state-restore

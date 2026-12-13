@@ -16,7 +16,7 @@ tenant: streamhouse-builders-day
 description:
   purpose: >
     Contract for the compacted GTFS routes and stops topics the Flink
-    enrichment joins.
+    enrichment joins, plus the derived route-stop cell topic.
   limitations: >
     DDL in flink/sql/01a and 01b says value.format json-registry. The
     2026-12-13T14:27:41Z sample was plain JSON with no Schema Registry
@@ -25,8 +25,11 @@ description:
     2026-12-12T14:41:44Z. These topics are static GTFS from the Mobility
     Database mirror, not the ArcGIS bus-stop layer.
   usage: >
-    Join routes on route_id and stops on stop_id. The enrichment SQL
-    reads the typed views, not these topics directly.
+    Join routes on route_id. Join stops on stop_id when the raw record
+    has one. Otherwise join detroit.transit.dim.gtfs_route_stop_cell
+    on route_id and the 0.001-degree cell of latitude and longitude.
+    That cell topic is built from trips.txt, stop_times.txt, and
+    stops.txt by tools/dimensions/publish_route_stop_cells.py.
 
 tags:
   - gtfs
