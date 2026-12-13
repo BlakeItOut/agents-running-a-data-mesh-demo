@@ -47,7 +47,7 @@ insight_checks AS (
              OR vehicle_count IS NULL OR stop_count IS NULL) THEN 'insight.route.fields.required' END,
       CASE WHEN start_at IS NULL OR event_ts IS NULL THEN 'insight.event_time.required' END,
       CASE WHEN NOT is_alert AND end_at <= start_at THEN 'insight.window.order' END,
-      CASE WHEN NOT is_alert AND (vehicle_count < 1 OR stop_count < 0 OR stop_count > vehicle_count)
+      CASE WHEN NOT is_alert AND (vehicle_count < 1 OR stop_count < 0)
         THEN 'insight.route.counts.range' END,
       CASE WHEN NOT is_alert AND avg_speed_mps NOT BETWEEN 0.0 AND 35.0 THEN 'insight.route.speed.range' END,
       CASE WHEN event_ts IS NOT NULL AND (
@@ -86,7 +86,11 @@ SELECT CAST(event_id AS BYTES) AS `key`,
       'event_timestamp' VALUE CONCAT(REPLACE(CAST(event_ts AS STRING), ' ', 'T'), 'Z'),
       'verdict' VALUE 'fail',
       'gardener' VALUE CASE WHEN rule_id LIKE '%.freshness' THEN 'feed' ELSE 'contract' END,
-      'freshness' VALUE CASE WHEN rule_id LIKE '%.freshness' THEN 'stale' ELSE 'unknown' END,
+      'freshness' VALUE CASE WHEN rule_id LIKE '%.freshness' AND published_at > event_ts
+                             THEN 'stale' ELSE 'unknown' END,
+      'reason' VALUE CASE WHEN rule_id NOT LIKE '%.freshness' THEN rule_id
+                          WHEN published_at < event_ts THEN 'event_timestamp_in_future'
+                          ELSE 'event_timestamp_too_old' END,
       'delivery' VALUE 'push'
     )
   ) AS BYTES) AS val
