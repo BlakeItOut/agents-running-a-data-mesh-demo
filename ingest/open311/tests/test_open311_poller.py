@@ -59,6 +59,23 @@ class NormalizeTests(unittest.TestCase):
         self.assertEqual(record["ingested_at"], "2026-12-12T00:00:00Z")
         self.assertNotIn("long", record)
 
+    def test_normalize_converts_optional_text_and_rejects_nonfinite_coordinates(self) -> None:
+        record = normalize_request(
+            {"service_request_id": 7, "service_name": 10, "lat": "42.3", "long": "NaN"},
+            event_type="created",
+        )
+        self.assertEqual(record["service_request_id"], "7")
+        self.assertEqual(record["service_name"], "10")
+        self.assertIsNone(record["status_notes"])
+        self.assertEqual(record["lat"], 42.3)
+        self.assertIsNone(record["lon"])
+        for value in (float("inf"), "-Infinity", True, {}, "bad", 10**400):
+            with self.subTest(value=value):
+                record = normalize_request(
+                    {"service_request_id": 7, "lat": value}, event_type="created"
+                )
+                self.assertIsNone(record["lat"])
+
 
 class StateAndDedupeTests(unittest.TestCase):
     def test_first_pass_emits_all_as_created(self) -> None:
@@ -158,7 +175,7 @@ class FileSinkTests(unittest.TestCase):
             }
         )
         sink.close()
-        path = out_dir / "detroit.civic.raw.open311_requests.jsonl"
+        path = out_dir / "detroit.civic.open311.requests.jsonl"
         lines = path.read_text(encoding="utf-8").strip().splitlines()
         self.assertEqual(len(lines), 2)
         first = json.loads(lines[0])
@@ -258,7 +275,7 @@ class ClientTests(unittest.TestCase):
 
 
 class PollerIntegrationTests(unittest.TestCase):
-    def test_poll_once_uses_updated_after_and_persists(self) -> None:
+    def test_poll_once_dedupes_locally_and_persists_without_api_cursor(self) -> None:
         fixture = load_fixture()
         state_path = Path(__file__).parent / ".tmp" / "poll_state.json"
         if state_path.exists():
@@ -276,17 +293,16 @@ class PollerIntegrationTests(unittest.TestCase):
         brand_new = dict(fixture[1])
         brand_new["service_request_id"] = 99999999
         brand_new["updated_datetime"] = "2026-12-12T15:01:00-05:00"
-        client.fetch_all_pages.return_value = [updated, brand_new]
+        client.fetch_all_pages.return_value = [fixture[0], updated, brand_new]
 
         sink = MemorySink()
         poller = Open311Poller(client, state, sink, agency_id="507")
         stats = poller.poll_once()
 
-        client.fetch_all_pages.assert_called_once()
-        kwargs = client.fetch_all_pages.call_args.kwargs
-        self.assertEqual(kwargs["updated_after"], fixture[0]["updated_datetime"])
+        client.fetch_all_pages.assert_called_once_with(status=None, max_pages=20)
         self.assertEqual(stats["created"], 1)
         self.assertEqual(stats["updated"], 1)
+        self.assertEqual(stats["skipped"], 1)
         self.assertTrue(state_path.exists())
         reloaded = json.loads(state_path.read_text(encoding="utf-8"))
         self.assertIn("99999999", reloaded["requests"])

@@ -38,8 +38,9 @@ Missing / stale form fields first — highest risk of an invalid entry if left u
 6. **C — Feed producer freshness + `dataquality.*` backbone:** ensure producers leave successful evidence while the demo cluster is live, and that the events backbone emits `dataquality.*` for gardeners to consume (`ingest-pollers` had **0** Actions runs at gardening sweep 1; gardeners consume backbone events rather than owning standing HTTP polls). — mode: `feature`  
    **Verify:** recent `dataquality.feed.checked` / `dataquality.producer.success` on `detroit.transit.ops.events` (backbone in-tree via #76), **or** interim: `gh run list --workflow=ingest-pollers.yml` / `ops-events-dataquality.yml` success with retained_messages cited.
 
-7. **A/C — Open311 civic topic decision:** either add `detroit.civic.raw.open311_requests` (or chosen name) via Terraform + wire Kafka sink, or explicitly scope submission to file-sink-only and say so in ODPS limitations. — mode: `feature`  
-   **Verify:** Terraform plan logged + topic in CLI/MCP read-back, **or** submission docs/ODPS limitations state file-sink-only with evidence path.
+7. **A/C — Deploy the [Detroit Open311 product](data-products/open311/README.md):** apply the Terraform-declared `detroit.civic.open311.requests` topic and run the Kafka poller against `lkc-81owqp7`. — mode: `feature`
+   **Verify:** scoped Terraform plan, topic CLI read-back, and nonzero count plus payload shape from a fresh Kafka produce/read-back on that cluster.
+   Retained earlier entry (same bullet, superseded by the deploy line): either add `detroit.civic.raw.open311_requests` (or chosen name) via Terraform + wire Kafka sink, or explicitly scope submission to file-sink-only and say so in ODPS limitations. Earlier verify line: Terraform plan logged + topic in CLI/MCP read-back, **or** submission docs/ODPS limitations state file-sink-only with evidence path.
 
 8. ~~**G/B — Land maturity model + gate docs** (rebase [#40](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/40) or re-cut `MATURITY.md` / `GATE.md`) before any product claims **M3+**.~~ done in #40. — mode: `feature`  
    **Verify:** `MATURITY.md` and `GATE.md` in tree; `tools/verify/check_odps_odcs.sh` runs `.github/scripts/check_contracts.py`.

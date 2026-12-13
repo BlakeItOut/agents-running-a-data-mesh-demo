@@ -1,14 +1,14 @@
-# Detroit transit Kafka topics — raw / enriched positions, alerts, data products,
-# plus compacted static GTFS dimension topics for Flink enrichment joins.
+# Detroit streaming topics, plus compacted static GTFS dimensions for Flink joins.
 
 locals {
-  detroit_transit_topics = toset([
+  detroit_stream_topics = toset([
     "detroit.transit.raw.vehicle_positions",
     "detroit.transit.enriched.vehicle_positions",
     "detroit.transit.service_alerts",
     "detroit.transit.data_products",
     # Ops event backbone (gardeners/builders). Dedicated topic — not data_products.
     "detroit.transit.ops.events",
+    "detroit.civic.open311.requests",
   ])
 
   detroit_dim_topics = toset([
@@ -18,7 +18,7 @@ locals {
 }
 
 resource "confluent_kafka_topic" "detroit_transit" {
-  for_each = local.detroit_transit_topics
+  for_each = local.detroit_stream_topics
 
   kafka_cluster {
     id = confluent_kafka_cluster.detroit_transit.id

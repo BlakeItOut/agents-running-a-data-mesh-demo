@@ -1,0 +1,35 @@
+apiVersion: v1.1.0
+kind: DataProduct
+id: f1ca5b64-a31f-4f7d-9441-b6f55f6a6bb5
+name: Detroit Open311
+version: 0.1.0
+status: draft
+domain: civic
+tenant: streamhouse-builders-day
+type: sourceAligned
+
+description:
+  purpose: >
+    Make recent Detroit non-emergency service requests consumable as a keyed
+    event stream for civic analysis, including the Detroit Opportunity Scan.
+  limitations: >
+    Polls the public source rather than receiving push events; not a complete
+    history. The Confluent port requires topic provisioning and authorized
+    ingest. Public-source location and free-text fields may be identifying.
+  usage: Subscribe to open311-requests and materialize the latest observation per key.
+
+outputPorts:
+  - name: open311-requests
+    type: eventStream
+    version: 0.1.0
+    contractId: c20f1d35-4b1f-440a-9422-214ba53990ba
+    description: Observed versions of service requests from Improve Detroit.
+    customProperties:
+      - property: kafkaTopic
+        value: detroit.civic.open311.requests
+        vendor: confluent
+
+authoritativeDefinitions:
+  - type: source
+    url: https://seeclickfix.com/open311/v2/507/requests.json
+    description: Keyless SeeClickFix GeoReport v2 request endpoint for Detroit.

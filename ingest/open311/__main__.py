@@ -29,7 +29,12 @@ def main(argv: list[str] | None = None) -> int:
         page_size=config.page_size,
     )
     state = PollerState(config.state_path, agency_id=config.agency_id)
-    sink = build_sink(config.sink, output_dir=config.output_dir)
+    sink = build_sink(
+        config.sink,
+        output_dir=config.output_dir,
+        kafka_client_config=config.kafka_client_config,
+        verify_kafka=config.verify_kafka,
+    )
     poller = Open311Poller(
         client,
         state,

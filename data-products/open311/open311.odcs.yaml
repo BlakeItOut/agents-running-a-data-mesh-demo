@@ -1,0 +1,119 @@
+apiVersion: v3.2.0
+kind: DataContract
+id: c20f1d35-4b1f-440a-9422-214ba53990ba
+name: Detroit Open311 Requests
+version: 0.1.0
+status: draft
+domain: civic
+dataProduct: Detroit Open311
+tenant: streamhouse-builders-day
+
+description:
+  purpose: Provide recent non-emergency Improve Detroit service requests and observed changes.
+  limitations: >
+    A bounded poll of a mutable public API, not an authoritative change log or
+    a historical backfill. Intermediate changes may be missed. Replays can
+    occur after producer failures or checkpoint loss. Restricted Kafka access
+    does not imply the source fields are anonymized.
+  usage: >
+    Decode the Kafka key as a UTF-8 service_request_id and the value as a
+    UTF-8 JSON object (no Schema Registry framing). Use the key for request
+    identity, updated_datetime for the source version, and ingested_at for
+    observation time. First observation of a request is labeled created even
+    if the request predates the poller.
+
+servers:
+  - server: confluent-kafka
+    type: kafka
+    environment: builders-day
+    host: "${KAFKA_BOOTSTRAP_SERVERS}"
+    format: json
+    description: >
+      Intended Confluent Cloud cluster lkc-81owqp7 in env-n9y8kv.
+      Resolve the bootstrap from Terraform output kafka_bootstrap_endpoint.
+
+schema:
+  - name: ServiceRequestObservation
+    physicalName: detroit.civic.open311.requests
+    logicalType: object
+    physicalType: topic
+    dataGranularityDescription: One observed version of one service request per message
+    properties:
+      - name: source
+        logicalType: string
+        required: true
+        description: Always seeclickfix.open311 for this poller.
+      - name: agency_id
+        logicalType: string
+        required: true
+        description: City of Detroit SeeClickFix agency identifier (507).
+      - name: event_type
+        logicalType: string
+        required: true
+        description: "'created' on first observation or 'updated' on a subsequent version."
+      - name: service_request_id
+        logicalType: string
+        required: true
+        description: Public Open311 request ID, also used as the Kafka key; not unique across observations.
+      - name: service_code
+        logicalType: string
+        description: Public SeeClickFix service category code.
+      - name: service_name
+        logicalType: string
+        description: Public service category label.
+      - name: status
+        logicalType: string
+        description: Source status, for example open or closed.
+      - name: status_notes
+        logicalType: string
+        description: Public source status notes; may contain free text.
+      - name: description
+        logicalType: string
+        description: Public source description; may contain resident-entered free text.
+      - name: agency_responsible
+        logicalType: string
+        description: Responsible agency as published by the source.
+      - name: address
+        logicalType: string
+        description: Public reported location text; may contain a street address.
+      - name: address_id
+        logicalType: string
+        description: Public address identifier when supplied.
+      - name: zipcode
+        logicalType: string
+        description: Public ZIP code, with leading zeros preserved.
+      - name: lat
+        logicalType: number
+        description: Public latitude in decimal degrees.
+      - name: lon
+        logicalType: number
+        description: Public longitude in decimal degrees (source field long).
+      - name: media_url
+        logicalType: string
+        description: Public media link from the source; the producer does not fetch it.
+      - name: requested_datetime
+        logicalType: timestamp
+        physicalType: string
+        description: Source-reported creation time (ISO 8601).
+      - name: updated_datetime
+        logicalType: timestamp
+        physicalType: string
+        description: Source-reported last modification time (ISO 8601).
+      - name: expected_datetime
+        logicalType: timestamp
+        physicalType: string
+        description: Source-reported expected resolution time (ISO 8601).
+      - name: service_notice
+        logicalType: string
+        description: Public source notice when supplied.
+      - name: ingested_at
+        logicalType: timestamp
+        physicalType: string
+        required: true
+        description: UTC poll timestamp set by the producer (ISO 8601).
+
+slaProperties:
+  - property: retention
+    value: 7
+    unit: d
+    description: Default delete retention from the shared Terraform stream topic config.

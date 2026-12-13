@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import tempfile
+from copy import copy
 from pathlib import Path
 from typing import Any
 
@@ -63,6 +64,17 @@ class PollerState:
             tmp.write("\n")
             tmp_path = Path(tmp.name)
         tmp_path.replace(self.path)
+
+    def stage(self) -> PollerState:
+        staged = copy(self)
+        staged.requests = self.requests.copy()
+        return staged
+
+    def commit(self, staged: PollerState) -> None:
+        staged.save()
+        self.requests = staged.requests
+        self.last_seen_updated_at = staged.last_seen_updated_at
+        self.last_poll_at = staged.last_poll_at
 
     def seen_updated_at(self, service_request_id: str) -> str | None:
         return self.requests.get(str(service_request_id))
