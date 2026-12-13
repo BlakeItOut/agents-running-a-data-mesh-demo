@@ -17,7 +17,7 @@ Verdicts: **PASS** | **PASS-WITH-NOTES** | **FAIL** | **UNPROVEN**.
 | 3 | Every ODPS/ODCS vs official Bitol JSON Schemas (strict, local) | **PASS** (0 validation errors on 2 files) |
 | 4 | PR #52 claim: 38 records on `detroit.transit.raw.vehicle_positions` | **UNPROVEN** by Actions; **partially corroborated** by agent-VM watermark only |
 
-Mismatches → [BACKLOG.md](BACKLOG.md) items **10–12**.
+Mismatches → [BACKLOG.md](BACKLOG.md) items **17–19**.
 
 ---
 
@@ -65,7 +65,7 @@ PR #42 verify gate was `ODPS/ODCS: SKIP`. BACKLOG item 5 remains open. The only 
 
 ### Verdict — **PASS-WITH-NOTES**
 
-Live protobuf shape and freshness match what the poller decodes and emits. **Mismatch:** no ODCS contract documents that shape (BACKLOG **10** / existing item **5**).
+Live protobuf shape and freshness match what the poller decodes and emits. **Mismatch:** no ODCS contract documents that shape (BACKLOG **17** / existing item **5**).
 
 ---
 
@@ -137,7 +137,7 @@ Repo gate script exit code: **0** (matches independent run).
 ### Notes (not schema failures)
 
 - Telemetry ODPS `managementPorts` still use `catalog.example.com` / `observe.example.com` placeholders — allowed by the schema, but not production endpoints.
-- Absence of Transit Live ODPS/ODCS is a **coverage** gap, not a schema validation failure (BACKLOG **5** / **10**).
+- Absence of Transit Live ODPS/ODCS is a **coverage** gap, not a schema validation failure (BACKLOG **5** / **17**).
 
 ### Verdict — **PASS**
 
@@ -192,7 +192,7 @@ Open311 `2000` **is** tool-backed (`fetched=2000` / `open311_file_sink_records=2
 
 ### Verdict — **UNPROVEN** (as a CI/workflow claim) / **partially corroborated** (agent-VM watermark only)
 
-Mismatch → BACKLOG **11** (durable Actions re-verify) and **12** (separate produce count from retained watermark; baseline before produce).
+Mismatch → BACKLOG **18** (durable Actions re-verify) and **19** (separate produce count from retained watermark; baseline before produce).
 
 ---
 
