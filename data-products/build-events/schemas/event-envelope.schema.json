@@ -25,6 +25,8 @@
         "github.revert.merged",
         "github.main.went_red",
         "github.main.went_green",
+        "github.merge.enabled",
+        "github.merge.paused",
         "billing.grokbuild.cycle_usage",
         "billing.grokbuild.usage_snapshot",
         "billing.confluent.spend_snapshot",

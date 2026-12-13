@@ -48,7 +48,7 @@ Authoritative wake/escalate vocabulary from the ops event backbone (#76). Compre
 | **infra** | `infra.key.orphan_detected`; `infra.terraform.planned` / `applied` anomalies; key create/delete audit | Reconcile declared↔actual; rotate/delete orphans within policy | Destroy / out-of-scaffold / >$80 single action |
 | **contract** | `dataquality.contract.validation_failed` | Fix ODPS/ODCS or emitters so Bitol validation passes | Schema dispute needing human product judgment |
 | **builder-next** | `github.pr.merged` / `agent.cycle.completed` with next BACKLOG named; `agent.cycle.started` via `cycle-ready` | Spawn next builder cycle (CYCLES.md) | N/A — escalation gardener owns human queue |
-| **escalation** | `agent.cycle.escalated` (incl. `reason=revert_rate_budget`); `agent.dispatcher.escalated`; `billing.budget.threshold_crossed` | Open/assign GitHub issue to @BlakeItOut; **no further agent cycling** on that unit; on revert-rate breach ensure auto-merge stays paused per [STEERING.md](STEERING.md) / [REVERTS.md](REVERTS.md) | This *is* the human interface |
+| **escalation** | `agent.cycle.escalated` (incl. `reason=revert_rate_budget` or `revert_rate_unknown`); `github.merge.paused`; `agent.dispatcher.escalated`; `billing.budget.threshold_crossed` | Open/assign GitHub issue to @BlakeItOut; **no further agent cycling** on that unit; on revert-rate breach ensure auto-merge stays paused per [STEERING.md](STEERING.md#merge-autonomy) / [REVERTS.md](REVERTS.md). Re-enable only by closing `auto-merge-paused` once the rolling rate is at or under budget, or by adding `auto-merge-reauthorized` | This *is* the human interface |
 
 ### Failure counting (feeds)
 

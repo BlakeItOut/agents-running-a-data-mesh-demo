@@ -140,9 +140,10 @@ jobs:
         run: |
           set -euo pipefail
           set +e
+          BUDGET="$(python3 -c 'import re, pathlib; text = pathlib.Path("STEERING.md").read_text(); match = re.search(r"REVERT_RATE_BUDGET_ROLLING_7D\s*=\s*([0-9]*\.?[0-9]+)", text); print(match.group(1) if match else "0.01")')"
           python3 tools/reverts/check_budget_and_pause.py \
             --ref HEAD \
-            --budget 0.10 \
+            --budget "$BUDGET" \
             --events-log artifacts/build-events/events.jsonl \
             --evidence-url "$GATE_RUN_URL" \
             --pause-sentinel artifacts/build-events/auto-merge-pause.json \

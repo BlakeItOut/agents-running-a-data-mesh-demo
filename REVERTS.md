@@ -26,7 +26,7 @@ Envelope shape matches the build-events / ops-events product (`event_id`, `type`
 python3 tools/reverts/emit_merge_events.py --before <before_sha> --after <after_sha>
 
 # Recompute rate from git (+ optional events log) and pause auto-merge on breach
-python3 tools/reverts/check_budget_and_pause.py --ref main --budget 0.10
+python3 tools/reverts/check_budget_and_pause.py --ref main --budget 0.01
 ```
 
 **Budget-breach reaction (same cycle):** crossing the budget emits `cycle.escalated` immediately, disables auto-merge on open PRs, and opens/keeps an escalation issue labeled `auto-merge-paused` — no waiting for a human to notice a dashboard.

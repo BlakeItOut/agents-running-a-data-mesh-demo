@@ -46,13 +46,13 @@ After a merge lands, verify-gate also runs on `push` to `main`. If that run fail
 
 If the **same backlog item fails the gate twice**, stop cycling on it and escalate to a human with the evidence. That is the only routine human interface (alongside budget thresholds, **revert-rate budget**, and out-of-scope spend).
 
-If the **rolling 7-day revert rate** exceeds **10%** ([STEERING.md](STEERING.md)), the merge/revert event path emits `cycle.escalated` and **pauses auto-merge in that same cycle** (no dashboard wait). Everything escalates to Blake until the rate recovers.
+If the **rolling 7-day revert rate** exceeds **1%** ([STEERING.md](STEERING.md)), the merge sweep emits `github.merge.paused` and `agent.cycle.escalated` and **pauses auto-merge in that same cycle** (no dashboard wait). Everything escalates to Blake until the rate recovers or Blake adds `auto-merge-reauthorized`.
 
 ## Hard stops
 
 - Never spend outside the envelope, scaffold defaults, value test, or per-action cap — escalate instead.
 - At 100% envelope burned: no further spend; escalate.
-- Rolling 7-day revert rate **> 10%**: auto-merge paused; escalate to Blake.
+- Rolling 7-day revert rate **> 1%**: auto-merge paused; escalate to Blake.
 - A builder never merges its own PR; a verifier-passed PR merges automatically (unless auto-merge is paused for revert-rate).
 
 ## Gardening (maintenance)
