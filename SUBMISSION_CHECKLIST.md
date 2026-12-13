@@ -100,11 +100,14 @@ Paste the file contents (comments optional; SQL body is the submission query).
 
 | | |
 | --- | --- |
-| **Status** | **missing** |
-| **What exists** | Nothing. No `ui/` / `app/` / `frontend/` / `web/` tree. [BACKLOG.md](BACKLOG.md) item 6 (one-screen UI scaffold) still open. **No** screenshot image files in the repo. |
-| **Planned product surface** | [PLAN.md](PLAN.md) C6 — live map, current-state board, opportunity feed, prompt bar (not built). |
+| **Status** | **ready to paste after this file is on `main`** |
+| **Runnable UI** | [ui/index.html](ui/index.html) — one screen with prompt bar, map, current-state board, and opportunity feed. `./ui/serve.sh` serves it at http://127.0.0.1:8080/. |
+| **Desktop image** | [docs/evidence/ui/app-screenshot-desktop.png](docs/evidence/ui/app-screenshot-desktop.png) |
+| **Mobile image** | [docs/evidence/ui/app-screenshot-mobile.png](docs/evidence/ui/app-screenshot-mobile.png) |
+| **Form URL (desktop)** | https://raw.githubusercontent.com/BlakeItOut/agents-running-a-data-mesh-demo/main/docs/evidence/ui/app-screenshot-desktop.png |
+| **What the picture shows** | Public DDOT GTFS-RT positions joined in this process to local GTFS files. The amber line states that this screen does **not** read the Kafka topic `detroit.transit.enriched.vehicle_positions`. Schools, stops, and parcels are committed dimension snapshots. Ranks are computed on the page. |
 
-Cannot satisfy the form until a runnable UI exists and a public screenshot is captured/hosted.
+Paste the desktop raw URL. It returns the image only after the commit that adds the PNG is on `main`. Until then, the same path on the open PR branch is the public file.
 
 ---
 
@@ -129,7 +132,7 @@ Cannot satisfy the form until a runnable UI exists and a public screenshot is ca
 | https://confluent.cloud/environments/env-n9y8kv/clusters/lkc-81owqp7/stream-lineage | **200** login shell (auth-walled) |
 | https://confluent.cloud/environments/env-n9y8kv/clusters/lkc-81owqp7/topics/detroit.transit.enriched.vehicle_positions | **200** login shell (auth-walled) |
 | Public lineage screenshot URL | **none** |
-| Public app screenshot URL | **none** |
+| Public app screenshot URL | file `docs/evidence/ui/app-screenshot-desktop.png`; raw `main` URL in §7 |
 
 ---
 
@@ -143,7 +146,7 @@ Cannot satisfy the form until a runnable UI exists and a public screenshot is ca
 | Connector(s) | ready (custom pollers; zero managed Connect) |
 | Flink query paste | ready |
 | Schema paste | ready (from §5 DDL; 02b stale) |
-| App screenshot | missing |
+| App screenshot | image in repo; raw `main` URL in §7 |
 | Business-problem paragraph | missing — Blake HUMAN |
 
 Next actions for every non-ready field: [BACKLOG.md](BACKLOG.md) (ordered by deadline risk).

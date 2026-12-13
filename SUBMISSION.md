@@ -404,9 +404,14 @@ The Schema Registry catalog host returned HTTP 401 to the Flink key and the Kafk
 
 | | |
 | --- | --- |
-| Status | UNVERIFIED |
+| Status | image committed. Paste the raw URL after it is on `main`. |
+| UI | [ui/index.html](ui/index.html). Four regions: prompt bar, map, current-state board, opportunity feed. |
+| Desktop | [docs/evidence/ui/app-screenshot-desktop.png](docs/evidence/ui/app-screenshot-desktop.png) |
+| Mobile | [docs/evidence/ui/app-screenshot-mobile.png](docs/evidence/ui/app-screenshot-mobile.png) |
+| Form link | https://raw.githubusercontent.com/BlakeItOut/agents-running-a-data-mesh-demo/main/docs/evidence/ui/app-screenshot-desktop.png |
+| Data on the screen | Public DDOT GTFS-RT joined in this process. The amber line says the page does not read Kafka topic `detroit.transit.enriched.vehicle_positions`. |
 
-No `ui/`, `app/`, `frontend/`, or `web/` directory on `main` `2328760`. No png, jpg, jpeg, webp, or gif in the git tree. This session did not find a public image URL.
+The earlier note that `main` `2328760` had no `ui/` tree is stale. The scan UI landed in #85. This page's positions are the public feed, not a consume of the enriched topic.
 
 ## Job title
 
@@ -433,7 +438,7 @@ UNVERIFIED. IAM, the organization API, and terraform state returned no email for
 | Schema | Parsed subject `detroit.transit.enriched.vehicle_positions-value` version 1 id 100001 from run 49125138662 at 2026-12-13T15:03:17Z. Raw `schema` string was not stored. | verified parsed document. Raw string not retained. |
 | Stream lineage link | Declared export [submission/lineage-export.json](submission/lineage-export.json). Catalog route `https://api.confluent.cloud/catalog/v1/lineage` HTTP 404. | verified. This is the link to paste. |
 | Stream lineage screenshot | No image in the tree. Console URL is a login page. | UNVERIFIED as a public image |
-| App screenshot | No UI tree and no image file | UNVERIFIED |
+| App screenshot | `docs/evidence/ui/app-screenshot-desktop.png`. Raw `main` URL in the App screenshot section. | image in repo. Kafka topic not read. |
 | Job title | No IAM user payload | UNVERIFIED |
 | Company | No IAM or organization payload | UNVERIFIED |
 | Work email | No Confluent account email in any live payload | UNVERIFIED |

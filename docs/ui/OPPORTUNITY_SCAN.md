@@ -43,7 +43,7 @@ Proven vs provisional follows MATURITY.md. Only M3 and M4 may be presented as pr
 
 Those products have no ODPS manifest on `main`, so they are M0 and every card is provisional. A manifest `customProperties.productKey` plus `maturity` changes the label. Setting maturity on the composite alone does not.
 
-Vehicle positions are decoded from the public GTFS-RT feed and joined to `gtfs_routes.json` and `gtfs_stops.json` on `route_id` and `stop_id`, the same keys as `flink/sql/03_enrich_vehicle_positions.sql`. This process does not read the Kafka topic.
+Vehicle positions are decoded from the public GTFS-RT feed and joined to `gtfs_routes.json` and `gtfs_stops.json` on `route_id` and `stop_id`, the same keys as `flink/sql/03_enrich_vehicle_positions.sql`. This process does not read the Kafka topic. The amber source line on the page says that in the same words. Schools, stops, and parcels come from the committed files under `data/dimensions/`. Opportunity ranks are computed in this process.
 
 ## Checks
 
