@@ -307,8 +307,7 @@ jobs:
         if: github.event.inputs.mode == 'apply' && success()
         run: |
           set -euo pipefail
-          curl -sL --http1.1 https://cnfl.io/cli | sh -s -- -b /usr/local/bin
-          confluent version
+          bash "$GITHUB_WORKSPACE/scripts/ci/install-confluent-cli.sh"
           ENV_ID="$(terraform output -raw environment_id)"
           CLUSTER_ID="$(terraform output -raw kafka_cluster_id)"
           bash "$GITHUB_WORKSPACE/scripts/verify-lightning-table.sh" \
