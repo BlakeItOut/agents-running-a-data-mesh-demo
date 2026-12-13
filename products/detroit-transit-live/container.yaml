@@ -125,7 +125,7 @@ confluent:
   kafkaClusterId: lkc-81owqp7
   computePoolId: lfcp-mvx85ox
 substanceNotes:
-  - "Product id 7c2e9a14-6f3b-4d8e-9a1c-2b5d8e4f7011, enriched contract id 3a9f1c22-8d4e-4b7a-9c01-5e6f7a8b9c0d, and DDOT input contract id 1b4c2d33-7e5f-4a90-8b12-3c4d5e6f7081 come from PR #34."
+  - "Product id 7c2e9a14-6f3b-4d8e-9a1c-2b5d8e4f7011 comes from PR #34. The live enriched contract id is 9ca29ac0-1b04-4bf8-9c3a-5216319de3d7. The PR #34 draft id 3a9f1c22-8d4e-4b7a-9c01-5e6f7a8b9c0d stays on the example contract. DDOT input contract id 1b4c2d33-7e5f-4a90-8b12-3c4d5e6f7081 comes from PR #34."
   - "Feed URL is https://www.myddotbus.com/gtfsrt/vehicles. PR #34 used example.detroitmi.gov."
   - "Output topic is detroit.transit.enriched.vehicle_positions. PR #34 used transportation.detroit.vehicle_positions.enriched."
   - "Value format follows Flink json-registry. PR #34 said Avro."

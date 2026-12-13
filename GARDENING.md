@@ -48,7 +48,7 @@ Authoritative wake/escalate vocabulary from the ops event backbone (#76). Compre
 | **infra** | `infra.key.orphan_detected`; `infra.terraform.planned` / `applied` anomalies; key create/delete audit | Reconcile declared↔actual; rotate/delete orphans within policy | Destroy / out-of-scaffold / >$80 single action |
 | **contract** | `dataquality.contract.validation_failed` | Fix ODPS/ODCS or emitters so Bitol validation passes | Schema dispute needing human product judgment |
 | **builder-next** | `github.pr.merged` / `agent.cycle.completed` with next BACKLOG named; `agent.cycle.started` via `cycle-ready` | Spawn next builder cycle (CYCLES.md) | N/A — escalation gardener owns human queue |
-| **escalation** | `agent.cycle.escalated` (incl. `reason=revert_rate_budget`); `agent.dispatcher.escalated`; `billing.budget.threshold_crossed` | Open/assign GitHub issue to @BlakeItOut; **no further agent cycling** on that unit; on revert-rate breach ensure auto-merge stays paused per [STEERING.md](STEERING.md) / [REVERTS.md](REVERTS.md) | This *is* the human interface |
+| **escalation** | `agent.cycle.escalated` (incl. `reason=revert_rate_budget` or `revert_rate_unknown`); `github.merge.paused`; `agent.dispatcher.escalated`; `billing.budget.threshold_crossed` | Open/assign GitHub issue to @BlakeItOut; **no further agent cycling** on that unit; on revert-rate breach ensure auto-merge stays paused per [STEERING.md](STEERING.md#merge-autonomy) / [REVERTS.md](REVERTS.md). Re-enable only by closing `auto-merge-paused` once the rolling rate is at or under budget, or by adding `auto-merge-reauthorized` | This *is* the human interface |
 
 ### Failure counting (feeds)
 
@@ -141,7 +141,7 @@ Every cycle table includes **Trigger family**, **Emits**, and **Escalation**.
 | | |
 | --- | --- |
 | **Trigger family** | `github.pr.merged` / `github.push.main` **whenever the merge touches a product** (`data-products/**`, ODPS/ODCS, or maturity claims) — **not** a standing schedule. Also `product.maturity.claimed` when a manifest sets/raises maturity. |
-| **Scope** | Products touched by that merge; always re-check any product at **M3 or M4** if present on the resulting tree. (Levels: [PR #40](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/40) `MATURITY.md` until on `main`.) Live data decays — prior CYCLELOG evidence is not enough alone. |
+| **Scope** | Products touched by that merge; always re-check any product at **M3 or M4** if present on the resulting tree. (Levels: [MATURITY.md](MATURITY.md).) Live data decays — prior CYCLELOG evidence is not enough alone. |
 | **Output** | Per-product evidence re-check: live flow, DQ/`dataquality.*`, lineage URL or CLI/MCP. Failures → backlog demote/fix; never silently lower maturity without a dedicated PR |
 | **Emits** | `gardening.findings.maturity` (product, level, pass/fail, evidence refs) |
 | **Escalation** | `gardening.escalate.maturity_decay` — claimed M3+ fails re-check, or a merge raises maturity without evidence |

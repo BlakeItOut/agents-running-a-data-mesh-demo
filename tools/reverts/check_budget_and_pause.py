@@ -22,7 +22,7 @@ if str(_HERE) not in sys.path:
 from compute_metrics import summarize  # noqa: E402
 from events import DEFAULT_LOG, append_event, load_events, make_event  # noqa: E402
 
-DEFAULT_BUDGET = 0.10
+DEFAULT_BUDGET = 0.01
 PAUSE_LABEL = "auto-merge-paused"
 ESCALATION_LABEL = "cycle-escalated"
 

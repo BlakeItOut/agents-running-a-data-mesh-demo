@@ -108,7 +108,7 @@ outputPorts:
       DDOT positions after the Flink join to GTFS routes and stops.
     type: eventStream
     version: 0.1.0
-    contractId: 3a9f1c22-8d4e-4b7a-9c01-5e6f7a8b9c0d
+    contractId: 9ca29ac0-1b04-4bf8-9c3a-5216319de3d7
     customProperties:
       - property: kafkaTopic
         value: detroit.transit.enriched.vehicle_positions

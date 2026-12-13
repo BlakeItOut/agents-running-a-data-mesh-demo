@@ -40,8 +40,8 @@ Missing / stale form fields first — highest risk of an invalid entry if left u
 7. **A/C — Open311 civic topic decision:** either add `detroit.civic.raw.open311_requests` (or chosen name) via Terraform + wire Kafka sink, or explicitly scope submission to file-sink-only and say so in ODPS limitations. — mode: `feature`  
    **Verify:** Terraform plan logged + topic in CLI/MCP read-back, **or** submission docs/ODPS limitations state file-sink-only with evidence path.
 
-8. **G/B — Land maturity model + gate docs** (rebase [#40](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/40) or re-cut `MATURITY.md` / `GATE.md`) before any product claims **M3+**. — mode: `feature`  
-   **Verify:** `MATURITY.md` on `main`; contracts job (or documented equivalent) can enforce claimed levels.
+8. ~~**G/B — Land maturity model + gate docs** (rebase [#40](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/40) or re-cut `MATURITY.md` / `GATE.md`) before any product claims **M3+**.~~ done in #40. — mode: `feature`  
+   **Verify:** `MATURITY.md` and `GATE.md` in tree; `tools/verify/check_odps_odcs.sh` runs `.github/scripts/check_contracts.py`.
 
 9. **G — Doc-drift patch:** bring [PLAN.md](PLAN.md) current-state, [README.md](README.md) architecture/features, and/or replace superseding guidance for [docs/project/VISION_AND_STATUS.md](docs/project/VISION_AND_STATUS.md) into alignment with Detroit-transit `main` (see [GARDENING_SWEEP_1.md](GARDENING_SWEEP_1.md)). — mode: `feature`  
     **Verify:** cited claims match repo tree; no “37 datagen topics” as current architecture.
@@ -70,17 +70,19 @@ Append-merged from `main` (#68/#69) and gardening sweep 1 — history kept, not 
 
 12. ~~**D — Lightning Table on the enriched stream.**~~ done — `confluent_rtce_topic.enriched_vehicle_positions` phase **ACTIVE** (env `env-n9y8kv`, cluster `lkc-81owqp7`, AWS us-east-1). Create run [49120509810](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/49120509810); read-back [49121098330](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/49121098330) (`GET /rtce/v1/rtce-topics`, 2026-12-13T14:23:45Z). Proof: [docs/evidence/lightning-enriched.proof.json](docs/evidence/lightning-enriched.proof.json). — mode: `feature` (verification: [`verify-confluent`](.cursor/skills/verify-confluent/SKILL.md) → `features/lightning-tables.md`)
 
+13. ~~Maturity model, `GATE.md`, and maturity-evidence check on the ODPS/ODCS gate.~~ done (`MATURITY.md`, `GATE.md`, `.github/scripts/check_contracts.py`) — #40 — mode: `feature`
+
 ## Gate hardenings (from [GATE_AUDIT.md](GATE_AUDIT.md) / #68)
 
 Larger than a one-file change; do not weaken existing checks when implementing.
 
 13. **Hygiene job:** `tools/verify/check_hygiene.sh` scanning the **full** PR merge-base diff (not a sample) plus known sensitive paths (`.env`, `*.tfstate`, key material); wire into `run_all.sh` and `verify-gate.yml`. — mode: `feature`
-14. **`MATURITY.md` + maturity-evidence check:** define levels and required evidence; fail ODPS/ODCS (or a dedicated check) when `customProperties.maturity` is set without that evidence. Today `mesh.telemetry` claims `M2` with no gate. — mode: `feature` — ⚠️ no verification path until maturity-evidence check exists (pairs with [`verify-mesh-telemetry`](.cursor/skills/verify-mesh-telemetry/SKILL.md) once gated)
+14. ~~**`MATURITY.md` + maturity-evidence check:** define levels and required evidence; fail ODPS/ODCS (or a dedicated check) when `customProperties.maturity` is set without that evidence.~~ done in #40 (`.github/scripts/check_contracts.py`, wired from `tools/verify/check_odps_odcs.sh`). — mode: `feature`
 15. **Contracts fail-closed:** when `data-products/` (or product claims) exist, do not allow ODPS/ODCS `SKIP` via deleting all `*.odps.yaml` / `*.odcs.yaml`; treat empty discovery as FAIL if products are expected. — mode: `feature`
 16. **Vendor Bitol JSON Schemas** into `tools/verify/schemas/` (still commit-pinned) so the gate does not depend on live GitHub raw fetches. — mode: `feature`
 17. **Feeds protobuf decode:** parse GTFS-RT `FeedMessage` with the ingest stack; reject non-empty bogus bodies that only set a protobuf Content-Type. — mode: `feature`
 18. **Terraform plan / declared↔actual in CI:** extend beyond `validate` — plan evidence and/or Confluent CLI read-back job aligned with [VERIFICATION.md](VERIFICATION.md). — mode: `feature` (verification target: [`verify-confluent`](.cursor/skills/verify-confluent/SKILL.md); also advanced by #71 `reconcile-confluent`)
-19. **`GATE.md`:** short canonical map of jobs ↔ scripts ↔ STEERING claims (audit currently substitutes [GATE_AUDIT.md](GATE_AUDIT.md) because `GATE.md` was missing). — mode: `feature`
+19. ~~**`GATE.md`:** short canonical map of jobs ↔ scripts ↔ STEERING claims (audit currently substitutes [GATE_AUDIT.md](GATE_AUDIT.md) because `GATE.md` was missing).~~ done in #40. — mode: `feature`
 
 ### Data products (verification inventory)
 

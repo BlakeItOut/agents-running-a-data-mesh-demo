@@ -5,8 +5,10 @@ How operational events launch **builders** and **gardeners**.
 The actuator is [`.github/workflows/dispatcher.yml`](../.github/workflows/dispatcher.yml),
 documented in [DISPATCHER.md](../DISPATCHER.md). It launches a Cursor cloud agent
 when a PR merges, when verify-gate fails, and on a 15-minute catch-net during
-the build window (green idle PRs, `billing.runrate_below_target`). The catch-net
-reads those conditions; a clock tick alone does not start work.
+the build window (`billing.runrate_below_target`). The same workflow squash-merges
+PRs that have earned it (verify-gate success on the current head, `CLEAN`, revert
+budget held). A clock tick alone does not start work. A revert-rate breach emits
+`github.merge.paused` and stops the sweep.
 [`.github/workflows/cycle-dispatch-stub.yml`](../.github/workflows/cycle-dispatch-stub.yml)
 stays a manual `workflow_dispatch` escape hatch and remains hard-disabled.
 
@@ -38,7 +40,7 @@ Canonical topic: **`detroit.transit.ops.events`**
 | --- | --- | --- |
 | `github.pr.merged` → `agent.cycle.completed` | builder-next | `cycle-events-pr.yml` |
 | `github.gate.failed` / `github.main.went_red` | gate-fixer | `cycle-events-gate.yml`, `ops-events-main.yml` |
-| `agent.cycle.escalated` | escalation (human) | `cycle-events-gate.yml` |
+| `agent.cycle.escalated` / `github.merge.paused` | escalation (human) | `cycle-events-gate.yml`, merge sweep in `dispatcher.yml` |
 | `github.revert.*` | gate-fixer / builder-next | `cycle-events-pr.yml` |
 | `billing.budget.threshold_crossed` | budget + escalation | `ops-events-billing.yml` (derived) |
 | `billing.grokbuild.cycle_usage` | budget (observe) | **Layer 1 push** — agent `billing_layer1.py` |

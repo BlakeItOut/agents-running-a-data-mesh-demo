@@ -36,12 +36,12 @@ Single pre-authorized spend envelope: **$400 against the Confluent Cloud account
 Definitions, event types, and live ledger: [REVERTS.md](REVERTS.md). *(Landed via #75 — authoritative for revert policy.)*
 
 ```
-REVERT_RATE_BUDGET_ROLLING_7D = 0.10   # 10%
+REVERT_RATE_BUDGET_ROLLING_7D = 0.01   # 1%
 ```
 
-**Budget:** the **rolling 7-day revert rate** (reverted merges / total PR merge commits in the window) must stay at or below **10%**.
+**Budget:** the **rolling 7-day revert rate** (reverted merges / total PR merge commits in the window) must stay **under 1%**. The pause comparison, shared with the G1 machinery, is `rate > budget`. A rate above 1% pauses auto-merge in that same cycle.
 
-**Why 10%:** Seed history is **6.67%** lifetime (3/45) and **0%** in the current 7-day window ([REVERTS.md](REVERTS.md)). Under auto-merge, a few bad landings are expected; **10%** allows roughly one revert per ten merges before treating the loop as unsafe. At recent velocity (~19 merges / 7d), that is about **two** reverted merges in the window — enough signal to stop the bleed without freezing on a single incident. A tighter band (e.g. 5%) would halt the loop on noise; a looser band (15%+) would tolerate a broken auto-merge thrash through the contest deadline.
+**Why 1%:** The dispatcher squash-merges without a person in the path ([Merge autonomy](#merge-autonomy)). The previous 10% band allowed about two reverted merges in a busy week before stopping. That is too loose once landings are unattended. At recent velocity (~19 merges / 7d), one revert is about 5% and pauses the loop immediately. Lifetime seed history in [REVERTS.md](REVERTS.md) (6.67%, 3/45) is not the control input. The sweep reads the rolling 7-day rate only.
 
 **Event-driven (not a daily job):** every merge emits the ledger fields [REVERTS.md](REVERTS.md) needs (`pr.merged` / canonical `github.pr.merged` payload). The rolling rate is recomputable at any moment from the ops event stream on `detroit.transit.ops.events` ([data-products/build-events/](data-products/build-events/)) **and** git history. The auto-revert path emits `revert.opened` / `revert.merged` (canonical `github.revert.*` in that product; CI also writes short names under `artifacts/build-events/` per [REVERTS.md](REVERTS.md)). Crossing the budget **in the same cycle** emits `cycle.escalated` / `agent.cycle.escalated` and **pauses auto-merge immediately** (disable auto-merge on open PRs + escalation issue) — no waiting for a human to notice a dashboard.
 
@@ -49,11 +49,66 @@ REVERT_RATE_BUDGET_ROLLING_7D = 0.10   # 10%
 
 1. Emit `cycle.escalated` (`reason=revert_rate_budget`) into the event stream.
 2. **Pause auto-merge immediately** — `gh pr merge --disable-auto` on open PRs; open/keep an escalation issue labeled `auto-merge-paused` / `cycle-escalated` for Blake.
-3. Resume auto-merge only after the rolling 7-day rate is **≤ 10%** again (or Blake explicitly re-authorizes and clears the pause).
+3. Resume auto-merge only after the rolling 7-day rate is **at or under 1%** again and the `auto-merge-paused` issue is closed, or Blake explicitly re-authorizes (label `auto-merge-reauthorized` on that issue). See [Merge autonomy](#merge-autonomy).
 
 **Automated revert on red main:** after a merge, verify-gate runs on `push` to `main`. If red, CI opens a revert PR for the identified offending landing (label `automated-revert`, body links the failing run) and emits `revert.opened`. Never force-push; never push the revert directly to `main`. Landing that PR emits `revert.merged`. If attribution is ambiguous, CI uses the safest tip-most landing only — see [REVERTS.md](REVERTS.md).
 
 **Same-cycle logging:** every revert — human or automated — appends a row to [REVERTS.md](REVERTS.md) **and** a matching row to [CYCLELOG.md](CYCLELOG.md) in the **same cycle** (same date/unit context), in addition to the event emissions above. Missing either log is incomplete.
+
+## Merge autonomy
+
+The dispatcher is the only merge actuator ([`.github/workflows/dispatcher.yml`](.github/workflows/dispatcher.yml), [`tools/dispatcher/merge_sweep.py`](tools/dispatcher/merge_sweep.py)). It does not launch an agent to merge, and it does not wait for a person. GitHub's own auto-merge is armed by that same sweep, on every cycle. There is no second workflow.
+
+This is not a looser bar. The verification gate, the 1% revert-rate budget, the two-failure rule, and the self-PR rule are the standard, and they stay as strict as they are. A person standing in the merge path added no fact those checks do not already encode. When a class of change cannot be judged by the gate, the fix is a new sensor in verify-gate, not a restored human merge.
+
+### What merges
+
+An open pull request is squash-merged with the Actions token when all of these hold:
+
+- Base branch is `main`, and the PR is not a draft.
+- The `verify-gate` check run concluded `SUCCESS` on the **current** head SHA.
+- `mergeStateStatus` is `CLEAN` and `mergeable` is `MERGEABLE`.
+- It is not this sweep's own PR (the `pull_request` event's number, the checkout's open PR when the workflow is not running on `main`, or a head SHA equal to this run's SHA off `main`).
+- The two-failure rule is clear for that PR (no `cycle-escalated` label, and fewer than two distinct `github.gate.failed` runs).
+- [BACKLOG.md](BACKLOG.md) does not mark that PR close or superseded.
+- The rolling 7-day revert rate was measured and is not over budget, and no open `auto-merge-paused` issue or pause sentinel is holding the sweep (unless Blake re-authorized).
+
+The merge API is called with that head SHA. If the head moved after the gate run was read, GitHub rejects the merge and the sweep records `head_moved`. It does not retry against the new head in the same decision.
+
+### What the sweep arms, and what it skips
+
+On every cycle the sweep enables squash auto-merge on an agent PR (a `cursor/`, `dependabot/`, `renovate/`, or `automated-revert/` head, a bot author, or a `dispatcher-item` marker) when verify-gate is `SUCCESS` on the current head, auto-merge is not already on, and the merge state is not `UNSTABLE` or `UNKNOWN`. That switch is what lets GitHub land the PR. A green fleet with the switch left off stalls even when the branch rule already allows the merge. `UNSTABLE` means some check on that head failed. The sweep does not arm it. If that check should block every landing, add it to verify-gate. A `DIRTY` agent PR may still be armed so GitHub can land it once the conflict is gone and the required checks are green. A `CLEAN` head is not armed before verify-gate has succeeded on that SHA. A `BLOCKED` agent PR may be armed while the gate is still running, so the landing is not waiting on the next person. A `CLEAN` PR that already has auto-merge, and any non-agent PR that is `CLEAN` with the gate green, is squash-merged by the Actions token with the head SHA pinned.
+
+Everything else is a skip with a reason: `draft`, `base_not_default`, `backlog_marked_close`, `two_gate_failures`, `self_pr`, `head_moved`, `gate_not_success`, `gate_sha_unknown`, `not_clean`, `conflicting`, `merge_state_unknown`, `merge_rejected`, `auto_merge_enable_failed`, `auto_merge_pending`.
+
+### What pauses it
+
+The sweep merges nothing, arms nothing, and emits `github.merge.paused` when any of these hold:
+
+| Halt | `reason` | Also emits |
+| --- | --- | --- |
+| Rolling 7-day rate **>** `REVERT_RATE_BUDGET_ROLLING_7D` | `revert_rate_budget` | `agent.cycle.escalated` (`reason=revert_rate_budget`). The G1 script disables auto-merge on open PRs and keeps the `auto-merge-paused` issue. |
+| Rate could not be computed | `revert_rate_unknown` | `agent.cycle.escalated` (`reason=revert_rate_unknown`). No issue is opened for a single unreadable rate. The label `auto-merge-reauthorized` does **not** waive this. |
+| Open issue labeled `auto-merge-paused`, or `artifacts/build-events/auto-merge-pause.json` has `paused: true` | `auto_merge_paused` | Merges stay stopped until that signal is cleared. |
+
+A breached budget never fails open. The sweep does not keep merging while it waits for a person to notice.
+
+### How a human re-enables
+
+1. If the rolling 7-day rate is back at or under 1%, close the open issue labeled `auto-merge-paused`. The next sweep resumes.
+2. To resume while the rate is still over budget, add the label `auto-merge-reauthorized` to that issue. Removing the label returns the pause. Closing the issue does not override a rate that is still over budget.
+3. An unreadable rate resumes on its own once `tools/reverts/compute_metrics.py` can read HEAD. No label clears it.
+
+### When it runs, and what it emits
+
+| Trigger | Role |
+| --- | --- |
+| `check_suite` `completed` whose check runs include `verify-gate` | Merge as soon as the gate finishes. Other suites exit without a sweep. |
+| `workflow_run` completed for workflow `verify-gate` | Same sweep, including a failing gate (that PR is not earned; other open PRs still are). |
+| `schedule` `*/15 * * * *` | Backstop. Not a reason to launch a merge agent. |
+| `workflow_dispatch` trigger `merge_sweep` | Manual. `dry_run` defaults to true. |
+
+Every sweep emits `agent.cycle.started` and `agent.cycle.completed` (`role=fleet`, `backlog_item=merge-sweep`). Each landing emits `github.pr.merged` (payload `sha`, `subject`, `kind=squash`, `is_revert_landing`, `automated`, `gate_run_url`, per PR #76). Each skip emits `agent.dispatcher.skipped` with `reason`. Arming emits `github.merge.enabled`. A halt emits `github.merge.paused`. The same table is written to the workflow step summary. Dry-run sets `payload.dry_run` and does not call the merge or auto-merge APIs.
 
 ## Principles
 
