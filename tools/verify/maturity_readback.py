@@ -119,7 +119,11 @@ def read_topics(topics: list[str], bootstrap: str, key: str, secret: str, sample
             parts = []
             assigns = []
             for pid in sorted(tmeta.partitions):
-                low, high = consumer.get_watermark_offsets(TopicPartition(topic, pid), timeout=15)
+                try:
+                    low, high = consumer.get_watermark_offsets(TopicPartition(topic, pid), timeout=15)
+                except Exception as exc:  # noqa: BLE001
+                    parts.append({"partition": pid, "error": str(exc)[:300], "retained": 0})
+                    continue
                 parts.append({"partition": pid, "low": low, "high": high, "retained": max(0, high - low)})
                 if high > low:
                     assigns.append(TopicPartition(topic, pid, max(low, high - tail)))
