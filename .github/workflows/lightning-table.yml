@@ -191,10 +191,11 @@ jobs:
           PROOF="$GITHUB_WORKSPACE/artifacts/verify-confluent/lightning-tables/proof.json"
           PHASE="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["phase"])' "$PROOF")"
           TOPIC="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["topic_name"])' "$PROOF")"
+          CMD="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["command"])' "$PROOF")"
           {
             echo "## Lightning Table read-back"
             echo
-            echo "- Command: \`confluent rtce rtce-topic describe\`"
+            echo "- Command: \`${CMD}\`"
             echo "- Topic: \`${TOPIC}\`"
             echo "- Phase: \`${PHASE}\`"
             echo

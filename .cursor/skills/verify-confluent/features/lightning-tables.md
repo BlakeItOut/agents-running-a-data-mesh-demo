@@ -23,7 +23,7 @@ Preconditions:
 - The enriched topic exists. Lightning Tables require a registered Avro, Protobuf, or JSON schema on that topic.
 
 - **List Lightning Tables.** Run `confluent rtce rtce-topic list --environment env-n9y8kv --cluster lkc-81owqp7`. Stdout includes `detroit.transit.enriched.vehicle_positions` when one is enabled.
-- **Describe the enriched table.** Run `scripts/verify-lightning-table.sh --environment env-n9y8kv --cluster lkc-81owqp7`. Exit `0` only when `proof.json` has `phase` = `ACTIVE` and the expected topic. Save `artifacts/verify-confluent/lightning-tables/proof.json`.
+- **Describe the enriched table.** Run `scripts/verify-lightning-table.sh --environment env-n9y8kv --cluster lkc-81owqp7`. Exit `0` only when `proof.json` has `phase` = `ACTIVE` and the expected topic. Save `artifacts/verify-confluent/lightning-tables/proof.json`. CLI v4 `rtce describe` needs an email login. When that login is absent and `CONFLUENT_CLOUD_API_KEY` is set, the script reads `GET /rtce/v1/rtce-topics/{topic}` (the call behind `confluent rtce rtce-topic describe`) and records that command in `proof.json`.
 - **Streaming Agent (separate claim).** Run `confluent flink statement list --compute-pool lfcp-mvx85ox` and describe any statement whose SQL contains `CREATE AGENT` and the enriched table name, or run `SHOW AGENTS` in the Flink shell. No such row ⇒ do not claim a Streaming Agent.
 - **Proof.** Lightning claim: describe phase `ACTIVE` on the enriched topic. Agent claim: a live agent row bound to that table. Either proof is one product, not both.
 
