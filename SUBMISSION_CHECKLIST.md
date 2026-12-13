@@ -1,6 +1,6 @@
 # Streamhouse Builders Day 2026 — submission field map
 
-Field-by-field map from the competition form to the **exact** repo artifact or live page that satisfies it. Verified **2026-12-12** against `main` @ `c2bc2be` and Actions run [48986857055](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/48986857055).
+Current form values are in [SUBMISSION.md](SUBMISSION.md). This file is the field map from PR #69, verified **2026-12-12** against `main` @ `c2bc2be` and Actions run [48986857055](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/48986857055). Where a status here differs from SUBMISSION.md, use SUBMISSION.md.
 
 **Deadline:** Sun Dec 13, 2026 11:59 PM PST ([STEERING.md](STEERING.md) / [PLAN.md](PLAN.md) C8).
 

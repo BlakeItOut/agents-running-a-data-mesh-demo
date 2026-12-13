@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # SUBMISSION.md fences must match the captured artifacts.
+# The Flink query fence must match the enrich SQL with comment lines removed.
+# The schema fence must match the captured Avro artifact, not a paraphrase.
 # The business-problem section must stay empty under OWNER TO WRITE.
 # Job title, company, and work email must stay UNVERIFIED until a live read fills them.
 set -euo pipefail
@@ -13,9 +15,20 @@ import re
 import sys
 from pathlib import Path
 
-doc = Path("SUBMISSION.md").read_text(encoding="utf-8")
+doc_path = Path("SUBMISSION.md")
 sql_path = Path("flink/sql/03_enrich_vehicle_positions.sql")
 schema_path = Path("submission/evidence/enriched-vehicle-positions-value.avsc")
+if not doc_path.is_file():
+    print("FAIL: SUBMISSION.md is missing")
+    sys.exit(1)
+if not sql_path.is_file():
+    print("FAIL: flink/sql/03_enrich_vehicle_positions.sql is missing")
+    sys.exit(1)
+if not schema_path.is_file():
+    print("FAIL: submission/evidence/enriched-vehicle-positions-value.avsc is missing")
+    sys.exit(1)
+
+doc = doc_path.read_text(encoding="utf-8")
 
 
 def fence_after(marker: str, lang: str) -> str:
