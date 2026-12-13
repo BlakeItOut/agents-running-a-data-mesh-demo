@@ -14,11 +14,6 @@ locals {
   detroit_dim_topics = toset([
     "detroit.transit.dim.gtfs_routes",
     "detroit.transit.dim.gtfs_stops",
-    # Equality lookup for nearest stop on a route. Built by
-    # tools/dimensions/publish_route_stop_cells.py. Do not terraform apply
-    # this root while main.tf still says stream_governance ESSENTIALS:
-    # the live environment is ADVANCED and an apply would try to downgrade it.
-    "detroit.transit.dim.gtfs_route_stop_cell",
   ])
 }
 
