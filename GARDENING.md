@@ -141,7 +141,7 @@ Every cycle table includes **Trigger family**, **Emits**, and **Escalation**.
 | | |
 | --- | --- |
 | **Trigger family** | `github.pr.merged` / `github.push.main` **whenever the merge touches a product** (`data-products/**`, ODPS/ODCS, or maturity claims) — **not** a standing schedule. Also `product.maturity.claimed` when a manifest sets/raises maturity. |
-| **Scope** | Products touched by that merge; always re-check any product at **M3 or M4** if present on the resulting tree. (Levels: [PR #40](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/40) `MATURITY.md` until on `main`.) Live data decays — prior CYCLELOG evidence is not enough alone. |
+| **Scope** | Products touched by that merge; always re-check any product at **M3 or M4** if present on the resulting tree. (Levels: [MATURITY.md](MATURITY.md).) Live data decays — prior CYCLELOG evidence is not enough alone. |
 | **Output** | Per-product evidence re-check: live flow, DQ/`dataquality.*`, lineage URL or CLI/MCP. Failures → backlog demote/fix; never silently lower maturity without a dedicated PR |
 | **Emits** | `gardening.findings.maturity` (product, level, pass/fail, evidence refs) |
 | **Escalation** | `gardening.escalate.maturity_decay` — claimed M3+ fails re-check, or a merge raises maturity without evidence |
