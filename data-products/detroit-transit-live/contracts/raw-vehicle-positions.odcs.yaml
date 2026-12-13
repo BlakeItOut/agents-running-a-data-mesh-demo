@@ -1,0 +1,233 @@
+# ODCS v3.2.0 — raw DDOT vehicle positions (poller JSON)
+# Output port raw-vehicle-positions.
+# Samples were plain JSON. No Schema Registry frame was observed.
+
+apiVersion: v3.2.0
+kind: DataContract
+
+id: 613c256d-f59e-554e-8904-8832dc40fed2
+name: Raw vehicle positions
+version: 0.1.0
+status: draft
+domain: transportation
+dataProduct: Detroit Transit Live
+tenant: streamhouse-builders-day
+
+description:
+  purpose: >
+    Contract for JSON records the DDOT poller writes to
+    detroit.transit.raw.vehicle_positions.
+  limitations: >
+    50/50 samples at 2026-12-13T14:27:41Z (Actions run 49121511725) were
+    plain JSON with no Schema Registry header. No subject is referenced.
+    stop_id and current_status were absent on 50/50 samples. trip_id and
+    route_id were absent on 23/50. Newest record at that read-back was
+    2026-12-13T09:13:16.589Z. PR #87 produced again at 14:34:23Z
+    (vehicles=96, retained 215 to 311). No SLA.
+  usage: >
+    Consume detroit.transit.raw.vehicle_positions as UTF-8 JSON. The Kafka
+    key is the vehicle id string. Nested trip, vehicle, and position
+    objects mirror the flattened columns.
+
+tags:
+  - transit
+  - json
+  - gtfs-rt
+
+servers:
+  - server: lkc-81owqp7
+    type: kafka
+    environment: env-n9y8kv
+    host: lkc-81owqp7.us-east-1.aws.public.confluent.cloud:9092
+    format: json
+    description: >
+      Bootstrap for cluster lkc-81owqp7. Same host as the enriched topic.
+    customProperties:
+      - property: clusterId
+        value: lkc-81owqp7
+      - property: topic
+        value: detroit.transit.raw.vehicle_positions
+      - property: schemaRegistryClusterId
+        value: lsrc-yoxm98j
+      - property: schemaRegistryEndpoint
+        value: https://psrc-4m2v5xk.us-east-1.aws.confluent.cloud
+      - property: schemaRegistrySubjectStatus
+        value: not-observed-on-wire
+        description: >
+          0/50 samples carried a Schema Registry frame. Do not invent a
+          subject for this topic until one is listed.
+
+schema:
+  - name: RawVehiclePosition
+    physicalName: detroit.transit.raw.vehicle_positions
+    logicalType: object
+    physicalType: topic
+    businessName: Raw DDOT vehicle position
+    description: >
+      One poller record. Fields match ingest/ddot_gtfsrt normalize plus
+      the Kafka sink envelope (topic, feed, key).
+    dataGranularityDescription: One GTFS-RT vehicle entity from one poll
+    properties:
+      - name: key
+        logicalType: string
+        physicalType: string
+        required: true
+        description: Kafka message key and the key field inside the JSON. Vehicle id.
+        classification: public
+      - name: topic
+        logicalType: string
+        physicalType: string
+        required: true
+        description: Always detroit.transit.raw.vehicle_positions.
+        classification: public
+      - name: feed
+        logicalType: string
+        physicalType: string
+        required: true
+        description: Always vehicles for this topic.
+        classification: public
+      - name: entity_id
+        logicalType: string
+        physicalType: string
+        required: true
+        classification: public
+      - name: agency_id
+        logicalType: string
+        physicalType: string
+        required: true
+        description: DDOT.
+        classification: public
+      - name: is_deleted
+        logicalType: boolean
+        physicalType: boolean
+        required: true
+        classification: public
+      - name: feed_timestamp
+        logicalType: integer
+        physicalType: long
+        required: true
+        description: GTFS-RT header timestamp, unix seconds.
+        classification: public
+      - name: ingest_ts
+        logicalType: string
+        physicalType: string
+        required: true
+        classification: public
+      - name: vehicle_id
+        logicalType: string
+        physicalType: string
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        criticalDataElement: true
+        classification: public
+        quality:
+          - type: library
+            metric: nullValues
+            mustBe: 0
+            dimension: completeness
+            severity: error
+            businessImpact: operational
+            description: vehicle_id is the message key
+      - name: trip_id
+        logicalType: string
+        physicalType: string
+        required: false
+        classification: public
+      - name: route_id
+        logicalType: string
+        physicalType: string
+        required: false
+        classification: public
+      - name: latitude
+        logicalType: number
+        physicalType: double
+        required: true
+        criticalDataElement: true
+        classification: public
+        quality:
+          - type: library
+            metric: nullValues
+            mustBe: 0
+            dimension: completeness
+            severity: error
+            businessImpact: operational
+            description: latitude was present on 50/50 samples
+      - name: longitude
+        logicalType: number
+        physicalType: double
+        required: true
+        criticalDataElement: true
+        classification: public
+        quality:
+          - type: library
+            metric: nullValues
+            mustBe: 0
+            dimension: completeness
+            severity: error
+            businessImpact: operational
+            description: longitude was present on 50/50 samples
+      - name: bearing
+        logicalType: number
+        physicalType: double
+        required: false
+        classification: public
+      - name: speed
+        logicalType: number
+        physicalType: double
+        required: false
+        classification: public
+      - name: timestamp
+        logicalType: integer
+        physicalType: long
+        required: true
+        description: Vehicle timestamp, unix seconds.
+        classification: public
+      - name: stop_id
+        logicalType: string
+        physicalType: string
+        required: false
+        description: Absent on 50/50 samples. The poller emits it only when GTFS-RT sets it.
+        classification: public
+      - name: current_status
+        logicalType: string
+        physicalType: string
+        required: false
+        description: Absent on 50/50 samples.
+        classification: public
+      - name: trip
+        logicalType: object
+        physicalType: object
+        required: false
+        description: Trip descriptor when the vehicle is on a trip.
+        classification: public
+      - name: vehicle
+        logicalType: object
+        physicalType: object
+        required: false
+        description: Vehicle descriptor. id matches vehicle_id.
+        classification: public
+      - name: position
+        logicalType: object
+        physicalType: object
+        required: false
+        description: Nested latitude, longitude, bearing, and speed.
+        classification: public
+
+team:
+  name: Detroit Transit Live
+  description: Owns the DDOT live vehicle product on cluster lkc-81owqp7
+  members:
+    - username: BlakeItOut
+      name: Blake
+      role: owner
+      dateIn: "2026-12-13"
+
+support:
+  - channel: GitHub Issues
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/issues
+    description: Contract questions
+    tool: ticket
+    scope: issues
+
+contractCreatedTs: "2026-12-13T14:43:21Z"
