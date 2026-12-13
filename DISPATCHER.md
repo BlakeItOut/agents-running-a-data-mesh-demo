@@ -40,7 +40,7 @@ Script: [`tools/dispatcher/merge_sweep.py`](tools/dispatcher/merge_sweep.py). Co
 
 Runs on verify-gate `workflow_run`, on a `check_suite` that contains the `verify-gate` job, on the 15-minute schedule, and on `workflow_dispatch` trigger `merge_sweep`.
 
-For each open PR the sweep either squash-merges (`github.pr.merged`), arms native auto-merge (`github.merge.enabled`), or skips (`agent.dispatcher.skipped` plus `reason`). A budget halt emits `github.merge.paused` and `agent.cycle.escalated` and merges nothing. The sweep also emits `agent.cycle.started` and `agent.cycle.completed` for the pass. The workflow step summary is the same table.
+For each open PR the sweep either enables squash auto-merge on an agent PR whose verify-gate succeeded on the current head (`github.merge.enabled`), squash-merges a CLEAN PR that is already armed or is not an agent PR (`github.pr.merged`), or skips (`agent.dispatcher.skipped` plus `reason`). `UNSTABLE` is not armed. A budget halt emits `github.merge.paused` and `agent.cycle.escalated` and merges nothing. The sweep also emits `agent.cycle.started` and `agent.cycle.completed` for the pass. The workflow step summary is the same table.
 
 It never merges its own PR. It re-reads the head SHA before calling the merge API and passes that SHA, so a push after the gate run it read does not land. Dry-run prints `would_merge` / `would_enable_auto_merge` and does not call those APIs. `CURSOR_API_KEY` is not required for the sweep. The Actions token needs `contents: write`.
 

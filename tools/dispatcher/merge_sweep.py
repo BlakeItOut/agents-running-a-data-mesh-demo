@@ -212,8 +212,22 @@ def _clean(pr: PullView) -> bool:
 
 
 def _blocked_for_arming(pr: PullView) -> bool:
-    """BLOCKED means GitHub is already holding the PR, so arming cannot merge now."""
+    """BLOCKED means GitHub is already holding the PR, so arming waits for checks."""
     return pr.merge_state == "BLOCKED" and pr.mergeable != "CONFLICTING"
+
+
+def _switch_ready(pr: PullView) -> bool:
+    """Known merge state, and no failing check on this head.
+
+    UNSTABLE is a failing check (required or not). The sweep does not arm it.
+    UNKNOWN is unread, so it is not armed. DIRTY is a conflict: the switch may
+    still be turned on so GitHub can land the PR once the conflict is gone.
+    """
+    if pr.merge_state in {"", "UNKNOWN", "UNSTABLE", "DRAFT"}:
+        return False
+    if pr.mergeable in {"", "UNKNOWN"}:
+        return False
+    return True
 
 
 def _wait_reason(pr: PullView) -> tuple[str, str]:
@@ -257,6 +271,22 @@ def decide(pr: PullView, policy: Policy) -> Decision:
     if two_failures(pr):
         detail = "disable_auto_merge" if pr.auto_merge else ""
         return _skip(pr, "two_gate_failures", detail)
+    # Every cycle turns the switch on for an agent PR whose verify-gate
+    # succeeded on this head. Leaving it off is how a green fleet stalls.
+    # UNSTABLE stays off: a check on that head failed.
+    if is_agent_pr(pr) and not pr.auto_merge and _gate_on_head(pr) and _switch_ready(pr):
+        return Decision(
+            number=pr.number,
+            outcome="enable_auto_merge",
+            reason="agent_pr_auto_merge",
+            head_sha=pr.head_sha,
+            title=pr.title,
+            url=pr.url,
+            head_ref=pr.head_ref,
+            gate_url=pr.gate_url,
+            gate_sha=pr.gate_sha or "",
+            detail=pr.merge_state,
+        )
     if _gate_on_head(pr) and _clean(pr):
         return Decision(
             number=pr.number,
@@ -270,13 +300,12 @@ def decide(pr: PullView, policy: Policy) -> Decision:
             gate_sha=pr.gate_sha or "",
             detail=pr.merge_state,
         )
-    # Arm only when GitHub is already blocking AND verify-gate is a required
-    # check. Otherwise enablePullRequestAutoMerge can land the PR as soon as
-    # the block clears, without the gate.
+    # Arm a BLOCKED agent PR before the gate finishes so GitHub lands it when
+    # the required check passes. A CLEAN head is not armed until the gate is
+    # green on that SHA: arming it early can merge with no gate.
     if (
         is_agent_pr(pr)
         and not pr.auto_merge
-        and policy.gate_required is True
         and not _gate_on_head(pr)
         and not _head_moved(pr)
         and _blocked_for_arming(pr)
@@ -296,15 +325,14 @@ def decide(pr: PullView, policy: Policy) -> Decision:
     if (
         is_agent_pr(pr)
         and pr.auto_merge
-        and policy.gate_required is True
         and not _gate_on_head(pr)
         and not _head_moved(pr)
         and _blocked_for_arming(pr)
     ):
         return _skip(pr, "auto_merge_pending", pr.gate_conclusion or "absent")
     reason, detail = _wait_reason(pr)
-    if reason == "gate_not_success" and is_agent_pr(pr) and _clean(pr) and policy.gate_required is not True:
-        detail = "auto_merge_withheld_until_gate_required"
+    if reason == "gate_not_success" and is_agent_pr(pr) and _clean(pr):
+        detail = "auto_merge_after_gate_on_head"
     return _skip(pr, reason, detail)
 
 
@@ -694,13 +722,12 @@ def render_summary(
             )
             + " |"
         )
-    if gate_required is False:
+    if not halt:
         lines.extend(
             [
                 "",
-                "verify-gate is not a required check yet, so this sweep does not arm auto-merge.",
-                "It still squash-merges a CLEAN pull request after it has seen verify-gate SUCCESS on the current head.",
-                "Arming starts once a ruleset requires the verify-gate check.",
+                "Agent PRs with verify-gate SUCCESS on the current head get squash auto-merge on this cycle.",
+                "A CLEAN head is not armed before that success. UNSTABLE (a failing check on the head) is not armed.",
             ]
         )
     if halt == "revert_rate_budget":

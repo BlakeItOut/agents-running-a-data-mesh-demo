@@ -86,8 +86,18 @@ class Boom(ms.Actuator):
 
 
 class TestDecide(unittest.TestCase):
-    def test_earned_pr_merges(self) -> None:
+    def test_green_agent_pr_enables_auto_merge(self) -> None:
         decision = ms.decide(pull(), policy())
+        self.assertEqual(decision.outcome, "enable_auto_merge")
+        self.assertEqual(decision.reason, "agent_pr_auto_merge")
+
+    def test_green_non_agent_pr_still_merges(self) -> None:
+        decision = ms.decide(pull(head_ref="blake/notes"), policy())
+        self.assertEqual(decision.outcome, "merge")
+        self.assertEqual(decision.reason, "earned")
+
+    def test_already_armed_clean_pr_merges(self) -> None:
+        decision = ms.decide(pull(auto_merge=True), policy())
         self.assertEqual(decision.outcome, "merge")
         self.assertEqual(decision.reason, "earned")
 
@@ -100,9 +110,16 @@ class TestDecide(unittest.TestCase):
         self.assertEqual(decision.outcome, "skip")
         self.assertEqual(decision.reason, "head_moved")
 
-    def test_dirty_waits(self) -> None:
+    def test_dirty_green_agent_pr_still_gets_the_switch(self) -> None:
         decision = ms.decide(pull(merge_state="DIRTY", mergeable="CONFLICTING"), policy())
-        self.assertEqual(decision.reason, "conflicting")
+        self.assertEqual(decision.outcome, "enable_auto_merge")
+        self.assertEqual(decision.reason, "agent_pr_auto_merge")
+
+    def test_unstable_green_agent_pr_is_not_armed(self) -> None:
+        decision = ms.decide(pull(merge_state="UNSTABLE", mergeable="MERGEABLE"), policy())
+        self.assertEqual(decision.outcome, "skip")
+        self.assertEqual(decision.reason, "not_clean")
+        self.assertEqual(decision.detail, "UNSTABLE")
 
     def test_unknown_merge_state_waits(self) -> None:
         decision = ms.decide(pull(merge_state="UNKNOWN", mergeable="UNKNOWN"), policy())
@@ -111,18 +128,16 @@ class TestDecide(unittest.TestCase):
     def test_gate_missing_waits(self) -> None:
         decision = ms.decide(pull(gate_conclusion=None, gate_sha=None), policy())
         self.assertEqual(decision.reason, "gate_not_success")
-        self.assertEqual(decision.detail, "auto_merge_withheld_until_gate_required")
+        self.assertEqual(decision.detail, "auto_merge_after_gate_on_head")
 
     def test_clean_agent_pr_is_not_armed_before_the_gate(self) -> None:
         decision = ms.decide(pull(gate_conclusion="PENDING", gate_sha="abc123"), policy(gate_required=False))
         self.assertNotEqual(decision.outcome, "enable_auto_merge")
         self.assertEqual(decision.reason, "gate_not_success")
 
-    def test_blocked_agent_pr_is_armed_only_when_the_gate_is_required(self) -> None:
+    def test_blocked_agent_pr_is_armed_before_the_gate_finishes(self) -> None:
         blocked = pull(merge_state="BLOCKED", mergeable="MERGEABLE", gate_conclusion="PENDING", gate_sha="abc123")
-        withheld = ms.decide(blocked, policy(gate_required=False))
-        self.assertEqual(withheld.outcome, "skip")
-        armed = ms.decide(blocked, policy(gate_required=True))
+        armed = ms.decide(blocked, policy(gate_required=False))
         self.assertEqual(armed.outcome, "enable_auto_merge")
         self.assertEqual(armed.reason, "agent_pr_auto_merge")
 
@@ -174,7 +189,7 @@ class TestDecide(unittest.TestCase):
 
     def test_reauthorization_overrides_a_measured_breach(self) -> None:
         decision = ms.decide(pull(), policy(rate=0.05, reauthorized=True))
-        self.assertEqual(decision.outcome, "merge")
+        self.assertEqual(decision.outcome, "enable_auto_merge")
 
     def test_open_pause_issue_halts_even_when_the_rate_is_under(self) -> None:
         decision = ms.decide(pull(), policy(rate=0.0, pause_issue=True))
@@ -197,13 +212,14 @@ class TestApplyAndEvents(unittest.TestCase):
     def test_live_merge_rechecks_the_head(self) -> None:
         actuator = Boom()
         actuator.head = "moved"
-        decision = ms.apply_decision(ms.decide(pull(), policy()), actuator, dry_run=False)
+        landed = pull(head_ref="blake/notes")
+        decision = ms.apply_decision(ms.decide(landed, policy()), actuator, dry_run=False)
         self.assertEqual(decision.reason, "head_moved")
         self.assertEqual(actuator.calls, ["head:90"])
 
     def test_live_merge_uses_the_pinned_sha(self) -> None:
         actuator = Boom()
-        decision = ms.apply_decision(ms.decide(pull(), policy()), actuator, dry_run=False)
+        decision = ms.apply_decision(ms.decide(pull(head_ref="blake/notes"), policy()), actuator, dry_run=False)
         self.assertEqual(decision.outcome, "merge")
         self.assertEqual(decision.landing_sha, "def456")
         self.assertEqual(actuator.calls, ["head:90", "merge:90:abc123"])
@@ -233,9 +249,10 @@ class TestApplyAndEvents(unittest.TestCase):
         self.assertEqual(escalated["payload"]["reason"], "revert_rate_budget")
 
     def test_earned_merge_event_matches_pr76_fields(self) -> None:
-        decision = ms.decide(pull(), policy())
+        landed = pull(head_ref="blake/notes")
+        decision = ms.decide(landed, policy())
         events = ms.events_for(
-            [(pull(), decision)],
+            [(landed, decision)],
             policy(),
             repo=REPO,
             trigger="merge_sweep",
@@ -262,7 +279,7 @@ class TestApplyAndEvents(unittest.TestCase):
             dry_run=True,
             gate_required=False,
         )
-        self.assertIn("would_merge", text)
+        self.assertIn("would_enable_auto_merge", text)
         self.assertIn("#90", text)
         self.assertIn("0.0100", text)
 

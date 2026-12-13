@@ -57,7 +57,9 @@ REVERT_RATE_BUDGET_ROLLING_7D = 0.01   # 1%
 
 ## Merge autonomy
 
-The dispatcher is the only merge actuator ([`.github/workflows/dispatcher.yml`](.github/workflows/dispatcher.yml), [`tools/dispatcher/merge_sweep.py`](tools/dispatcher/merge_sweep.py)). It does not launch an agent to merge, and it does not wait for a person. GitHub's own auto-merge is armed by that same sweep. There is no second workflow.
+The dispatcher is the only merge actuator ([`.github/workflows/dispatcher.yml`](.github/workflows/dispatcher.yml), [`tools/dispatcher/merge_sweep.py`](tools/dispatcher/merge_sweep.py)). It does not launch an agent to merge, and it does not wait for a person. GitHub's own auto-merge is armed by that same sweep, on every cycle. There is no second workflow.
+
+This is not a looser bar. The verification gate, the 1% revert-rate budget, the two-failure rule, and the self-PR rule are the standard, and they stay as strict as they are. A person standing in the merge path added no fact those checks do not already encode. When a class of change cannot be judged by the gate, the fix is a new sensor in verify-gate, not a restored human merge.
 
 ### What merges
 
@@ -75,7 +77,7 @@ The merge API is called with that head SHA. If the head moved after the gate run
 
 ### What the sweep arms, and what it skips
 
-Agent PRs (a `cursor/`, `dependabot/`, `renovate/`, or `automated-revert/` head, a bot author, or a `dispatcher-item` marker) get native squash auto-merge enabled only when a ruleset requires the `verify-gate` check, the PR is `BLOCKED`, and auto-merge is not already on. GitHub then lands them when that required check passes. Until the check is required, the sweep does not arm auto-merge: enabling it on a mergeable PR would land the PR without the gate. The sweep still squash-merges a `CLEAN` PR itself once it has seen `SUCCESS` on the current head.
+On every cycle the sweep enables squash auto-merge on an agent PR (a `cursor/`, `dependabot/`, `renovate/`, or `automated-revert/` head, a bot author, or a `dispatcher-item` marker) when verify-gate is `SUCCESS` on the current head, auto-merge is not already on, and the merge state is not `UNSTABLE` or `UNKNOWN`. That switch is what lets GitHub land the PR. A green fleet with the switch left off stalls even when the branch rule already allows the merge. `UNSTABLE` means some check on that head failed. The sweep does not arm it. If that check should block every landing, add it to verify-gate. A `DIRTY` agent PR may still be armed so GitHub can land it once the conflict is gone and the required checks are green. A `CLEAN` head is not armed before verify-gate has succeeded on that SHA. A `BLOCKED` agent PR may be armed while the gate is still running, so the landing is not waiting on the next person. A `CLEAN` PR that already has auto-merge, and any non-agent PR that is `CLEAN` with the gate green, is squash-merged by the Actions token with the head SHA pinned.
 
 Everything else is a skip with a reason: `draft`, `base_not_default`, `backlog_marked_close`, `two_gate_failures`, `self_pr`, `head_moved`, `gate_not_success`, `gate_sha_unknown`, `not_clean`, `conflicting`, `merge_state_unknown`, `merge_rejected`, `auto_merge_enable_failed`, `auto_merge_pending`.
 
