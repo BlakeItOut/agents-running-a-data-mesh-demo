@@ -84,6 +84,13 @@ Vision, roadmap, and presentation materials.
   - Key messages for different audiences
   - Q&A preparation
 
+### Data Products (`../data-products/`)
+Bitol ODPS/ODCS as the product lingua franca (prompt → manifest → contracts → Confluent/Flink).
+
+- **[Data Products README](../data-products/README.md)** - How ODPS/ODCS fit this project, lifecycle framing, validation
+- **Templates** - Annotated `*.odps.yaml` / `*.odcs.yaml` under `data-products/templates/`
+- **Examples** - Detroit transit vehicle positions worked example
+
 ### Historical (`historical/`)
 Archived documentation for reference.
 
