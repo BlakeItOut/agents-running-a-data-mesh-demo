@@ -43,7 +43,7 @@ REVERT_RATE_BUDGET_ROLLING_7D = 0.10   # 10%
 
 **Why 10%:** Seed history is **6.67%** lifetime (3/45) and **0%** in the current 7-day window ([REVERTS.md](REVERTS.md)). Under auto-merge, a few bad landings are expected; **10%** allows roughly one revert per ten merges before treating the loop as unsafe. At recent velocity (~19 merges / 7d), that is about **two** reverted merges in the window — enough signal to stop the bleed without freezing on a single incident. A tighter band (e.g. 5%) would halt the loop on noise; a looser band (15%+) would tolerate a broken auto-merge thrash through the contest deadline.
 
-**Event-driven (not a daily job):** every merge emits the ledger fields [REVERTS.md](REVERTS.md) needs (`pr.merged` payload). The rolling rate is recomputable at any moment from the build-events stream **and** git history. The auto-revert path emits `revert.opened` / `revert.merged` (contracts formalized by the build-events sibling). Crossing the budget **in the same cycle** emits `cycle.escalated` and **pauses auto-merge immediately** (disable auto-merge on open PRs + escalation issue) — no waiting for a human to notice a dashboard.
+**Event-driven (not a daily job):** every merge emits the ledger fields [REVERTS.md](REVERTS.md) needs (`pr.merged` / canonical `github.pr.merged` payload). The rolling rate is recomputable at any moment from the ops event stream on `detroit.transit.ops.events` ([data-products/build-events/](data-products/build-events/)) **and** git history. The auto-revert path emits `revert.opened` / `revert.merged` (canonical `github.revert.*` in that product; CI also writes short names under `artifacts/build-events/` per [REVERTS.md](REVERTS.md)). Crossing the budget **in the same cycle** emits `cycle.escalated` / `agent.cycle.escalated` and **pauses auto-merge immediately** (disable auto-merge on open PRs + escalation issue) — no waiting for a human to notice a dashboard.
 
 **When over budget (same cycle):**
 
@@ -63,6 +63,11 @@ REVERT_RATE_BUDGET_ROLLING_7D = 0.10   # 10%
 - **Event-driven loop.** A merged PR spawns the next backlog cycle; a red gate wakes a fixer. No agent waits to be launched by hand once the loop is running. Gardeners/builders consume **events**, never clocks or dashboards ([GARDENING.md](GARDENING.md), [data-products/build-events/](data-products/build-events/)).
 - **Fleet never idles.** An `agent.cycle.completed` event with backlog remaining launches the next queued item. While the **build envelope** and **runway** (`hours_to_deadline`) remain, keep the build fleet busy — do not wait for a human to start the next cycle. `billing.runrate_below_target` (two consecutive build `variance_pct < 0`) is the signal to **launch more agents**. The **operating reserve** is protected — the build fleet may not consume it.
 - **Token run rate first, two cost classes.** Manage Grok Build burn as a **run rate** split by `cost_class`: `operating` vs `build`. See [BUDGET.md](BUDGET.md) Run Rate / two-envelope structure and `billing.runrate` events.
+- **Human out of the loop by default.** A PR that passes the full verification gate merges without waiting for Blake. Human gates are only: irreversible actions, and judgment calls no contract can settle (e.g. the business-problem narrative — only Blake writes that).
+- **Budget is a plan, not just a cap.** Terraform apply within the envelope, scaffold defaults, and a planned [BUDGET.md](BUDGET.md) line needs no separate human approval — always generate the Terraform plan first and log it as evidence. Track actuals against the path to zero.
+- **Escalation is the only human interface.** Same backlog item fails the gate twice → stop cycling on it and escalate with evidence. Rolling 7-day revert rate above the [budget](#revert-rate-budget) → pause auto-merge and escalate to Blake. Everything else stays silent — no status reports, no asking permission for work the gate and budget already authorize.
+- **Reverts are first-class cycle events.** Human or automated, every revert is logged in [REVERTS.md](REVERTS.md) and [CYCLELOG.md](CYCLELOG.md) in the same cycle.
+- **No secrets in the repo, ever.**
 
 ## Agent role → cost_class
 
@@ -74,11 +79,6 @@ Every Layer 1 `billing.grokbuild.cycle_usage` event **must** carry `cost_class` 
 | **build** | `builder`, `builder-next`, `data-product`, `streaming-agent`, `ui`, `flink` | Feature work: data products, Streaming Agent, UI, Flink, backlog builders |
 
 Canonical map also lives in `.github/scripts/ops_events.py` (`ROLE_COST_CLASS`). Unknown roles default to **build**.
-- **Human out of the loop by default.** A PR that passes the full verification gate merges without waiting for Blake. Human gates are only: irreversible actions, and judgment calls no contract can settle (e.g. the business-problem narrative — only Blake writes that).
-- **Budget is a plan, not just a cap.** Terraform apply within the envelope, scaffold defaults, and a planned [BUDGET.md](BUDGET.md) line needs no separate human approval — always generate the Terraform plan first and log it as evidence. Track actuals against the path to zero.
-- **Escalation is the only human interface.** Same backlog item fails the gate twice → stop cycling on it and escalate with evidence. Rolling 7-day revert rate above the [budget](#revert-rate-budget) → pause auto-merge and escalate to Blake. Everything else stays silent — no status reports, no asking permission for work the gate and budget already authorize.
-- **Reverts are first-class cycle events.** Human or automated, every revert is logged in [REVERTS.md](REVERTS.md) and [CYCLELOG.md](CYCLELOG.md) in the same cycle.
-- **No secrets in the repo, ever.**
 
 ## How work proceeds
 
