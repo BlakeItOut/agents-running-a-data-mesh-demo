@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "DdotRawVehiclePosition",
+  "description": "JSON value written by ingest/ddot_gtfsrt for detroit.transit.raw.vehicle_positions. additionalProperties stays true because the poller also nests trip, vehicle, and position objects.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["entity_id", "agency_id", "vehicle_id", "latitude", "longitude", "ingest_ts"],
+  "properties": {
+    "entity_id": { "type": "string" },
+    "agency_id": { "type": "string" },
+    "is_deleted": { "type": "boolean" },
+    "feed_timestamp": { "type": "integer" },
+    "ingest_ts": { "type": "string" },
+    "vehicle_id": { "type": "string" },
+    "trip_id": { "type": "string" },
+    "route_id": { "type": "string" },
+    "stop_id": { "type": "string" },
+    "latitude": { "type": "number" },
+    "longitude": { "type": "number" },
+    "bearing": { "type": "number" },
+    "speed": { "type": "number" },
+    "timestamp": { "type": "integer" },
+    "current_status": { "type": "string" }
+  }
+}
