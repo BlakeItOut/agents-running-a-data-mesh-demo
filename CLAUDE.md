@@ -12,7 +12,7 @@ This repository demonstrates autonomous agents transforming raw, stream-based da
 
 The Confluent environment is declared under `terraform/` (Detroit-transit themed):
 
-- **Environment & Cluster**: `detroit-transit-mesh` with Stream Governance (ADVANCED) and Standard Kafka cluster `detroit-transit-cluster`
+- **Environment & Cluster**: `detroit-transit-mesh` with Stream Governance (ESSENTIALS) and Standard Kafka cluster `detroit-transit-cluster`
 - **Flink compute pool**: `detroit-transit-flink-pool` for SQL enrichment and Streaming Agents
 - **Topics**: `detroit.transit.raw.vehicle_positions`, `detroit.transit.enriched.vehicle_positions`, `detroit.transit.service_alerts`, `detroit.transit.data_products`
 - **Admin service account**: `CloudClusterAdmin` for topic management via Kafka REST

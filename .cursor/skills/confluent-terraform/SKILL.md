@@ -44,8 +44,7 @@ Rules for agents in this repo:
 
 | Resource | Display / name theme |
 | --- | --- |
-| Environment | `detroit-transit-mesh` (Stream Governance package `ADVANCED`) |
-| Schema Registry cluster | data source `confluent_schema_registry_cluster.detroit_transit` (`lsrc-yoxm98j`, `us-east-1`); provider ~> 2.0 has no cluster resource — package is set on the environment |
+| Environment | `detroit-transit-mesh` |
 | Kafka cluster | `detroit-transit-cluster` |
 | Flink compute pool | `detroit-transit-flink-pool` |
 | Topics | `detroit.transit.raw.vehicle_positions`, `detroit.transit.enriched.vehicle_positions`, `detroit.transit.service_alerts`, `detroit.transit.data_products` |

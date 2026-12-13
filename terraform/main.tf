@@ -18,11 +18,8 @@ provider "confluent" {
 resource "confluent_environment" "detroit_transit" {
   display_name = var.environment_name
 
-  # Package is the provider ~> 2.0 declaration (the schema registry cluster
-  # resource was removed). ADVANCED matches the 2026-12-13 console upgrade.
-  # Cluster id, region, and package read-back: terraform/stream_governance.tf.
   stream_governance {
-    package = "ADVANCED"
+    package = "ESSENTIALS"
   }
 
   lifecycle {

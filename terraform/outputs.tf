@@ -98,17 +98,13 @@ output "lightning_table_topic" {
 output "quick_start_info" {
   description = "Non-sensitive connection summary for agents and local tooling"
   value = {
-    environment_id                = confluent_environment.detroit_transit.id
-    environment_name              = confluent_environment.detroit_transit.display_name
-    cluster_id                    = confluent_kafka_cluster.detroit_transit.id
-    cluster_name                  = confluent_kafka_cluster.detroit_transit.display_name
-    bootstrap_servers             = confluent_kafka_cluster.detroit_transit.bootstrap_endpoint
-    flink_pool_id                 = confluent_flink_compute_pool.detroit_transit.id
-    flink_rest                    = data.confluent_flink_region.main.rest_endpoint
-    schema_registry_id            = data.confluent_schema_registry_cluster.detroit_transit.id
-    schema_registry_region        = data.confluent_schema_registry_cluster.detroit_transit.region
-    schema_registry_package       = data.confluent_schema_registry_cluster.detroit_transit.package
-    schema_registry_rest_endpoint = data.confluent_schema_registry_cluster.detroit_transit.rest_endpoint
+    environment_id    = confluent_environment.detroit_transit.id
+    environment_name  = confluent_environment.detroit_transit.display_name
+    cluster_id        = confluent_kafka_cluster.detroit_transit.id
+    cluster_name      = confluent_kafka_cluster.detroit_transit.display_name
+    bootstrap_servers = confluent_kafka_cluster.detroit_transit.bootstrap_endpoint
+    flink_pool_id     = confluent_flink_compute_pool.detroit_transit.id
+    flink_rest        = data.confluent_flink_region.main.rest_endpoint
     topics = sort(concat(
       [for t in confluent_kafka_topic.detroit_transit : t.topic_name],
       [for t in confluent_kafka_topic.detroit_dims : t.topic_name],
