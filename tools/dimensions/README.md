@@ -15,7 +15,9 @@ python3 load_parcels.py          # full current-tax-year spine (~380k rows → .
 # python3 load_parcels.py --limit 1000   # smoke test only
 python3 load_gtfs_static.py      # DDOT routes.txt + stops.txt (MDB mdb-464 mirror)
 python3 publish_gtfs_dims.py --dry-run
+python3 publish_route_stop_cells.py --dry-run --score-feed
 # python3 publish_gtfs_dims.py         # needs Kafka creds → dim topics
+# python3 publish_route_stop_cells.py  # needs Kafka creds → route-stop cells
 ```
 
 Portal loaders are stdlib only. GTFS static loader is also stdlib.

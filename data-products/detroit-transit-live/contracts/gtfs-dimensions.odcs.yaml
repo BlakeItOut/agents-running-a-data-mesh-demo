@@ -1,0 +1,174 @@
+# ODCS v3.2.0 — static GTFS dimension topics
+# Input port gtfs-dimensions.
+# Live values were plain JSON (0 Schema Registry frames on the 14:27Z sample).
+
+apiVersion: v3.2.0
+kind: DataContract
+
+id: b1a34601-d23e-5313-bbe8-ded535d071e4
+name: GTFS dimension topics
+version: 0.1.0
+status: draft
+domain: transportation
+dataProduct: Detroit Transit Live
+tenant: streamhouse-builders-day
+
+description:
+  purpose: >
+    Contract for the compacted GTFS routes and stops topics the Flink
+    enrichment joins.
+  limitations: >
+    DDL in flink/sql/01a and 01b says value.format json-registry. The
+    2026-12-13T14:27:41Z sample was plain JSON with no Schema Registry
+    header (routes 0/37 framed, stops 0/50 framed). No subject is named.
+    Counts then: routes 37, stops 5120. Newest record
+    2026-12-12T14:41:44Z. These topics are static GTFS from the Mobility
+    Database mirror, not the ArcGIS bus-stop layer.
+  usage: >
+    Join routes on route_id and stops on stop_id. The enrichment SQL
+    reads the typed views, not these topics directly.
+
+tags:
+  - gtfs
+  - dimension
+  - json
+
+servers:
+  - server: lkc-81owqp7
+    type: kafka
+    environment: env-n9y8kv
+    host: lkc-81owqp7.us-east-1.aws.public.confluent.cloud:9092
+    format: json
+    description: Bootstrap for cluster lkc-81owqp7. Both dimension topics live here.
+    customProperties:
+      - property: clusterId
+        value: lkc-81owqp7
+      - property: schemaRegistrySubjectStatus
+        value: not-observed-on-wire
+      - property: sourceZip
+        value: https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-michigan-detroit-department-of-transportation-ddot-gtfs-464.zip?alt=media
+
+schema:
+  - name: GtfsRoute
+    physicalName: detroit.transit.dim.gtfs_routes
+    logicalType: object
+    physicalType: topic
+    businessName: GTFS route
+    description: One route from routes.txt. Key is route_id.
+    dataGranularityDescription: One GTFS route
+    properties:
+      - name: key
+        logicalType: string
+        physicalType: string
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        description: route_id
+        classification: public
+        quality:
+          - type: library
+            metric: nullValues
+            mustBe: 0
+            dimension: completeness
+            severity: error
+            businessImpact: operational
+            description: The Flink join keys on this field
+      - name: route_id
+        logicalType: string
+        physicalType: string
+        required: true
+        classification: public
+      - name: agency_id
+        logicalType: string
+        physicalType: string
+        required: false
+        classification: public
+      - name: route_short_name
+        logicalType: string
+        physicalType: string
+        required: false
+        classification: public
+      - name: route_long_name
+        logicalType: string
+        physicalType: string
+        required: false
+        classification: public
+      - name: route_desc
+        logicalType: string
+        physicalType: string
+        required: false
+        classification: public
+      - name: route_type
+        logicalType: integer
+        physicalType: int
+        required: false
+        classification: public
+      - name: route_url
+        logicalType: string
+        physicalType: string
+        required: false
+        classification: public
+      - name: route_color
+        logicalType: string
+        physicalType: string
+        required: false
+        classification: public
+      - name: route_text_color
+        logicalType: string
+        physicalType: string
+        required: false
+        classification: public
+  - name: GtfsStop
+    physicalName: detroit.transit.dim.gtfs_stops
+    logicalType: object
+    physicalType: topic
+    businessName: GTFS stop
+    description: One stop from stops.txt. Key is stop_id. 5120 records at the 14:27Z read-back.
+    dataGranularityDescription: One GTFS stop
+    properties:
+      - name: key
+        logicalType: string
+        physicalType: string
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        description: stop_id
+        classification: public
+      - name: stop_id
+        logicalType: string
+        physicalType: string
+        required: true
+        classification: public
+      - name: stop_name
+        logicalType: string
+        physicalType: string
+        required: false
+        classification: public
+      - name: stop_lat
+        logicalType: number
+        physicalType: double
+        required: false
+        classification: public
+      - name: stop_lon
+        logicalType: number
+        physicalType: double
+        required: false
+        classification: public
+
+team:
+  name: Detroit Transit Live
+  description: Owns the DDOT live vehicle product on cluster lkc-81owqp7
+  members:
+    - username: BlakeItOut
+      name: Blake
+      role: owner
+      dateIn: "2026-12-13"
+
+support:
+  - channel: GitHub Issues
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/issues
+    description: Dimension questions
+    tool: ticket
+    scope: issues
+
+contractCreatedTs: "2026-12-13T14:43:21Z"
