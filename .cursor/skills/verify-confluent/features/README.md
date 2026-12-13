@@ -38,4 +38,5 @@ Each feature file: H1, one paragraph, then exactly four H2s — `Sub-features`, 
 - [Environment and Kafka cluster](./environment-cluster.md) — live env/cluster identity.
 - [Detroit transit topics](./topics.md) — four topic read-backs.
 - [Flink compute pool and statements](./flink.md) — pool and statement inventory.
+- [Streaming Agent](./streaming-agent.md) — Detroit Transit Live agent, model, and insights topic.
 - [Confluent MCP queries](./mcp-queries.md) — IDE/agent live reads via MCP.

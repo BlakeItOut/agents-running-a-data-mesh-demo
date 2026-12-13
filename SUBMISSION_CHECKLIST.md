@@ -37,7 +37,7 @@ Paste that URL into the form.
 | **Alternate UI entry** | Enriched topic → Explore Stream Lineage: https://confluent.cloud/environments/env-n9y8kv/clusters/lkc-81owqp7/topics/detroit.transit.enriched.vehicle_positions |
 | **Flink statement detail** | https://confluent.cloud/environments/env-n9y8kv/flink/statements/detroit-transit-enrich-vehicle-positions?computePoolId=lfcp-mvx85ox |
 | **Repo pointers** | [docs/runbooks/flink-enrichment.md](docs/runbooks/flink-enrichment.md) · [flink/README.md](flink/README.md) · Actions job summary in [48986857055](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/48986857055) |
-| **Verified** | URLs resolve HTTP `200` but serve the Confluent **login** shell (not a public image). **No** `.png` / hosted screenshot artifact in the repo. Enrichment is live (`detroit-transit-enrich-vehicle-positions` = `RUNNING` in run artifact `statement-phases.json`), so a lineage graph *should* be capturable once Blake is signed in. |
+| **Verified** | URLs resolve HTTP `200` but serve the Confluent **login** shell (not a public image). **No** `.png` / hosted screenshot artifact in the repo. A derived graph (statement inputs and outputs, not the console PNG) is [flink/agents/lineage.json](flink/agents/lineage.json). The form still needs a public image. |
 
 **Form need:** a **public** hosted image link (or upload). The console URL alone is not a screenshot.
 
@@ -47,11 +47,11 @@ Paste that URL into the form.
 
 | | |
 | --- | --- |
-| **Status** | **missing** for both competition products |
-| **What this entry actually uses** | **Flink Materialized Table** enrichment only — `CREATE OR ALTER MATERIALIZED TABLE` in [`flink/sql/03_enrich_vehicle_positions.sql`](flink/sql/03_enrich_vehicle_positions.sql). Live statement `detroit-transit-enrich-vehicle-positions` = **RUNNING** ([48986857055](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/48986857055) → `artifacts/verify-confluent/flink-enrichment/statement-phases.json`). |
-| **Streaming Agents** | **Do not exist yet.** No `CREATE AGENT` / `CREATE MODEL` / `AI_RUN_AGENT` SQL in `flink/sql/`. Skill [`.cursor/skills/confluent-streaming-agents/SKILL.md`](.cursor/skills/confluent-streaming-agents/SKILL.md) is planning + illustrative DDL only (“future, version-controlled”). Repo-local Python under `agents/` is a **separate** discovery/implementation pipeline, **not** Confluent Streaming Agents. [BACKLOG.md](BACKLOG.md) item still open. |
-| **Lightning Tables** | **Not enabled.** Flink Materialized Table ≠ Lightning Table. Lightning Tables are a separate Console/API enablement on a topic for low-latency SQL ([Confluent docs](https://docs.confluent.io/cloud/current/lightning-tables/overview.html)). No Terraform, SQL, CLI, or Actions evidence that Lightning Tables were turned on for `detroit.transit.enriched.vehicle_positions`. The materialized-table topic is a *candidate* backing topic if/when Lightning is enabled. |
-| **Honest form answer** | Neither Streaming Agents nor Lightning Tables are in the product path yet. Current path: DDOT poller → Kafka → Flink Materialized Table join → enriched topic. |
+| **Status** | **ready** for Streaming Agents. Lightning Tables still not enabled. |
+| **What this entry uses** | DDOT poller → Kafka → Flink Materialized Table (`flink/sql/03_enrich_vehicle_positions.sql`) → Streaming Agent (`flink/agents/`) → `detroit.transit.insights`. |
+| **Streaming Agents** | Live. Model `detroit_transit_llm` (`provider=CONFLUENT`, `confluent.model=amazon.nova-micro`). Agent `detroit_transit_live_agent`. Statements `detroit-transit-live-insights` and `detroit-transit-live-alert-insights` were **RUNNING**. Consumed rows have `agent_status=SUCCESS`. Read-back: [flink/agents/README.md](flink/agents/README.md). Repo-local Python under `agents/` is still a separate pipeline. |
+| **Lightning Tables** | **Not enabled.** Flink Materialized Table is not a Lightning Table. |
+| **Honest form answer** | Streaming Agents are in the path. Lightning Tables are not. |
 
 ---
 
@@ -139,7 +139,7 @@ Cannot satisfy the form until a runnable UI exists and a public screenshot is ca
 | --- | --- |
 | Public repo link | ready |
 | Stream Lineage screenshot | missing |
-| Streaming Agents / Lightning Tables | missing (neither shipped; Flink Materialized Table only) |
+| Streaming Agents / Lightning Tables | Streaming Agents ready; Lightning Tables still missing |
 | Connector(s) | ready (custom pollers; zero managed Connect) |
 | Flink query paste | ready |
 | Schema paste | ready (from §5 DDL; 02b stale) |
