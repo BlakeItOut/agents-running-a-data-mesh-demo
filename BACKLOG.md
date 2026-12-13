@@ -53,7 +53,7 @@ Missing / stale form fields first — highest risk of an invalid entry if left u
 
 ## Done
 
-Append-merged from `main` (#68/#69) and gardening sweep 1 — history kept, not rewritten.
+Append-merged from `main` (#68/#69) and gardening sweep 1 — history kept, not rewritten. Credential audit Done item from #72 appended here.
 
 1. ~~**HUMAN:** Merge ignition PRs #32, #33, #35 (steering).~~ done — **#34 ODPS standards still open** (tracked above as Transit Live contracts)
 2. ~~DDOT GTFS-RT poller decoding protobuf vehicle / trip / alert feeds to a raw ingest shape.~~ done (#42)
@@ -63,6 +63,7 @@ Append-merged from `main` (#68/#69) and gardening sweep 1 — history kept, not 
 6. ~~**Flink enrichment (C4):** raw vehicle positions ⋉ static GTFS routes/stops → `detroit.transit.enriched.vehicle_positions` (SQL + Terraform statements); apply + publish dims if not yet live.~~ SQL+TF in #53; live RUNNING via `flink-statements` (run 48986857055 / #66–#67). Form Flink query + schema pastes **ready** from `flink/sql/03_enrich_vehicle_positions.sql`.
 7. ~~Public GitHub repo link.~~ ready — https://github.com/BlakeItOut/agents-running-a-data-mesh-demo
 8. ~~Connector list for the form.~~ ready to paste — no Confluent Connect; DDOT GTFS-RT poller + GTFS dim publisher (see checklist §4).
+9. ~~Credential/exposure audit + repeatable inventory check.~~ done (`SECURITY_AUDIT.md`, `tools/verify/check_credential_inventory.*`, `credential-inventory` workflow) — #72.
 
 ## Gate hardenings (from [GATE_AUDIT.md](GATE_AUDIT.md) / #68)
 
@@ -86,4 +87,15 @@ Appended after sibling merges #68/#69/#75; do not drop earlier history above. Nu
 23. **Docs drift:** PR #67 / CYCLELOG claimed enrich **RUNNING**; live Statements API shows **COMPLETED** (`sql_kind=CREATE_OR_ALTER_MATERIALIZED_TABLE`). Align CYCLELOG / runbook language with materialization semantics.
 24. ~~**Confirm zero-drift plan:** attach latest `reconcile-confluent` workflow `Plan:` summary to [RECONCILIATION.md](RECONCILIATION.md).~~ done in #71 — **not** zero drift (`0/1/0`; only enriched `retention.ms` update). Do **not** apply from the reconcile PR; remediate via backlog #20.
 
-See [CYCLES.md](CYCLES.md) · [GARDENING.md](GARDENING.md) · [GARDENING_SWEEP_1.md](GARDENING_SWEEP_1.md) · [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md) · [RECONCILIATION.md](RECONCILIATION.md).
+## Security remediations (from [SECURITY_AUDIT.md](SECURITY_AUDIT.md))
+
+Appended from the credential-exposure audit (#72). Not performed in that PR — agents must not rotate/revoke credentials without HUMAN direction. Numbers continue after reconciliation follow-ups (renumbered in consolidation merge train).
+
+25. **HUMAN (security E1/E3):** In Confluent Cloud, **revoke** orphan Kafka API key id `E2KJSQQ3OUCJJVYN` (printed with its `spec.secret` in terraform apply run `48923668433`). Do not allowlist it. Confirm no other unmanaged `detroit-transit-*` keys remain via `credential-inventory` workflow.
+26. **HUMAN (security E1):** Treat the leaked secret from run `48923668433` as compromised even after revoke — ensure that key cannot authenticate; if the same material was reused anywhere, rotate those dependents too.
+27. **HUMAN (security E2):** Decide how to stop shipping plaintext secrets in the `terraform-state` Actions artifact (encrypt artifact, remote backend, or split non-secret state). Until then, assume every collaborator with `actions:read` can read cluster/Flink API secrets; **rotate** `2QBKV3VUSK5LVVLT` / `LRWVISD5ALNGF5I2` after any suspected unauthorized download and update `credential_inventory.expected.json`.
+28. **HUMAN (security E2):** Delete or expire historical `terraform-state` / `terraform-plan-*` artifacts that predate rotation (especially failed apply runs `#2`–`#5`).
+29. **Workflow hardening (security E1):** Redact / avoid teeing raw Terraform provider errors that embed Confluent `ApiKey` JSON (`spec.secret`) into Actions logs — e.g. scrub `raw error body` or fail without dumping provider stderr verbatim.
+30. **HUMAN:** Add optional repo secret `INVENTORY_GITHUB_TOKEN` (fine-grained: Actions secrets metadata read / admin) so `credential-inventory` can fail on **unregistered GitHub secret names**; then run the workflow once, register intended Cloud API key id(s) into `cloud_control_plane_ids`, and set `fail_on_unknown_cloud_key` to `true` if desired.
+
+See [CYCLES.md](CYCLES.md) · [GARDENING.md](GARDENING.md) · [GARDENING_SWEEP_1.md](GARDENING_SWEEP_1.md) · [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md) · [RECONCILIATION.md](RECONCILIATION.md) · [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
