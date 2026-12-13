@@ -1,0 +1,15 @@
+{
+  "http_status": 200,
+  "topics": [
+    "detroit.transit.data_products",
+    "detroit.transit.dim.gtfs_routes",
+    "detroit.transit.dim.gtfs_stops",
+    "detroit.transit.enriched.vehicle_positions",
+    "detroit.transit.ops.events",
+    "detroit.transit.raw.vehicle_positions",
+    "detroit.transit.service_alerts",
+    "detroit_transit_dim_gtfs_routes_typed",
+    "detroit_transit_dim_gtfs_stops_typed",
+    "detroit_transit_raw_vehicle_positions_typed"
+  ]
+}

@@ -1,0 +1,309 @@
+{
+  "raw.vehicle_positions": {
+    "reference": "flink/sql/02a_create_raw_vehicle_positions.sql JSON paths (no ODCS exists)",
+    "samples": 50,
+    "sr_framed": 0,
+    "encodings": [
+      "json"
+    ],
+    "field_rates": {
+      "entity_id": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "agency_id": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "is_deleted": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "feed_timestamp": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "ingest_ts": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "vehicle_id": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "trip_id": {
+        "absent": 23,
+        "null": 0,
+        "present_non_null": 27
+      },
+      "route_id": {
+        "absent": 23,
+        "null": 0,
+        "present_non_null": 27
+      },
+      "stop_id": {
+        "absent": 50,
+        "null": 0,
+        "present_non_null": 0
+      },
+      "latitude": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "longitude": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "bearing": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "speed": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "timestamp": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "current_status": {
+        "absent": 50,
+        "null": 0,
+        "present_non_null": 0
+      }
+    },
+    "fields_never_populated": [
+      "stop_id",
+      "current_status"
+    ]
+  },
+  "enriched.vehicle_positions": {
+    "reference": "flink/sql/02b (declared format) + 03 (materialized columns); no ODCS on main",
+    "samples": 50,
+    "declared_value_format_02b": "json-registry",
+    "observed_encodings": [
+      "binary"
+    ],
+    "sr_schema_ids": [
+      100001
+    ],
+    "kafka_key_null": 50,
+    "avro_decoded_ok": 50,
+    "avro_decode_errors": [],
+    "field_rates": {
+      "key": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "vehicle_id": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "trip_id": {
+        "absent": 0,
+        "null": 23,
+        "present_non_null": 27
+      },
+      "route_id": {
+        "absent": 0,
+        "null": 23,
+        "present_non_null": 27
+      },
+      "route_short_name": {
+        "absent": 0,
+        "null": 23,
+        "present_non_null": 27
+      },
+      "route_long_name": {
+        "absent": 0,
+        "null": 23,
+        "present_non_null": 27
+      },
+      "route_color": {
+        "absent": 0,
+        "null": 23,
+        "present_non_null": 27
+      },
+      "stop_id": {
+        "absent": 0,
+        "null": 50,
+        "present_non_null": 0
+      },
+      "stop_name": {
+        "absent": 0,
+        "null": 50,
+        "present_non_null": 0
+      },
+      "stop_lat": {
+        "absent": 0,
+        "null": 50,
+        "present_non_null": 0
+      },
+      "stop_lon": {
+        "absent": 0,
+        "null": 50,
+        "present_non_null": 0
+      },
+      "latitude": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "longitude": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "bearing": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "speed": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "current_status": {
+        "absent": 0,
+        "null": 50,
+        "present_non_null": 0
+      },
+      "agency_id": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "entity_id": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "feed_timestamp": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "ingest_ts": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "event_ts": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      },
+      "enriched_ts": {
+        "absent": 0,
+        "null": 0,
+        "present_non_null": 50
+      }
+    },
+    "fields_never_populated": [
+      "stop_id",
+      "stop_name",
+      "stop_lat",
+      "stop_lon",
+      "current_status"
+    ],
+    "route_join_hit_rate": 0.54,
+    "stop_join_hit_rate": 0.0,
+    "example_decoded": {
+      "key": "1428",
+      "vehicle_id": "1428",
+      "trip_id": "5032070",
+      "route_id": "16",
+      "route_short_name": "16",
+      "route_long_name": "Dexter",
+      "route_color": "0088ce",
+      "stop_id": null,
+      "stop_name": null,
+      "stop_lat": null,
+      "stop_lon": null,
+      "latitude": 42.35993576049805,
+      "longitude": -83.1005859375,
+      "bearing": 75.0,
+      "speed": 8.046719551086426,
+      "current_status": null,
+      "agency_id": "DDOT",
+      "entity_id": "42",
+      "feed_timestamp": 1797153196,
+      "ingest_ts": "2026-12-13T09:13:16.588411Z",
+      "event_ts": 1797153190000,
+      "enriched_ts": 1797153196000
+    },
+    "draft_odcs_pr34": {
+      "physicalName": "transportation.detroit.vehicle_positions.enriched",
+      "matches_live_topic": false,
+      "required_fields": [
+        "event_id",
+        "event_ts",
+        "agency_id",
+        "vehicle_id",
+        "latitude",
+        "longitude"
+      ],
+      "required_absent_from_live_schema": [
+        "event_id"
+      ],
+      "required_null_in_samples": {}
+    }
+  },
+  "dims": {
+    "detroit.transit.dim.gtfs_routes": {
+      "reference": "flink/sql/01a_create_dim_gtfs_routes.sql",
+      "samples": 37,
+      "declared_value_format": "json-registry",
+      "sr_framed": 0,
+      "encodings": [
+        "json"
+      ],
+      "fields_absent_in_any_sample": []
+    },
+    "detroit.transit.dim.gtfs_stops": {
+      "reference": "flink/sql/01b_create_dim_gtfs_stops.sql",
+      "samples": 50,
+      "declared_value_format": "json-registry",
+      "sr_framed": 0,
+      "encodings": [
+        "json"
+      ],
+      "fields_absent_in_any_sample": []
+    }
+  },
+  "ops.events": {
+    "reference": "build-events.odcs.yaml + schemas/event-envelope.schema.json",
+    "samples": 2,
+    "conforming": 2,
+    "results": [
+      {
+        "offset": 0,
+        "partition": 5,
+        "type": "agent.cycle.completed",
+        "schema_errors": [],
+        "odcs_required_missing": []
+      },
+      {
+        "offset": 0,
+        "partition": 2,
+        "type": "agent.cycle.started",
+        "schema_errors": [],
+        "odcs_required_missing": []
+      }
+    ]
+  }
+}
