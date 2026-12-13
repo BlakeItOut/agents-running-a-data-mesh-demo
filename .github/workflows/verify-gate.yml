@@ -40,6 +40,9 @@ jobs:
       - name: Run verification gate
         id: gate
         run: |
+          # Named checks (tools/verify/run_all.sh): ODPS/ODCS, Container,
+          # Assertion density, Contract lint, Terraform, DDOT feeds,
+          # Credential inventory.
           set -uo pipefail
           START_NS="$(date +%s%N)"
           set +e

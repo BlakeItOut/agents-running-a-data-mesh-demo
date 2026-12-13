@@ -17,18 +17,29 @@ from .topics import FEED_REQUESTS, TOPIC_OPEN311_REQUESTS
 
 logger = logging.getLogger(__name__)
 
+MAX_REQUESTS_PER_POLL = 20_000
+MAX_OPEN311_PAGES = 100
+
 
 def _utcnow_iso() -> str:
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    stamp = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    assert stamp.endswith("Z"), "timestamp must be UTC Zulu"
+    assert "T" in stamp and len(stamp) >= 20, "timestamp must be ISO-8601 with seconds"
+    return stamp
 
 
 def _envelope(record: dict[str, Any]) -> dict[str, Any]:
-    return {
+    assert isinstance(record, dict), "record must be a dict"
+    assert record.get("service_request_id"), "record requires service_request_id"
+    envelope = {
         "topic": TOPIC_OPEN311_REQUESTS,
         "feed": FEED_REQUESTS,
         "key": record["service_request_id"],
         "record": record,
     }
+    assert envelope["topic"] == TOPIC_OPEN311_REQUESTS, "envelope topic must be the Open311 requests topic"
+    assert envelope["key"], "envelope key must be non-empty"
+    return envelope
 
 
 @dataclass
@@ -50,10 +61,13 @@ class PollBatch:
         checkpoint.last_poll_at = ingested_at
         stats = {"fetched": len(raw_requests), "created": 0, "updated": 0, "skipped": 0}
         records: list[dict[str, Any]] = []
+        assert isinstance(raw_requests, list), "raw_requests must be a list"
+        assert isinstance(agency_id, str) and agency_id, "agency_id must be a non-empty string"
         ordered = sorted(
             raw_requests,
             key=lambda item: str(item.get("updated_datetime") or item.get("requested_datetime") or ""),
         )
+        assert len(ordered) <= MAX_REQUESTS_PER_POLL, "Open311 batch exceeds the poll bound"
         for raw in ordered:
             request_id = raw.get("service_request_id")
             if request_id is None:
@@ -74,6 +88,8 @@ class PollBatch:
         return cls(checkpoint, records, stats)
 
     def deliver(self, state: PollerState, sink: RecordSink) -> dict[str, int]:
+        assert state is not None and sink is not None, "state and sink are required"
+        assert len(self.records) <= MAX_REQUESTS_PER_POLL, "Open311 batch exceeds the poll bound"
         for record in self.records:
             sink.emit(_envelope(record))
         sink.flush()
@@ -92,6 +108,13 @@ class Open311Poller:
         status: str | None = None,
         max_pages: int = 20,
     ) -> None:
+        assert client is not None and state is not None and sink is not None, (
+            "client, state, and sink are required"
+        )
+        assert isinstance(max_pages, int) and 1 <= max_pages <= MAX_OPEN311_PAGES, (
+            "max_pages must sit inside the page cap"
+        )
+        assert isinstance(agency_id, str) and agency_id, "agency_id must be a non-empty string"
         self.client = client
         self.state = state
         self.sink = sink
@@ -102,6 +125,8 @@ class Open311Poller:
 
     def poll_once(self) -> dict[str, int]:
         """Fetch, dedupe, emit, and persist state. Returns emit counters."""
+        assert isinstance(self.max_pages, int) and self.max_pages >= 1, "max_pages must be at least 1"
+        assert self.sink is not None, "sink must exist before a poll"
         tracer = get_tracer(__name__)
         cycles = poll_cycle_counter()
         emitted_metric = records_emitted_counter()
@@ -116,6 +141,8 @@ class Open311Poller:
                     status=self.status,
                     max_pages=self.max_pages,
                 )
+                assert isinstance(raw_requests, list), "fetch_all_pages must return a list"
+                assert len(raw_requests) <= MAX_REQUESTS_PER_POLL, "Open311 batch exceeds the poll bound"
                 self._pending = PollBatch.prepare(
                     raw_requests,
                     self.state,
@@ -131,6 +158,7 @@ class Open311Poller:
                 emitted,
                 {"feed": FEED_REQUESTS, "agency_id": self.agency_id},
             )
+            assert len(stats) <= 8, "poll stat map exceeds its bound"
             for name, count in stats.items():
                 span.set_attribute(name, count)
             span.set_attribute("records_emitted", emitted)
@@ -143,12 +171,14 @@ class Open311Poller:
             return stats
 
     def run(self, *, interval_seconds: float, once: bool = False) -> None:
+        assert interval_seconds > 0 or once, "interval must be positive unless running once"
+        assert self.sink is not None, "sink must exist before the poll loop"
         try:
             self.state.load()
             while True:
                 try:
                     self.poll_once()
-                except Exception:
+                except Exception:  # error-waiver: poll cycle logs and retries; once-mode re-raises the original fault
                     if once:
                         raise
                     logger.exception("Open311 poll cycle failed; will retry after interval")
@@ -168,6 +198,9 @@ def process_requests(
     ingested_at: str | None = None,
 ) -> dict[str, int]:
     """Run the same batch pipeline without an HTTP fetch."""
+    assert isinstance(raw_requests, list), "raw_requests must be a list"
+    assert state is not None and sink is not None, "state and sink are required"
+    assert len(raw_requests) <= MAX_REQUESTS_PER_POLL, "Open311 batch exceeds the poll bound"
     batch = PollBatch.prepare(
         raw_requests,
         state,

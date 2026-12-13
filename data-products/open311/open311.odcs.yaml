@@ -75,12 +75,15 @@ schema:
         description: Responsible agency as published by the source.
       - name: address
         logicalType: string
+        classification: public
         description: Public reported location text; may contain a street address.
       - name: address_id
         logicalType: string
+        classification: public
         description: Public address identifier when supplied.
       - name: zipcode
         logicalType: string
+        classification: public
         description: Public ZIP code, with leading zeros preserved.
       - name: lat
         logicalType: number
@@ -111,6 +114,15 @@ schema:
         physicalType: string
         required: true
         description: UTC poll timestamp set by the producer (ISO 8601).
+
+team:
+  name: Streamhouse Civic
+  description: Owns the Detroit Open311 request stream
+  members:
+    - username: BlakeItOut
+      name: Blake
+      role: owner
+      dateIn: "2026-12-13"
 
 slaProperties:
   - property: retention

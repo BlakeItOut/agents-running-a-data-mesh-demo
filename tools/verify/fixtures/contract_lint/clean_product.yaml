@@ -1,0 +1,12 @@
+apiVersion: v1.1.0
+kind: DataProduct
+name: Mesh Orders
+team:
+  members:
+    - username: platform-owner
+      role: owner
+customProperties:
+  - property: kafkaTopic
+    value: mesh.orders
+synonyms:
+  - synonym: mesh.orders

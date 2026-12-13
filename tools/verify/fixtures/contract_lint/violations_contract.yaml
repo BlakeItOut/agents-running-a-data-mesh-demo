@@ -1,0 +1,17 @@
+apiVersion: v3.2.0
+kind: DataContract
+name: Demo Orders Test
+dataProduct: sample placeholder feed
+schema:
+  - name: Orders
+    physicalName: demo.orders
+    physicalType: topic
+    properties:
+      - name: status
+        description: missing a type
+      - name: email
+        logicalType: string
+        physicalType: string
+servers:
+  - server: demo-kafka
+    type: kafka
