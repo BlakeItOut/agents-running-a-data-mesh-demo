@@ -18,6 +18,7 @@ Deadline: **Sun Dec 13, 2026 11:59 PM PST**. Submission field map: [SUBMISSION_C
 Missing / stale form fields first — highest risk of an invalid entry if left until late Sunday. (From #69; append-merged with gardening lanes + #73 poteto-mode labels.)
 
 1. **H — HUMAN: Capture Stream Lineage screenshot and host a public image URL.** Console targets exist (`env-n9y8kv` / `lkc-81owqp7` stream-lineage) but are auth-walled; no `.png` / public link in repo. Form needs the hosted screenshot, not the Console URL. → checklist §2 — mode: `shipping` — ⚠️ no verification path (HUMAN artifact; no `verify-*` for hosted screenshot URL)  
+   Retained earlier entry from the submission-package branch, superseded: Streaming Agent and/or Lightning Tables were still listed as unproven (`No CREATE AGENT on main`; PR #80 had not read back phase ACTIVE). Those claims predate #87 and #80. Both are in Done.
    **Verify:** public image URL in checklist / submission package.
 
 2. **B — One-screen UI + public app screenshot.** UI scaffold still missing (map, current-state board, opportunity feed, prompt bar). Form app-screenshot field has no source. Wire to live enriched stream if possible; mocks OK if labeled. Prefer rebase/land [#45](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/45). → checklist §7 — mode: `feature` — ⚠️ no verification path (no `verify-*` UI skill; mock UI must not claim live stream proof)  
@@ -51,8 +52,9 @@ Missing / stale form fields first — highest risk of an invalid entry if left u
 10. **H — Blake stale-surface close-out** (gardeners only flag): close superseded PRs **#30, #31, #41, #43, #49, #51**; prune orphan branches / spent Actions artifacts listed in sweep 1 when safe. — mode: `shipping`  
     **Verify:** those PRs closed; flag list checked off in a later gardening sweep.
 
-11. **B/H — Submission package (C8) remainder:** Stream Lineage public screenshot and BUDGET teardown plan. Repo link, connector list, Flink pastes, and the Lightning Table proof are in Done. — mode: `shipping`  
-    **Verify:** checklist complete in-repo; [VERIFY.md](VERIFY.md) applicable checks PASS.
+11. **B/H — Submission package (C8) remainder:** Stream Lineage public screenshot and BUDGET teardown plan. [SUBMISSION.md](SUBMISSION.md) has the 2026-12-13 form values. Repo link, connector list, Flink pastes, and the Lightning Table proof are in Done. — mode: `shipping`  
+    **Verify:** checklist complete in-repo; [VERIFY.md](VERIFY.md) applicable checks PASS.  
+    Retained earlier remainder wording: still pending public Stream Lineage screenshot, app screenshot, and the business-problem paragraph (OWNER TO WRITE). Streaming Agents and Lightning Tables phase ACTIVE were pending on that branch and are done on main.
 
 ## Done
 
