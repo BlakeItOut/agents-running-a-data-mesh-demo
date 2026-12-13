@@ -110,4 +110,12 @@ Appended from the credential-exposure audit (#72). Not performed in that PR — 
 29. **Workflow hardening (security E1):** Redact / avoid teeing raw Terraform provider errors that embed Confluent `ApiKey` JSON (`spec.secret`) into Actions logs — e.g. scrub `raw error body` or fail without dumping provider stderr verbatim. — mode: `bug-fix`
 30. **HUMAN:** Add optional repo secret `INVENTORY_GITHUB_TOKEN` (fine-grained: Actions secrets metadata read / admin) so `credential-inventory` can fail on **unregistered GitHub secret names**; then run the workflow once, register intended Cloud API key id(s) into `cloud_control_plane_ids`, and set `fail_on_unknown_cloud_key` to `true` if desired. — mode: `feature`
 
-See [CYCLES.md](CYCLES.md) · [GARDENING.md](GARDENING.md) · [GARDENING_SWEEP_1.md](GARDENING_SWEEP_1.md) · [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md) · [RECONCILIATION.md](RECONCILIATION.md) · [SECURITY_AUDIT.md](SECURITY_AUDIT.md) · [STEERING.md](STEERING.md).
+## Data verification mismatches (from [DATA_VERIFICATION.md](DATA_VERIFICATION.md) / PR #74)
+
+Appended after sibling BACKLOG restructure (#68/#69/#75); do not drop these audit findings. Numbers continue after security remediations (renumbered in consolidation merge train; original #74 items were 17–19).
+
+31. **Data verification mismatch:** ODCS/ODPS for Detroit Transit Live (raw + enriched vehicle positions) still missing — live DDOT GTFS-RT shape matches the poller (PR #42) but has no Bitol contract; see [DATA_VERIFICATION.md](DATA_VERIFICATION.md) §1. (Extends item 5 with audit evidence.) — mode: `feature`
+32. **Data verification mismatch:** PR #52’s “38 records on `detroit.transit.raw.vehicle_positions`” is **not** proven by GitHub Actions — `ingest-pollers` has **0** workflow runs (dispatch was 403); only an agent-VM watermark log showed `retained_messages=38`. Run `ingest-pollers` from Actions, keep the run URL + count-only logs as durable evidence ([DATA_VERIFICATION.md](DATA_VERIFICATION.md) §4). — mode: `bug-fix`
+33. **Data verification mismatch:** Separate **produce emit count** from **topic retained watermark**, and capture a pre-produce baseline — PR #52 equated “38 produced” with `retained_messages=38` without a producer log line or empty-topic baseline ([DATA_VERIFICATION.md](DATA_VERIFICATION.md) §4). — mode: `bug-fix`
+
+See [CYCLES.md](CYCLES.md) · [GARDENING.md](GARDENING.md) · [GARDENING_SWEEP_1.md](GARDENING_SWEEP_1.md) · [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md) · [RECONCILIATION.md](RECONCILIATION.md) · [SECURITY_AUDIT.md](SECURITY_AUDIT.md) · [DATA_VERIFICATION.md](DATA_VERIFICATION.md) · [STEERING.md](STEERING.md).
