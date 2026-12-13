@@ -31,6 +31,7 @@
         "billing.budget.spent",
         "billing.budget.threshold_crossed",
         "billing.runrate",
+        "billing.runrate_evaluated",
         "billing.runrate_below_target",
         "billing.operating_overrun",
         "billing.build_envelope_exhausted",
@@ -158,6 +159,24 @@
         "variance_pct": { "type": "number" },
         "blended_usd_per_1k_tokens": { "type": "number" },
         "signal": { "type": "string" },
+        "governor_verdict": {
+          "type": "string",
+          "description": "Run-rate governor outcome for this evaluation window. Not the dataquality verdict enum."
+        },
+        "action_taken": {
+          "type": "string",
+          "description": "What the governor did: none, dispatch_dispatcher, hold_build, alarm_operating, or terminate."
+        },
+        "consecutive_build_below": { "type": "integer", "minimum": 0 },
+        "control_signal": {
+          "type": "string",
+          "description": "Which layer supplied actual burn. The governor always sets layer1."
+        },
+        "window_id": { "type": "string" },
+        "snapshot_event_id": { "type": "string" },
+        "dispatch_items": { "type": "array", "items": { "type": "string" } },
+        "launch_cap": { "type": "integer", "minimum": 0 },
+        "dashboard_used": { "type": "boolean" },
         "consecutive_below": { "type": "integer", "minimum": 1 },
         "trigger": { "type": "string", "enum": ["layer1", "layer2"] },
         "sourcing": {
