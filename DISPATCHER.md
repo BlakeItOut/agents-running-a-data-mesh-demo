@@ -33,7 +33,7 @@ Applied in order. A skip is not a launch.
 
 Other skip reasons: `already_decided`, `already_in_flight` (open PR or a ledger marker newer than 3 hours carries `dispatcher-item`), `backlog_marked_close` (BACKLOG names that PR as close/superseded — a green check is not a merge), `no_unblocked_backlog_item`, `no_pending_triggers`, `github_unavailable`, `gate_passed`, `gate_not_failed`, `pr_unresolved`, `pr_head_unknown`, `schedule_launch_cap` (at most 5 idle-PR launches per tick), `missing_cursor_api_key`, `api_error`.
 
-HUMAN items and `swarm` / `arena` modes are not launchable. The Done section is ignored.
+HUMAN items, items whose `**Verify:**` line starts with `done`, and `swarm` / `arena` modes are not launchable. The Done section is ignored. Struck lines (`~~`) are ignored. `**Verify:** not done` stays launchable.
 
 ## Decisions
 

@@ -48,6 +48,8 @@ ITEM_RE = re.compile(r"^(\d+)\.\s+(.*)$")
 MODE_RE = re.compile(r"mode:\s*`([a-z-]+)`")
 BUDGET_RE = re.compile(r"REVERT_RATE_BUDGET_ROLLING_7D\s*=\s*([0-9]*\.?[0-9]+)")
 HUMAN_RE = re.compile(r"\bHUMAN\b")
+# A status banner may stay in the open list. "Verify: done" means the unit is finished.
+VERIFY_DONE_RE = re.compile(r"\*\*Verify:\*\*\s+done\b", re.IGNORECASE)
 FAIL_COMMENT_RE = re.compile(r"build-event:github\.gate\.failed run:(\d+)")
 RUN_IN_EVENT_RE = re.compile(r"github-gate-failed-\d+-(\d+)")
 MARKER_RE = re.compile(r"<!--\s*(dispatcher-(?:item|signal):.*?)\s*-->")
@@ -86,10 +88,11 @@ class BacklogItem:
     mode: str
     human: bool
     swarm_forbidden: bool
+    verified_done: bool = False
 
     @property
     def launchable(self) -> bool:
-        return not self.human and not self.swarm_forbidden
+        return not self.human and not self.swarm_forbidden and not self.verified_done
 
 
 def parse_backlog(text: str) -> list[BacklogItem]:
@@ -125,6 +128,7 @@ def parse_backlog(text: str) -> list[BacklogItem]:
             mode=mode,
             human=bool(HUMAN_RE.search(body)),
             swarm_forbidden=mode in {"swarm", "arena"},
+            verified_done=bool(VERIFY_DONE_RE.search(body)),
         )
         items.append(item)
         current = None
