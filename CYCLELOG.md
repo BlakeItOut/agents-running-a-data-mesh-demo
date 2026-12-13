@@ -26,6 +26,17 @@ Full header for new rows:
 
 PR bodies should mirror the same four fields under a **Token accounting** heading (see [CYCLES.md](CYCLES.md) and [OBSERVABILITY.md](OBSERVABILITY.md)).
 
+## Consolidated summaries
+
+Gardeners may compress bookkeeping **above** this line. Historical rows below are never deleted or rewritten ([GARDENING.md](GARDENING.md)).
+
+| Window | Roll-up | Pointers |
+| --- | --- | --- |
+| 2026-12-12 ingest | DDOT + Open311 pollers wired; one live produce proof (vehicles retained=38); Open311 remains file-sink (no civic Kafka topic in Terraform) | #52 |
+| 2026-12-12 Flink C4 | Enrichment SQL/TF landed; Actions deploy path fixed through dialect/API iterations; **enrich RUNNING** with dims published (routes=37, stops=5120); Stream Lineage captured | #53 → #55 → #56–#66 → run [48986857055](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/48986857055) / #67 |
+
+Superseded open bookkeeping PRs (close, do not merge): #41, #43, #49, #51 — see [GARDENING_SWEEP_1.md](GARDENING_SWEEP_1.md).
+
 ## Log
 
 | date | unit | PR | gate result | tokens_in | tokens_out | model | est_cost_usd |
