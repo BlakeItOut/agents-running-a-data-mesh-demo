@@ -1,5 +1,7 @@
 # Streamhouse Builders Day 2026 submission
 
+**Submit hold (Blake, 1:22 PM PT Dec 13, 2026).** No agent submits this form. This file is package staging. The finish line is a complete, verified, unsubmitted package. The form submit waits for Blake's explicit go via Atlas. Teardown waits until after that submit.
+
 Form values for the Streamhouse Builders Day entry. The field list adds job title, company, and work email to [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md).
 
 Checked on 2026-12-13. Declared files are from `main` `232876096732890f1d2de1887e6d7d9e86b7caba`. Deadline is Sun Dec 13, 2026, 11:59 PM PST.

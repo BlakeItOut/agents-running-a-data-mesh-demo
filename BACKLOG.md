@@ -49,8 +49,8 @@ Missing / stale form fields first — highest risk of an invalid entry if left u
 10. **H — Blake stale-surface close-out** (gardeners only flag): close superseded PRs **#30, #31, #41, #43, #49, #51**; prune orphan branches / spent Actions artifacts listed in sweep 1 when safe. — mode: `shipping`  
     **Verify:** those PRs closed; flag list checked off in a later gardening sweep.
 
-11. **B/H — Submission package (C8) remainder:** Stream Lineage public screenshot and BUDGET teardown plan. Repo link, connector list, Flink pastes, and the Lightning Table proof are in Done. — mode: `shipping`  
-    **Verify:** checklist complete in-repo; [VERIFY.md](VERIFY.md) applicable checks PASS.
+11. **B/H — Submission package (C8) remainder:** Stream Lineage public screenshot and BUDGET teardown plan. Repo link, connector list, Flink pastes, and the Lightning Table proof are in Done. **Submit hold:** stage only. No agent submits the form. Finish line is a complete, verified, unsubmitted package. Blake submits only after an explicit go via Atlas (1:22 PM PT Dec 13, 2026). — mode: `shipping`  
+    **Verify:** checklist complete in-repo; [VERIFY.md](VERIFY.md) applicable checks PASS; form still unsubmitted.
 
 ## Done
 
