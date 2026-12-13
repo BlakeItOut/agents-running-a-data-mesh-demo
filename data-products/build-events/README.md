@@ -36,7 +36,7 @@ effects (CYCLELOG, labels, comments, escalation issues).
 | **github.*** | `pr.opened`, `pr.merged`, `pr.closed`, `gate.passed`, `gate.failed`, `revert.opened`, `revert.merged`, `main.went_red`, `main.went_green` |
 | **billing.*** | `grokbuild.cycle_usage` (L1 push + `cost_class`), `grokbuild.usage_snapshot` (L2 delta-only), `confluent.spend_snapshot` (L3), `runrate` / `runrate_below_target` / `operating_overrun` / `build_envelope_exhausted`, `budget.spent`, `budget.threshold_crossed` |
 | **dataquality.*** | `feed.checked`, `contract.validation_failed`, `topic.freshness_breached`, `billing_drift_detected` |
-| **agent.*** | `cycle.started`, `cycle.completed`, `cycle.escalated` |
+| **agent.*** | `cycle.started`, `cycle.completed`, `cycle.escalated`, `dispatcher.launched`, `dispatcher.skipped`, `dispatcher.escalated` |
 | **infra.*** | `terraform.planned`, `terraform.applied`, `key.created`, `key.deleted`, `key.orphan_detected` |
 
 Full type strings are namespaced (`github.pr.merged`, …). Envelope fields:

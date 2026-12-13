@@ -86,7 +86,9 @@ context:
         On contracted event types for their family (e.g. two consecutive
         dataquality.feed.checked failures wake the feed gardener;
         billing.budget.threshold_crossed wakes the budget gardener and
-        escalates). Dispatcher stays disabled-by-default.
+        escalates). The actuator is .github/workflows/dispatcher.yml
+        (DISPATCHER.md); it records agent.dispatcher.launched / skipped /
+        escalated on this same envelope.
     - id: billing-honesty
       question: "Which billing layers are push vs polled?"
       answer: >

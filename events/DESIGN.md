@@ -1,10 +1,14 @@
 # Ops-event dispatcher design
 
-How operational events launch **builders** and **gardeners** — without
-polling clocks or dashboards.
+How operational events launch **builders** and **gardeners**.
 
-Automatic dispatch is **not enabled**. Stubs are `workflow_dispatch` only and
-hard-gated by repository variables.
+The actuator is [`.github/workflows/dispatcher.yml`](../.github/workflows/dispatcher.yml),
+documented in [DISPATCHER.md](../DISPATCHER.md). It launches a Cursor cloud agent
+when a PR merges, when verify-gate fails, and on a 15-minute catch-net during
+the build window (green idle PRs, `billing.runrate_below_target`). The catch-net
+reads those conditions; a clock tick alone does not start work.
+[`.github/workflows/cycle-dispatch-stub.yml`](../.github/workflows/cycle-dispatch-stub.yml)
+stays a manual `workflow_dispatch` escape hatch and remains hard-disabled.
 
 Canonical topic: **`detroit.transit.ops.events`**
 (see `data-products/build-events/README.md` for why not `data_products`).
@@ -22,7 +26,7 @@ Canonical topic: **`detroit.transit.ops.events`**
               └─► Kafka detroit.transit.ops.events (when creds present)
                         │
                         ▼
-              gardener / builder dispatcher (DISABLED by default)
+              dispatcher.yml (see DISPATCHER.md)
                         │
                         ▼
               repository_dispatch and/or Cursor Cloud Agents API
@@ -62,11 +66,14 @@ Canonical topic: **`detroit.transit.ops.events`**
 
 ### B. Cursor Cloud Agents API
 
-1. Dispatcher maps event → gardener prompt from GARDENING.md.
-2. Creates a Cloud Agent run on this repo (branch from `main` only; no stacks).
-3. Agent opens its own PR; never merges itself.
+Implemented by `tools/dispatcher/dispatch.py` (see [DISPATCHER.md](../DISPATCHER.md)).
 
-**Secret (placeholder name):** `CURSOR_API_KEY`
+1. Dispatcher maps the trigger to a role (`builder`, `gate-fixer`, or `fleet`).
+2. `POST https://api.cursor.com/v1/agents` with `prompt.text` and `repos[0].url` / `startingRef` (`main` for a new backlog item, the PR head for a fixer).
+3. Agent opens its own PR; never merges itself.
+4. Every decision is an `agent.dispatcher.launched` / `skipped` / `escalated` envelope on `artifacts/ops-events/ops-events.jsonl`.
+
+**Secret:** `CURSOR_API_KEY` (repository secret; absent → one fail-soft log line, exit 0).
 
 ## Enablement checklist (out of band)
 
@@ -76,9 +83,8 @@ Canonical topic: **`detroit.transit.ops.events`**
 4. Confirm least-privilege permissions; never put secrets in git or event payloads.
 5. Apply Terraform topic `detroit.transit.ops.events` when ready to publish live.
 
-## Explicit non-goals (this PR)
+## Explicit non-goals
 
-- No automatic agent launch on merge, gate failure, or feed blip.
-- No `terraform apply` from this PR (topic is **declared** only; plan is the gate).
-- No fabricated billing API numbers — see BILLING_SOURCES.md.
-- No stacked PRs.
+- The dispatcher does not `terraform apply` and does not fabricate billing numbers — see BILLING_SOURCES.md.
+- No stacked PRs. Agents branch from `main` (or the failing PR's head) and open one PR.
+- Feed blips stay on the feed gardener's own event path; this actuator does not launch on `dataquality.*`.

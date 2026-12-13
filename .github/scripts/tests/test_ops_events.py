@@ -139,6 +139,23 @@ class TestSchemaEnumCoverage(unittest.TestCase):
         enum = set(schema["properties"]["type"]["enum"])
         self.assertEqual(enum, set(oe.EVENT_TYPES))
 
+    def test_avro_symbols_match_event_types(self) -> None:
+        avro_path = (
+            Path(__file__).resolve().parents[3]
+            / "data-products"
+            / "build-events"
+            / "schemas"
+            / "event-envelope.avsc"
+        )
+        avro = json.loads(avro_path.read_text(encoding="utf-8"))
+        symbols: set[str] = set()
+        for field in avro["fields"]:
+            type_def = field.get("type")
+            if isinstance(type_def, dict) and type_def.get("type") == "enum" and field.get("name") == "type":
+                symbols = set(type_def["symbols"])
+        self.assertEqual(symbols, {oe.avro_symbol(t) for t in oe.EVENT_TYPES})
+        self.assertIn("escalation", oe.gardeners_for("agent.dispatcher.escalated"))
+
 
 if __name__ == "__main__":
     unittest.main()

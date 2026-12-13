@@ -41,6 +41,9 @@
         "agent.cycle.started",
         "agent.cycle.completed",
         "agent.cycle.escalated",
+        "agent.dispatcher.launched",
+        "agent.dispatcher.skipped",
+        "agent.dispatcher.escalated",
         "infra.terraform.planned",
         "infra.terraform.applied",
         "infra.key.created",
@@ -170,7 +173,24 @@
         "key_id": { "type": "string" },
         "plan_summary": { "type": "string" },
         "gardener": { "type": "string" },
-        "consecutive_failures": { "type": "integer", "minimum": 1 }
+        "consecutive_failures": { "type": "integer", "minimum": 1 },
+        "decision": {
+          "type": "string",
+          "enum": ["launched", "skipped", "escalated"],
+          "description": "Dispatcher decision recorded on agent.dispatcher.* events."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why a launch was skipped or escalated. Required for skipped and escalated decisions."
+        },
+        "dispatch_trigger": {
+          "type": "string",
+          "description": "Dispatcher trigger that produced this decision (pr_merged, gate_failed, schedule_idle_green, schedule_runrate, …)."
+        },
+        "dry_run": { "type": "boolean" },
+        "starting_ref": { "type": "string" },
+        "idempotency_key": { "type": "string" },
+        "consumer": { "type": "string" }
       }
     }
   },
