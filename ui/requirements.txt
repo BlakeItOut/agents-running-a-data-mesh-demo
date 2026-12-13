@@ -1,0 +1,3 @@
+# Live vehicle decode for the Opportunity Scan UI.
+# Dimension snapshots under data/dimensions/ are read with the stdlib.
+gtfs-realtime-bindings>=1.0.0,<4

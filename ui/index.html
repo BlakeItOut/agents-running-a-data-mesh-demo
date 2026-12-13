@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Detroit Opportunity Scan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,560;9..144,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="prompt-bar" role="banner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div class="brand-text">
+          <p class="brand-name">Detroit Opportunity Scan</p>
+          <p class="brand-sub">prompt → data product · <span id="trust-pill" class="trust-pill">Loading</span></p>
+        </div>
+      </div>
+      <form id="prompt-form" class="prompt-form" autocomplete="off">
+        <label class="sr-only" for="prompt-input">Filter by school, address, or ZIP</label>
+        <input
+          id="prompt-input"
+          name="prompt"
+          type="text"
+          placeholder="School, address, or ZIP. Example: Martin Luther"
+        />
+        <button type="submit">Scan</button>
+      </form>
+      <div class="header-actions">
+        <button type="button" id="refresh-btn" class="ghost-btn">Refresh vehicles</button>
+        <button type="button" id="lineage-toggle" class="ghost-btn" aria-expanded="false" aria-controls="lineage-panel">
+          Lineage / Trust
+        </button>
+      </div>
+    </header>
+
+    <p id="trust-strip" class="trust-strip" role="status">Loading live Detroit data…</p>
+    <p id="error-banner" class="error-banner" hidden></p>
+
+    <main class="workspace">
+      <section class="zone map-zone" aria-labelledby="map-heading">
+        <div class="zone-head">
+          <div>
+            <h1 id="map-heading">Live map</h1>
+            <p class="zone-note" id="map-note">Detroit positions from the current snapshot</p>
+          </div>
+          <div class="layer-toggles" id="layer-toggles" role="group" aria-label="Map layers"></div>
+        </div>
+        <div class="map-shell">
+          <svg id="map-svg" viewBox="0 0 640 520" role="img" aria-label="Detroit map with live positions">
+            <defs>
+              <linearGradient id="mapWash" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#d8e4ea" />
+                <stop offset="55%" stop-color="#eef3f5" />
+                <stop offset="100%" stop-color="#c9d8c4" />
+              </linearGradient>
+            </defs>
+            <rect class="map-bg" width="640" height="520" fill="url(#mapWash)" />
+            <g id="detroit-outline"></g>
+            <g id="map-pins"></g>
+          </svg>
+          <aside class="map-tooltip" id="map-tooltip" hidden></aside>
+        </div>
+      </section>
+
+      <div class="side">
+        <section class="zone lever-zone" aria-labelledby="lever-heading">
+          <div class="zone-head">
+            <div>
+              <h2 id="lever-heading">What-if levers</h2>
+              <p class="zone-note" id="formula-note">Score formula loads with the snapshot</p>
+            </div>
+          </div>
+          <form id="lever-form" class="lever-form">
+            <label>
+              Walk radius
+              <select name="radius_m" id="radius_m">
+                <option value="250">250 m</option>
+                <option value="400" selected>400 m</option>
+                <option value="800">800 m</option>
+              </select>
+            </label>
+            <label>
+              Transit term
+              <select name="transit_mode" id="transit_mode">
+                <option value="served" selected>Served (reward buses nearby)</option>
+                <option value="gap">Gap (reward missing buses)</option>
+              </select>
+            </label>
+            <label>
+              Land-bank weight <output id="land_bank_weight_out">1</output>
+              <input type="range" name="land_bank_weight" id="land_bank_weight" min="0" max="5" step="0.05" value="1" />
+            </label>
+            <label>
+              Vacant weight <output id="vacant_weight_out">0.15</output>
+              <input type="range" name="vacant_weight" id="vacant_weight" min="0" max="5" step="0.05" value="0.15" />
+            </label>
+            <label>
+              Transit weight <output id="transit_weight_out">2</output>
+              <input type="range" name="transit_weight" id="transit_weight" min="0" max="5" step="0.05" value="2" />
+            </label>
+          </form>
+        </section>
+
+        <section class="zone board-zone" aria-labelledby="board-heading">
+          <div class="zone-head">
+            <div>
+              <h2 id="board-heading">Current state</h2>
+              <p class="zone-note" id="board-note">One row per school cluster</p>
+            </div>
+          </div>
+          <div class="board-table-wrap">
+            <table class="board-table">
+              <thead>
+                <tr>
+                  <th scope="col">Rank</th>
+                  <th scope="col">School cluster</th>
+                  <th scope="col">ZIP</th>
+                  <th scope="col">Score</th>
+                  <th scope="col">Claim</th>
+                </tr>
+              </thead>
+              <tbody id="board-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="zone feed-zone" aria-labelledby="feed-heading">
+          <div class="zone-head">
+            <div>
+              <h2 id="feed-heading">Ranked opportunities</h2>
+              <p class="zone-note" id="feed-note">Evidence from the input products</p>
+            </div>
+          </div>
+          <div id="feed-list" class="feed-list"></div>
+        </section>
+      </div>
+    </main>
+
+    <aside id="lineage-panel" class="lineage-panel" hidden>
+      <div class="lineage-head">
+        <div>
+          <h2>Lineage / Trust</h2>
+          <p class="zone-note" id="lineage-note">Products in this snapshot</p>
+        </div>
+        <button type="button" id="lineage-close" class="ghost-btn">Close</button>
+      </div>
+      <div class="lineage-body">
+        <div id="lineage-graph" class="lineage-graph"></div>
+      </div>
+    </aside>
+  </div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

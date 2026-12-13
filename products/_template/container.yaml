@@ -1,0 +1,86 @@
+apiVersion: mesh.container/v1
+kind: DataProductContainer
+role: template
+id: c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f
+name: Data Product Template
+manifest: product.odps.yaml
+owner:
+  username: BlakeItOut
+  name: Blake
+lifecycle:
+  status: draft
+  maturity: M1
+  maturityNote: Stamp files validate. This copy is not registered in the cluster.
+  maturityEvidenceLive: false
+ports:
+  input:
+    - name: source-events
+      contract: contracts/source-events.odcs.yaml
+      topic: mesh.template.source
+  output:
+    - name: product-events
+      contract: contracts/product-events.odcs.yaml
+      topic: mesh.template.events
+  control:
+    - name: template-control
+      url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/blob/main/products/_template/quality/assertions.yaml
+  observability:
+    - name: template-observe
+      url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/blob/main/products/SPEC.md
+  discovery:
+    - name: template-discover
+      url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/tree/main/products/_template
+  management:
+    - name: template-manage
+      url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/blob/main/CONTAINER.md
+topics:
+  - name: mesh.template.source
+    owned: true
+    subject: mesh.template.source-value
+    compatibility: BACKWARD
+    schemaValidation: true
+    schemaFile: schemas/source-events-value.json
+    registered: false
+  - name: mesh.template.events
+    owned: true
+    subject: mesh.template.events-value
+    compatibility: BACKWARD
+    schemaValidation: true
+    schemaFile: schemas/product-events-value.json
+    registered: false
+catalog:
+  registered: false
+  tags:
+    - name: dp_mesh_template
+      description: Stamp tag. Rename with the product key before apply.
+  businessMetadata:
+    name: dp_mesh_template
+    description: Stamp business metadata for the template output topic.
+    attributes:
+      owner: BlakeItOut
+      lifecycle: draft
+      product_id: c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f
+dataQuality:
+  assertions: quality/assertions.yaml
+  enableSchemaRules: false
+  live: false
+terraform:
+  module: terraform/modules/data-product
+  attached: false
+  fixture: terraform/examples/data-product-container
+  note: The plan fixture calls the module. This stamp directory is not attached to the live root.
+streamingAgent:
+  enabled: false
+  terraformManaged: false
+  note: The stamp has no model and no agent SQL.
+lightning:
+  used: false
+  registered: false
+  note: The stamp does not create a Lightning Table.
+lineage:
+  verified: false
+  evidence: products/SPEC.md
+  note: The stamp has no cluster graph. Replace this evidence path with a lineage export when the product runs.
+confluent:
+  streamGovernancePackage: ESSENTIALS
+  schemaValidationLive: false

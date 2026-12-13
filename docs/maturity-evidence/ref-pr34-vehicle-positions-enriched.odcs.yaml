@@ -1,0 +1,198 @@
+# ODCS v3.2.0 — Detroit transit enriched vehicle positions
+# Spec: https://bitol-io.github.io/open-data-contract-standard/v3.2.0/
+# Bound from ODPS outputPort vehicle-positions-enriched via contractId == id.
+# Product: data-products/examples/detroit-transit-vehicle-positions.odps.yaml
+# Draft: latency below is a target, not a production SLA (product status is draft).
+
+apiVersion: v3.2.0
+kind: DataContract
+
+id: 3a9f1c22-8d4e-4b7a-9c01-5e6f7a8b9c0d
+name: Detroit Transit Enriched Vehicle Positions
+version: 0.1.0
+status: draft
+domain: transportation
+dataProduct: Detroit Transit Vehicle Positions
+tenant: detroit-mobility
+
+description:
+  purpose: >
+    Contract for the cross-agency enriched vehicle-position event stream
+    (normalized GTFS-Realtime fields plus agency_id, ingest_ts, and optional
+    geohash) published for maps, arrival estimates, and mobility analytics.
+  limitations: >
+    Draft contract. Coverage is DDOT and SMART public VehiclePosition feeds.
+    Positions may lag. Occupancy and congestion fields are best-effort when
+    the agency omits them. Not a substitute for official emergency AVL.
+    Input feed URLs on the ODPS are still placeholders.
+  usage: >
+    Consume Kafka topic transportation.detroit.vehicle_positions.enriched.
+    Key by agency_id + vehicle_id for a latest-location view. Take the event
+    with the greatest event_ts. Do not drop agency_id.
+
+tags:
+  - transportation
+  - gtfs-realtime
+  - kafka
+  - event-stream
+  - avro
+
+servers:
+  - server: confluent-kafka
+    type: kafka
+    environment: planned
+    host: pkc-xxxxx.us-east-1.aws.confluent.cloud:9092
+    format: avro
+    description: >
+      Planned Confluent Cloud topic for output port vehicle-positions-enriched.
+      Bootstrap host is a placeholder until terraform output supplies the live endpoint.
+
+schema:
+  - name: VehiclePositionEnriched
+    physicalName: transportation.detroit.vehicle_positions.enriched
+    logicalType: object
+    physicalType: topic
+    businessName: Enriched vehicle position
+    description: >
+      One vehicle position update. Enrichment may add geohash and ingest_ts.
+      Raw GTFS-RT enums stay as published when present.
+    dataGranularityDescription: One position update for one vehicle
+    tags:
+      - event
+      - gtfs-realtime
+    properties:
+      - name: event_id
+        businessName: Event identifier
+        logicalType: string
+        physicalType: string
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        description: Unique id for this position update
+        criticalDataElement: true
+        classification: public
+      - name: event_ts
+        businessName: Event timestamp
+        logicalType: timestamp
+        physicalType: long
+        required: true
+        description: Time the position was observed, UTC epoch millis
+        criticalDataElement: true
+        classification: public
+      - name: agency_id
+        businessName: Agency identifier
+        logicalType: string
+        physicalType: string
+        required: true
+        description: DDOT or SMART. Never drop or overwrite when enriching.
+        criticalDataElement: true
+        classification: public
+      - name: vehicle_id
+        businessName: Vehicle identifier
+        logicalType: string
+        physicalType: string
+        required: true
+        description: Agency vehicle id from GTFS-Realtime VehicleDescriptor
+        criticalDataElement: true
+        classification: public
+      - name: trip_id
+        businessName: Trip identifier
+        logicalType: string
+        physicalType: string
+        required: false
+        description: GTFS trip id when the agency publishes it
+        classification: public
+      - name: latitude
+        businessName: Latitude
+        logicalType: number
+        physicalType: double
+        required: true
+        description: WGS84 latitude from VehiclePosition
+        criticalDataElement: true
+        classification: public
+      - name: longitude
+        businessName: Longitude
+        logicalType: number
+        physicalType: double
+        required: true
+        description: WGS84 longitude from VehiclePosition
+        criticalDataElement: true
+        classification: public
+      - name: current_status
+        businessName: Current status
+        logicalType: string
+        physicalType: string
+        required: false
+        description: GTFS-Realtime VehicleStopStatus when the agency publishes it
+        classification: public
+      - name: occupancy_status
+        businessName: Occupancy status
+        logicalType: string
+        physicalType: string
+        required: false
+        description: GTFS-Realtime OccupancyStatus when the agency publishes it
+        classification: public
+      - name: geohash
+        businessName: Geohash
+        logicalType: string
+        physicalType: string
+        required: false
+        description: Optional enrichment geohash. Not a substitute for latitude and longitude.
+        classification: public
+      - name: ingest_ts
+        businessName: Ingest timestamp
+        logicalType: timestamp
+        physicalType: long
+        required: false
+        description: UTC epoch millis when the product job ingested the source update
+        classification: public
+    quality:
+      - type: library
+        metric: nullValues
+        mustBe: 0
+        dimension: completeness
+        severity: error
+        businessImpact: operational
+        description: Required position fields must not be null
+
+slaProperties:
+  - id: latency
+    property: latency
+    value: 15
+    unit: s
+    element: VehiclePositionEnriched.event_ts
+    driver: operational
+    description: >
+      Draft target only. Not a production guarantee while product status is draft.
+  - id: retention
+    property: retention
+    value: 7
+    unit: d
+    description: Intended Kafka topic retention for this draft contract
+  - id: availability
+    property: generalAvailability
+    value: "2026-12-13T00:00:00Z"
+    description: Target window aligned with the submission deadline; status remains draft
+
+team:
+  name: Detroit Mobility Data
+  description: Domain team owning regional transit streaming products
+  members:
+    - username: transit-data-owner@example.com
+      name: Transit Data Product Owner
+      role: owner
+      dateIn: "2026-03-11"
+
+support:
+  - channel: "#detroit-mobility-data"
+    tool: slack
+    url: https://slack.example.com/archives/C0DETROIT
+    description: Interactive support for transit stream consumers
+    scope: interactive
+  - channel: Transit data issues
+    tool: email
+    url: mailto:transit-data@example.com
+    description: Escalations and feed outages
+    scope: issues
+
+contractCreatedTs: "2026-03-11T00:00:00Z"

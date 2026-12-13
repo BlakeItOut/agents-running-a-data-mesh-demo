@@ -56,8 +56,14 @@ class TestBacklog(unittest.TestCase):
         items = d.parse_backlog((ROOT / "BACKLOG.md").read_text(encoding="utf-8"))
         launchable = [item for item in items if item.launchable]
         self.assertTrue(launchable)
-        self.assertIn("Streaming Agent", launchable[0].title)
+        self.assertIn("One-screen UI", launchable[0].title)
+        self.assertEqual(launchable[0].number, 3)
+        shipped = [item for item in items if "Streaming Agent shipped" in item.title]
+        self.assertEqual(len(shipped), 1)
+        self.assertTrue(shipped[0].verified_done)
+        self.assertFalse(shipped[0].launchable)
         self.assertTrue(all("HUMAN" not in item.text for item in launchable))
+        self.assertTrue(all(not item.verified_done for item in launchable))
         self.assertNotIn("done", {item.section.lower() for item in items})
 
     def test_revert_budget_from_steering(self) -> None:
@@ -76,6 +82,25 @@ class TestBacklog(unittest.TestCase):
         items = d.parse_backlog(text)
         self.assertEqual([item.number for item in items if item.launchable], [3])
 
+    def test_verify_done_is_not_launchable(self) -> None:
+        text = "\n".join(
+            [
+                "## Open",
+                "1. **Agent shipped** — mode: `feature`",
+                "   **Verify:** done for the agent.",
+                "2. **HUMAN: screenshot** — mode: `shipping`",
+                "   **Verify:** public image URL.",
+                "3. **One-screen UI** — mode: `feature`",
+                "   **Verify:** app loads.",
+                "4. **Still open** — mode: `feature`",
+                "   **Verify:** not done until the topic exists.",
+            ]
+        )
+        items = d.parse_backlog(text)
+        self.assertEqual([item.number for item in items if item.launchable], [3, 4])
+        self.assertTrue(items[0].verified_done)
+        self.assertFalse(items[3].verified_done)
+
 
 class TestGates(unittest.TestCase):
     def test_merge_launches_next_item(self) -> None:
@@ -86,7 +111,8 @@ class TestGates(unittest.TestCase):
         self.assertEqual(actions[0].role, "builder")
         self.assertEqual(actions[0].cost_class, "build")
         self.assertEqual(actions[0].starting_ref, "main")
-        self.assertIn("Streaming Agent", actions[0].prompt)
+        self.assertIn("One-screen UI", actions[0].prompt)
+        self.assertNotIn("Streaming Agent shipped", actions[0].prompt)
         self.assertNotIn("CURSOR_API_KEY", actions[0].prompt)
 
     def test_revert_pause_skips_launch(self) -> None:
@@ -189,6 +215,68 @@ class TestGates(unittest.TestCase):
         self.assertEqual(len(launches), 1)
         self.assertEqual(launches[0].reason, "runrate_below_target")
         self.assertEqual(launches[0].cost_class, "build")
+
+    def test_governor_trigger_launches_the_named_backlog_item(self) -> None:
+        ctx = make_ctx(envelope=envelope(reservoir_known=True, build_envelope_tokens=1000))
+        keys = [item.key for item in ctx.items if item.launchable]
+        actions = d.plan_actions(
+            "governor",
+            ctx,
+            governor_items=keys[:2],
+            governor_launch_cap=1,
+            governor_source="runrate-below-governor-eval-20261213T1900",
+        )
+        launches = [action for action in actions if action.kind == "launched"]
+        self.assertEqual(len(launches), 1)
+        self.assertEqual(launches[0].reason, "runrate_below_target")
+        self.assertEqual(launches[0].trigger, "governor")
+        self.assertEqual(launches[0].cost_class, "build")
+        self.assertEqual(launches[0].backlog_item, keys[0])
+        self.assertNotIn("api.cursor.com", launches[0].idempotency_key)
+
+    def test_governor_holds_build_when_envelope_is_exhausted(self) -> None:
+        ctx = make_ctx(envelope=envelope(build_exhausted=True, reservoir_known=True, build_envelope_tokens=0))
+        actions = d.plan_actions(
+            "governor",
+            ctx,
+            governor_items=["backlog-1-example"],
+            governor_source="runrate-below-governor-eval-x",
+        )
+        self.assertEqual(actions[0].kind, "skipped")
+        self.assertEqual(actions[0].reason, "build_envelope_exhausted")
+
+    def test_schedule_does_not_relaunch_a_governor_signal(self) -> None:
+        event = d.oe.make_event(
+            "billing.runrate_below_target",
+            repo=REPO,
+            actor="run-rate-governor",
+            source="run-rate-governor.escalation",
+            payload={"variance_pct": -0.4, "signal": "launch_more_agents"},
+            event_id="runrate-below-governor-eval-20261213T1900",
+            occurred_at="2026-12-13T19:00:00.000Z",
+        )
+        ctx = make_ctx(events=[event], github_ok=True, open_prs=[])
+        actions = d.plan_actions("schedule", ctx)
+        self.assertFalse(any(action.reason == "runrate_below_target" for action in actions))
+
+    def test_positive_governor_evaluation_clears_below_target(self) -> None:
+        below = d.oe.make_event(
+            "billing.runrate_below_target",
+            repo=REPO,
+            actor="billing",
+            payload={"variance_pct": -0.4},
+            event_id="below-1",
+            occurred_at="2026-12-13T16:00:00.000Z",
+        )
+        cleared = d.oe.make_event(
+            "billing.runrate_evaluated",
+            repo=REPO,
+            actor="run-rate-governor",
+            payload={"variance_pct": 0.1, "governor_verdict": "on_glide"},
+            event_id="governor-eval-late",
+            occurred_at="2026-12-13T19:00:00.000Z",
+        )
+        self.assertIsNone(d.active_below_target([below, cleared]))
 
     def test_runrate_cleared_by_later_positive_variance(self) -> None:
         below = d.oe.make_event(

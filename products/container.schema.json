@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/products/container.schema.json",
+  "title": "Mesh data product container",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "role",
+    "id",
+    "name",
+    "manifest",
+    "owner",
+    "lifecycle",
+    "ports",
+    "topics",
+    "catalog",
+    "dataQuality",
+    "terraform",
+    "streamingAgent",
+    "lightning",
+    "lineage",
+    "confluent"
+  ],
+  "properties": {
+    "apiVersion": { "const": "mesh.container/v1" },
+    "kind": { "const": "DataProductContainer" },
+    "role": { "enum": ["template", "reference", "product"] },
+    "id": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "manifest": { "type": "string", "minLength": 1 },
+    "owner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["username", "name"],
+      "properties": {
+        "username": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 }
+      }
+    },
+    "lifecycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "maturity", "maturityNote"],
+      "properties": {
+        "status": {
+          "enum": ["proposed", "draft", "active", "deprecated", "retired"]
+        },
+        "maturity": { "enum": ["M0", "M1", "M2", "M3", "M4"] },
+        "maturityNote": { "type": "string", "minLength": 1 },
+        "maturityEvidenceLive": { "type": "boolean" }
+      }
+    },
+    "ports": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input", "output", "control", "observability", "discovery", "management"],
+      "properties": {
+        "input": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/port" } },
+        "output": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/port" } },
+        "control": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/port" } },
+        "observability": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/port" } },
+        "discovery": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/port" } },
+        "management": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/port" } }
+      }
+    },
+    "topics": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "owned", "subject", "compatibility", "schemaValidation", "schemaFile", "registered"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "owned": { "type": "boolean" },
+          "subject": { "type": "string" },
+          "compatibility": { "const": "BACKWARD" },
+          "schemaValidation": { "const": true },
+          "schemaFile": { "type": "string" },
+          "registered": { "type": "boolean" }
+        }
+      }
+    },
+    "catalog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["registered", "tags", "businessMetadata"],
+      "properties": {
+        "registered": { "type": "boolean" },
+        "tags": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "description"],
+            "properties": {
+              "name": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_ ]*$" },
+              "description": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "businessMetadata": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "description", "attributes"],
+          "properties": {
+            "name": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_ ]*$" },
+            "description": { "type": "string", "minLength": 1 },
+            "attributes": {
+              "type": "object",
+              "additionalProperties": { "type": "string" },
+              "required": ["owner", "lifecycle"]
+            }
+          }
+        }
+      }
+    },
+    "dataQuality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assertions", "enableSchemaRules", "live"],
+      "properties": {
+        "assertions": { "type": "string", "minLength": 1 },
+        "enableSchemaRules": { "type": "boolean" },
+        "live": { "type": "boolean" }
+      }
+    },
+    "terraform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["module", "attached"],
+      "properties": {
+        "module": { "const": "terraform/modules/data-product" },
+        "attached": { "type": "boolean" },
+        "fixture": { "type": "string" },
+        "note": { "type": "string" }
+      }
+    },
+    "streamingAgent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "terraformManaged", "note"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "terraformManaged": { "type": "boolean" },
+        "name": { "type": "string" },
+        "model": { "type": "string" },
+        "systemModel": { "type": "string" },
+        "sqlDir": { "type": "string" },
+        "evidence": { "type": "string" },
+        "note": { "type": "string", "minLength": 1 }
+      }
+    },
+    "lightning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["used", "registered", "note"],
+      "properties": {
+        "used": { "type": "boolean" },
+        "registered": { "type": "boolean" },
+        "note": { "type": "string", "minLength": 1 }
+      }
+    },
+    "lineage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verified", "evidence", "note"],
+      "properties": {
+        "verified": { "type": "boolean" },
+        "evidence": { "type": "string", "minLength": 1 },
+        "url": { "type": "string" },
+        "note": { "type": "string", "minLength": 1 }
+      }
+    },
+    "confluent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["streamGovernancePackage", "schemaValidationLive"],
+      "properties": {
+        "streamGovernancePackage": { "enum": ["ESSENTIALS", "ADVANCED"] },
+        "schemaValidationLive": { "type": "boolean" },
+        "environmentId": { "type": "string" },
+        "kafkaClusterId": { "type": "string" },
+        "computePoolId": { "type": "string" }
+      }
+    },
+    "substanceNotes": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    }
+  },
+  "$defs": {
+    "port": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "contract": { "type": "string" },
+        "topic": { "type": "string" },
+        "url": { "type": "string" }
+      }
+    }
+  }
+}

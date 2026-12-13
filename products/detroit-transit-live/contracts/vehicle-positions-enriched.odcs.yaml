@@ -1,0 +1,150 @@
+# ODCS v3.2.0. Contract id matches the PR #34 enriched output.
+# Columns are the enrich statement, not the PR #34 geohash / occupancy / event_id set.
+
+apiVersion: v3.2.0
+kind: DataContract
+
+id: 3a9f1c22-8d4e-4b7a-9c01-5e6f7a8b9c0d
+name: Detroit Transit Enriched Vehicle Positions
+version: 0.1.0
+status: draft
+domain: transportation
+dataProduct: Detroit Transit Live
+tenant: streamhouse-builders-day
+
+description:
+  purpose: >
+    Contract for detroit.transit.enriched.vehicle_positions after the join to
+    GTFS routes and stops.
+  limitations: >
+    Draft. route names and stop names are null when the dimension key misses.
+    stop_id is often null because the DDOT vehicle feed omits it. geohash,
+    occupancy_status, and event_id from the PR #34 draft are not columns of
+    flink/sql/03_enrich_vehicle_positions.sql. Value format is json-registry,
+    not Avro. Latency below is the PR #34 draft target, not a measurement.
+  usage: >
+    Take the latest row per vehicle_id. Filter agency_id DDOT. Do not write
+    this topic from a producer other than the enrich statement.
+
+tags:
+  - transportation
+  - gtfs-realtime
+  - kafka
+
+servers:
+  - server: confluent-kafka
+    type: kafka
+    environment: builders-day
+    host: "${KAFKA_BOOTSTRAP}"
+    format: json
+    description: Topic detroit.transit.enriched.vehicle_positions. Bootstrap is terraform output kafka_bootstrap_endpoint.
+
+schema:
+  - name: EnrichedVehiclePosition
+    physicalName: detroit.transit.enriched.vehicle_positions
+    logicalType: object
+    physicalType: topic
+    description: One enriched position. event_ts is the GTFS timestamp, or the feed timestamp when the vehicle timestamp is absent.
+    properties:
+      - name: vehicle_id
+        logicalType: string
+        physicalType: string
+        required: true
+        description: Agency vehicle id.
+        criticalDataElement: true
+        classification: public
+      - name: agency_id
+        logicalType: string
+        physicalType: string
+        required: true
+        description: DDOT on this product.
+        criticalDataElement: true
+        classification: public
+      - name: latitude
+        logicalType: number
+        physicalType: double
+        required: true
+        description: WGS84 latitude.
+        criticalDataElement: true
+        classification: public
+      - name: longitude
+        logicalType: number
+        physicalType: double
+        required: true
+        description: WGS84 longitude.
+        criticalDataElement: true
+        classification: public
+      - name: route_id
+        logicalType: string
+        physicalType: string
+        required: false
+        description: GTFS route_id from the vehicle feed.
+        classification: public
+      - name: route_short_name
+        logicalType: string
+        physicalType: string
+        required: false
+        description: From detroit.transit.dim.gtfs_routes when the join hits.
+        classification: public
+      - name: route_long_name
+        logicalType: string
+        physicalType: string
+        required: false
+        description: From detroit.transit.dim.gtfs_routes when the join hits.
+        classification: public
+      - name: stop_id
+        logicalType: string
+        physicalType: string
+        required: false
+        description: From the vehicle feed. Often null.
+        classification: public
+      - name: stop_name
+        logicalType: string
+        physicalType: string
+        required: false
+        description: From detroit.transit.dim.gtfs_stops when stop_id joins.
+        classification: public
+      - name: event_ts
+        logicalType: string
+        physicalType: string
+        required: false
+        description: Position time used as the enrich timestamp.
+        classification: public
+      - name: ingest_ts
+        logicalType: string
+        physicalType: string
+        required: false
+        description: Poller emit time, copied through the enrich statement.
+        classification: public
+    quality:
+      - type: library
+        metric: nullValues
+        mustBe: 0
+        dimension: completeness
+        severity: error
+        businessImpact: operational
+        description: vehicle_id, agency_id, latitude, and longitude must be present.
+
+slaProperties:
+  - id: latency
+    property: latency
+    value: 15
+    unit: s
+    element: EnrichedVehiclePosition.event_ts
+    driver: operational
+    description: Draft target carried from the PR #34 contract. Not measured in this change.
+  - id: retention
+    property: retention
+    value: 7
+    unit: d
+    description: retention.ms on the scaffold topic is 604800000.
+
+team:
+  name: Streamhouse Build Platform
+  members:
+    - username: BlakeItOut
+      name: Blake
+      role: owner
+      dateIn: "2026-12-11"
+
+contractCreatedTs: "2026-12-13T00:00:00Z"

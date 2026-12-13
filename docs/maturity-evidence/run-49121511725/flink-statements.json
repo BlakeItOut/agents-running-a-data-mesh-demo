@@ -1,0 +1,268 @@
+{
+  "http_status": 200,
+  "statements": [
+    {
+      "name": "detroit-transit-dim-gtfs-routes",
+      "created_at": "2026-12-12T14:28:42.585286Z",
+      "updated_at": "2026-12-12T14:28:43.090289Z",
+      "compute_pool_id": "lfcp-mvx85ox",
+      "stopped": false,
+      "phase": "COMPLETED",
+      "detail": "Command completed successfully.",
+      "traits": {
+        "connection_refs": [],
+        "is_append_only": true,
+        "is_bounded": true,
+        "schema": {},
+        "sql_kind": "CREATE_TABLE",
+        "upsert_columns": null
+      },
+      "latest_offsets_timestamp": null,
+      "statement": "CREATE TABLE IF NOT EXISTS `detroit.transit.dim.gtfs_routes` (\n  `key` STRING NOT NULL,\n  `route_id` STRING,\n  `agency_id` STRING,\n  `route_short_name` STRING,\n  `route_long_name` STRING,\n  `route_desc` STRING,\n  `route_type` INT,\n  `route_url` STRING,\n  `route_color` STRING,\n  `route_text_color` STRING,\n  PRIMARY KEY (`key`) NOT ENFORCED\n) WITH (\n  'changelog.mode' = 'upsert',\n  'key.format' = 'raw',\n  'value.format' = 'json-registry',\n  'value.fields-include' = 'ALL'\n);"
+    },
+    {
+      "name": "detroit-transit-dim-gtfs-routes-view",
+      "created_at": "2026-12-12T14:36:25.098447Z",
+      "updated_at": "2026-12-12T14:36:32.251948Z",
+      "compute_pool_id": "lfcp-mvx85ox",
+      "stopped": false,
+      "phase": "COMPLETED",
+      "detail": "Command completed successfully.",
+      "traits": {
+        "connection_refs": [],
+        "is_append_only": true,
+        "is_bounded": true,
+        "schema": {},
+        "sql_kind": "CREATE_VIEW",
+        "upsert_columns": null
+      },
+      "latest_offsets_timestamp": null,
+      "statement": "CREATE VIEW IF NOT EXISTS `detroit_transit_dim_gtfs_routes_typed` AS\nSELECT\n  CAST(`key` AS STRING) AS `key`,\n  COALESCE(\n    JSON_VALUE(CAST(`val` AS STRING), '$.route_id'),\n    CAST(`key` AS STRING)\n  ) AS `route_id`,\n  JSON_VALUE(CAST(`val` AS STRING), '$.agency_id') AS `agency_id`,\n  JSON_VALUE(CAST(`val` AS STRING), '$.route_short_name') AS `route_short_name`,\n  JSON_VALUE(CAST(`val` AS STRING), '$.route_long_name') AS `route_long_name`,\n  JSON_VALUE(CAST(`val` AS STRING), '$.route_desc') AS `route_desc`,\n  CAST(JSON_VALUE(CAST(`val` AS STRING), '$.route_type') AS INT) AS `route_type`,\n  JSON_VALUE(CAST(`val` AS STRING), '$.route_url') AS `route_url`,\n  JSON_VALUE(CAST(`val` AS STRING), '$.route_color') AS `route_color`,\n  JSON_VALUE(CAST(`val` AS STRING), '$.route_text_color') AS `route_text_color`\nFROM `detroit.transit.dim.gtfs_routes`;"
+    },
+    {
+      "name": "detroit-transit-dim-gtfs-stops",
+      "created_at": "2026-12-12T14:23:10.448205Z",
+      "updated_at": "2026-12-12T14:23:10.935162Z",
+      "compute_pool_id": "lfcp-mvx85ox",
+      "stopped": false,
+      "phase": "COMPLETED",
+      "detail": "Command completed successfully.",
+      "traits": {
+        "connection_refs": [],
+        "is_append_only": true,
+        "is_bounded": true,
+        "schema": {},
+        "sql_kind": "CREATE_TABLE",
+        "upsert_columns": null
+      },
+      "latest_offsets_timestamp": null,
+      "statement": "CREATE TABLE IF NOT EXISTS `detroit.transit.dim.gtfs_stops` (\n  `key` STRING NOT NULL,\n  `stop_id` STRING,\n  `stop_code` STRING,\n  `stop_name` STRING,\n  `stop_desc` STRING,\n  `stop_lat` DOUBLE,\n  `stop_lon` DOUBLE,\n  `location_type` STRING,\n  `parent_station` STRING,\n  `wheelchair_boarding` STRING,\n  PRIMARY KEY (`key`) NOT ENFORCED\n) WITH (\n  'changelog.mode' = 'upsert',\n  'key.format' = 'raw',\n  'value.format' = 'json-registry',\n  'value.fields-include' = 'ALL'\n);"
+    },
+    {
+      "name": "detroit-transit-dim-gtfs-stops-view",
+      "created_at": "2026-12-12T14:36:36.172378Z",
+      "updated_at": "2026-12-12T14:36:43.077494Z",
+      "compute_pool_id": "lfcp-mvx85ox",
+      "stopped": false,
+      "phase": "COMPLETED",
+      "detail": "Command completed successfully.",
+      "traits": {
+        "connection_refs": [],
+        "is_append_only": true,
+        "is_bounded": true,
+        "schema": {},
+        "sql_kind": "CREATE_VIEW",
+        "upsert_columns": null
+      },
+      "latest_offsets_timestamp": null,
+      "statement": "CREATE VIEW IF NOT EXISTS `detroit_transit_dim_gtfs_stops_typed` AS\nSELECT\n  CAST(`key` AS STRING) AS `key`,\n  COALESCE(\n    JSON_VALUE(CAST(`val` AS STRING), '$.stop_id'),\n    CAST(`key` AS STRING)\n  ) AS `stop_id`,\n  JSON_VALUE(CAST(`val` AS STRING), '$.stop_code') AS `stop_code`,\n  JSON_VALUE(CAST(`val` AS STRING), '$.stop_name') AS `stop_name`,\n  JSON_VALUE(CAST(`val` AS STRING), '$.stop_desc') AS `stop_desc`,\n  CAST(JSON_VALUE(CAST(`val` AS STRING), '$.stop_lat') AS DOUBLE) AS `stop_lat`,\n  CAST(JSON_VALUE(CAST(`val` AS STRING), '$.stop_lon') AS DOUBLE) AS `stop_lon`,\n  JSON_VALUE(CAST(`val` AS STRING), '$.location_type') AS `location_type`,\n  JSON_VALUE(CAST(`val` AS STRING), '$.parent_station') AS `parent_station`,\n  JSON_VALUE(CAST(`val` AS STRING), '$.wheelchair_boarding') AS `wheelchair_boarding`\nFROM `detroit.transit.dim.gtfs_stops`;"
+    },
+    {
+      "name": "detroit-transit-drop-insight-input",
+      "created_at": "2026-12-13T14:26:58.24752Z",
+      "updated_at": "2026-12-13T14:26:59.161152Z",
+      "compute_pool_id": "lfcp-mvx85ox",
+      "stopped": false,
+      "phase": "COMPLETED",
+      "detail": "Command completed successfully.",
+      "traits": {
+        "connection_refs": [],
+        "is_append_only": true,
+        "is_bounded": true,
+        "schema": {},
+        "sql_kind": "DROP_TABLE",
+        "upsert_columns": null
+      },
+      "latest_offsets_timestamp": null,
+      "statement": "DROP TABLE IF EXISTS `detroit.transit.insight_input`;"
+    },
+    {
+      "name": "detroit-transit-enrich-vehicle-positions",
+      "created_at": "2026-12-13T05:43:09.212529Z",
+      "updated_at": "2026-12-13T05:43:09.642442Z",
+      "compute_pool_id": "lfcp-mvx85ox",
+      "stopped": false,
+      "phase": "COMPLETED",
+      "detail": "",
+      "traits": {
+        "connection_refs": [],
+        "is_append_only": true,
+        "is_bounded": true,
+        "schema": {},
+        "sql_kind": "CREATE_OR_ALTER_MATERIALIZED_TABLE",
+        "upsert_columns": null
+      },
+      "latest_offsets_timestamp": null,
+      "statement": "CREATE OR ALTER MATERIALIZED TABLE `detroit.transit.enriched.vehicle_positions` (\n  `key` BYTES,\n  `vehicle_id` STRING,\n  `trip_id` STRING,\n  `route_id` STRING,\n  `route_short_name` STRING,\n  `route_long_name` STRING,\n  `route_color` STRING,\n  `stop_id` STRING,\n  `stop_name` STRING,\n  `stop_lat` DOUBLE,\n  `stop_lon` DOUBLE,\n  `latitude` DOUBLE,\n  `longitude` DOUBLE,\n  `bearing` DOUBLE,\n  `speed` DOUBLE,\n  `current_status` STRING,\n  `agency_id` STRING,\n  `entity_id` STRING,\n  `feed_timestamp` BIGINT,\n  `ingest_ts` STRING,\n  `event_ts` TIMESTAMP_LTZ(3),\n  `enriched_ts` TIMESTAMP_LTZ(3)\n) AS\nSELECT\n  CAST(COALESCE(v.`vehicle_id`, v.`entity_id`, v.`key`) AS BYTES) AS `key`,\n  v.`vehicle_id`,\n  v.`trip_id`,\n  v.`route_id`,\n  r.`route_short_name`,\n  r.`route_long_name`,\n  r.`route_color`,\n  v.`stop_id`,\n  s.`stop_name`,\n  s.`stop_lat`,\n  s.`stop_lon`,\n  v.`latitude`,\n  v.`longitude`,\n  v.`bearing`,\n  v.`speed`,\n  v.`current_status`,\n  v.`agency_id`,\n  v.`entity_id`,\n  v.`feed_timestamp`,\n  v.`ingest_ts`,\n  COALESCE(\n    TO_TIMESTAMP_LTZ(v.`timestamp`, 0),\n    TO_TIMESTAMP_LTZ(v.`feed_timestamp`, 0)\n  ) AS `event_ts`,\n  TO_TIMESTAMP_LTZ(v.`feed_timestamp`, 0) AS `enriched_ts`\nFROM `detroit_transit_raw_vehicle_positions_typed` AS v\nLEFT JOIN `detroit_transit_dim_gtfs_routes_typed` AS r\n  ON v.`route_id` = r.`key`\nLEFT JOIN `detroit_transit_dim_gtfs_stops_typed` AS s\n  ON v.`stop_id` = s.`key`\nWHERE v.`is_deleted` IS DISTINCT FROM TRUE;"
+    },
+    {
+      "name": "detroit-transit-enriched-vehicle-positions",
+      "created_at": "2026-12-12T14:24:32.780708Z",
+      "updated_at": "2026-12-12T14:24:33.217432Z",
+      "compute_pool_id": "lfcp-mvx85ox",
+      "stopped": false,
+      "phase": "COMPLETED",
+      "detail": "Command completed successfully.",
+      "traits": {
+        "connection_refs": [],
+        "is_append_only": true,
+        "is_bounded": true,
+        "schema": {},
+        "sql_kind": "CREATE_TABLE",
+        "upsert_columns": null
+      },
+      "latest_offsets_timestamp": null,
+      "statement": "CREATE TABLE IF NOT EXISTS `detroit.transit.enriched.vehicle_positions` (\n  `key` STRING,\n  `vehicle_id` STRING,\n  `trip_id` STRING,\n  `route_id` STRING,\n  `route_short_name` STRING,\n  `route_long_name` STRING,\n  `route_color` STRING,\n  `stop_id` STRING,\n  `stop_name` STRING,\n  `stop_lat` DOUBLE,\n  `stop_lon` DOUBLE,\n  `latitude` DOUBLE,\n  `longitude` DOUBLE,\n  `bearing` DOUBLE,\n  `speed` DOUBLE,\n  `current_status` STRING,\n  `agency_id` STRING,\n  `entity_id` STRING,\n  `feed_timestamp` BIGINT,\n  `ingest_ts` STRING,\n  `event_ts` TIMESTAMP_LTZ(3),\n  `enriched_ts` TIMESTAMP_LTZ(3),\n  WATERMARK FOR `event_ts` AS `event_ts` - INTERVAL '30' SECOND\n) DISTRIBUTED BY HASH(`key`) INTO 6 BUCKETS\nWITH (\n  'value.format' = 'json-registry',\n  'value.json-registry.id-encoding' = 'header',\n  'key.format' = 'raw'\n);"
+    },
+    {
+      "name": "detroit-transit-insight-input-copy",
+      "created_at": "2026-12-13T14:27:38.907117Z",
+      "updated_at": "2026-12-13T14:27:39.131487Z",
+      "compute_pool_id": "lfcp-mvx85ox",
+      "stopped": false,
+      "phase": "FAILED",
+      "detail": "Table `detroit-transit-mesh`.`detroit-transit-cluster`.`detroit.transit.insight_input` does not exist, or you do not have access to it. Check the name, the current catalog and database, and your permissions. If the cluster is private, connect through a private network.",
+      "traits": {},
+      "latest_offsets_timestamp": null,
+      "statement": "\nINSERT INTO `detroit.transit.insight_input`\nSELECT\n  `key`,\n  `vehicle_id`,\n  `route_id`,\n  `route_short_name`,\n  `route_long_name`,\n  `stop_id`,\n  `speed`,\n  COALESCE(`event_ts`, TO_TIMESTAMP_LTZ(`feed_timestamp`, 0)) AS `event_ts`\nFROM `detroit.transit.enriched.vehicle_positions`\nWHERE `route_id` IS NOT NULL AND `route_id` <> ''\n"
+    },
+    {
+      "name": "detroit-transit-insight-input-table",
+      "created_at": "2026-12-13T14:27:03.055339Z",
+      "updated_at": "2026-12-13T14:27:03.55991Z",
+      "compute_pool_id": "lfcp-mvx85ox",
+      "stopped": false,
+      "phase": "COMPLETED",
+      "detail": "Command completed successfully.",
+      "traits": {
+        "connection_refs": [],
+        "is_append_only": true,
+        "is_bounded": true,
+        "schema": {},
+        "sql_kind": "CREATE_TABLE",
+        "upsert_columns": null
+      },
+      "latest_offsets_timestamp": null,
+      "statement": "\nCREATE TABLE `detroit.transit.insight_input` (\n  `key` BYTES,\n  `vehicle_id` STRING,\n  `route_id` STRING,\n  `route_short_name` STRING,\n  `route_long_name` STRING,\n  `stop_id` STRING,\n  `speed` DOUBLE,\n  `event_ts` TIMESTAMP_LTZ(3),\n  WATERMARK FOR `event_ts` AS `event_ts` - INTERVAL '60' SECOND,\n  PRIMARY KEY (`key`) NOT ENFORCED\n) DISTRIBUTED BY HASH(`key`) INTO 6 BUCKETS\nWITH (\n  'value.format' = 'json-registry',\n  'key.format' = 'raw'\n)\n"
+    },
+    {
+      "name": "detroit-transit-raw-vehicle-positions",
+      "created_at": "2026-12-12T14:24:22.006786Z",
+      "updated_at": "2026-12-12T14:24:22.525473Z",
+      "compute_pool_id": "lfcp-mvx85ox",
+      "stopped": false,
+      "phase": "COMPLETED",
+      "detail": "Command completed successfully.",
+      "traits": {
+        "connection_refs": [],
+        "is_append_only": true,
+        "is_bounded": true,
+        "schema": {},
+        "sql_kind": "CREATE_TABLE",
+        "upsert_columns": null
+      },
+      "latest_offsets_timestamp": null,
+      "statement": "CREATE TABLE IF NOT EXISTS `detroit.transit.raw.vehicle_positions` (\n  `key` STRING,\n  `entity_id` STRING,\n  `agency_id` STRING,\n  `is_deleted` BOOLEAN,\n  `feed_timestamp` BIGINT,\n  `ingest_ts` STRING,\n  `vehicle_id` STRING,\n  `trip_id` STRING,\n  `route_id` STRING,\n  `stop_id` STRING,\n  `latitude` DOUBLE,\n  `longitude` DOUBLE,\n  `bearing` DOUBLE,\n  `speed` DOUBLE,\n  `timestamp` BIGINT,\n  `current_stop_sequence` INT,\n  `current_status` STRING,\n  `congestion_level` STRING,\n  `occupancy_status` STRING,\n  `topic` STRING,\n  `feed` STRING,\n  `event_time` AS TO_TIMESTAMP_LTZ(COALESCE(`timestamp`, `feed_timestamp`), 0),\n  WATERMARK FOR `event_time` AS `event_time` - INTERVAL '30' SECOND\n) DISTRIBUTED BY HASH(`key`) INTO 6 BUCKETS\nWITH (\n  'value.format' = 'json-registry',\n  'key.format' = 'raw'\n);"
+    },
+    {
+      "name": "detroit-transit-raw-vehicle-positions-view",
+      "created_at": "2026-12-12T14:32:31.102594Z",
+      "updated_at": "2026-12-12T14:32:31.528312Z",
+      "compute_pool_id": "lfcp-mvx85ox",
+      "stopped": false,
+      "phase": "COMPLETED",
+      "detail": "Command completed successfully.",
+      "traits": {
+        "connection_refs": [],
+        "is_append_only": true,
+        "is_bounded": true,
+        "schema": {},
+        "sql_kind": "CREATE_VIEW",
+        "upsert_columns": null
+      },
+      "latest_offsets_timestamp": null,
+      "statement": "CREATE VIEW IF NOT EXISTS `detroit_transit_raw_vehicle_positions_typed` AS\nSELECT\n  CAST(`key` AS STRING) AS `key`,\n  JSON_VALUE(CAST(`val` AS STRING), '$.entity_id') AS `entity_id`,\n  JSON_VALUE(CAST(`val` AS STRING), '$.agency_id') AS `agency_id`,\n  CAST(JSON_VALUE(CAST(`val` AS STRING), '$.is_deleted') AS BOOLEAN) AS `is_deleted`,\n  CAST(JSON_VALUE(CAST(`val` AS STRING), '$.feed_timestamp') AS BIGINT) AS `feed_timestamp`,\n  JSON_VALUE(CAST(`val` AS STRING), '$.ingest_ts') AS `ingest_ts`,\n  JSON_VALUE(CAST(`val` AS STRING), '$.vehicle_id') AS `vehicle_id`,\n  JSON_VALUE(CAST(`val` AS STRING), '$.trip_id') AS `trip_id`,\n  JSON_VALUE(CAST(`val` AS STRING), '$.route_id') AS `route_id`,\n  JSON_VALUE(CAST(`val` AS STRING), '$.stop_id') AS `stop_id`,\n  CAST(JSON_VALUE(CAST(`val` AS STRING), '$.latitude') AS DOUBLE) AS `latitude`,\n  CAST(JSON_VALUE(CAST(`val` AS STRING), '$.longitude') AS DOUBLE) AS `longitude`,\n  CAST(JSON_VALUE(CAST(`val` AS STRING), '$.bearing') AS DOUBLE) AS `bearing`,\n  CAST(JSON_VALUE(CAST(`val` AS STRING), '$.speed') AS DOUBLE) AS `speed`,\n  CAST(JSON_VALUE(CAST(`val` AS STRING), '$.timestamp') AS BIGINT) AS `timestamp`,\n  JSON_VALUE(CAST(`val` AS STRING), '$.current_status') AS `current_status`\nFROM `detroit.transit.raw.vehicle_positions`;"
+    },
+    {
+      "name": "detroit-transit-service-alerts-table",
+      "created_at": "2026-12-12T14:24:43.508198Z",
+      "updated_at": "2026-12-12T14:24:44.004296Z",
+      "compute_pool_id": "lfcp-mvx85ox",
+      "stopped": false,
+      "phase": "COMPLETED",
+      "detail": "Command completed successfully.",
+      "traits": {
+        "connection_refs": [],
+        "is_append_only": true,
+        "is_bounded": true,
+        "schema": {},
+        "sql_kind": "CREATE_TABLE",
+        "upsert_columns": null
+      },
+      "latest_offsets_timestamp": null,
+      "statement": "CREATE TABLE IF NOT EXISTS `detroit.transit.service_alerts` (\n  `key` STRING,\n  `entity_id` STRING,\n  `agency_id` STRING,\n  `is_deleted` BOOLEAN,\n  `feed_timestamp` BIGINT,\n  `ingest_ts` STRING,\n  `cause` STRING,\n  `effect` STRING,\n  `header` STRING,\n  `description` STRING,\n  `topic` STRING,\n  `feed` STRING\n) DISTRIBUTED BY HASH(`key`) INTO 6 BUCKETS\nWITH (\n  'value.format' = 'json-registry',\n  'key.format' = 'raw'\n);"
+    },
+    {
+      "name": "detroit-transit-show-tables",
+      "created_at": "2026-12-13T14:28:00.381966Z",
+      "updated_at": "2026-12-13T14:28:00.669663Z",
+      "compute_pool_id": "lfcp-mvx85ox",
+      "stopped": false,
+      "phase": "COMPLETED",
+      "detail": "",
+      "traits": {
+        "connection_refs": [],
+        "is_append_only": true,
+        "is_bounded": true,
+        "schema": {
+          "columns": [
+            {
+              "name": "Table Name",
+              "type": {
+                "length": 2147483647,
+                "nullable": false,
+                "type": "VARCHAR"
+              }
+            }
+          ]
+        },
+        "sql_kind": "SHOW_TABLES",
+        "upsert_columns": null
+      },
+      "latest_offsets_timestamp": null,
+      "statement": "SHOW TABLES;"
+    },
+    {
+      "name": "detroit-transit-tumble-probe",
+      "created_at": "2026-12-13T14:24:51.458463Z",
+      "updated_at": "2026-12-13T14:24:51.724144Z",
+      "compute_pool_id": "lfcp-mvx85ox",
+      "stopped": false,
+      "phase": "FAILED",
+      "detail": "SQL parse failed. Encountered \"/*+\" at line 6, column 43.\nWas expecting one of:\n    \"ORDER\" ...\n    \"PARTITION\" ...\n    \")\" ...\n    \",\" ...\n    \".\" ...\n    ",
+      "traits": {},
+      "latest_offsets_timestamp": null,
+      "statement": "\nSELECT `route_id`, CAST(`window_start` AS STRING) AS ws,\n       COUNT(DISTINCT `vehicle_id`) AS vehicles\nFROM TABLE(\n  TUMBLE(\n    TABLE `detroit.transit.insight_input` /*+ OPTIONS('scan.startup.mode'='earliest-offset') */,\n    DESCRIPTOR(`event_ts`),\n    INTERVAL '10' MINUTES\n  )\n)\nGROUP BY `route_id`, `window_start`, `window_end`\n"
+    }
+  ]
+}

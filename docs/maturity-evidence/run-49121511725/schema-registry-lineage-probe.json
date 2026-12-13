@@ -1,0 +1,20 @@
+{
+  "srcm_http_status": 200,
+  "sr_clusters": [
+    {
+      "id": "lsrc-yoxm98j",
+      "http_endpoint": "https://psrc-4m2v5xk.us-east-1.aws.confluent.cloud",
+      "package": "ESSENTIALS",
+      "subjects_via_cloud_api_key": {
+        "http_status": 401,
+        "subjects": null
+      },
+      "catalog_search_via_cloud_api_key_http_status": 401,
+      "subjects_via_cluster_admin_key": {
+        "http_status": 401,
+        "subjects": null
+      },
+      "catalog_search_via_cluster_admin_key_http_status": 401
+    }
+  ]
+}

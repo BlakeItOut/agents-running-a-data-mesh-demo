@@ -1,0 +1,223 @@
+# Worked example: Detroit transit vehicle positions (ODPS v1.1.0)
+# Prompt → this manifest; ports bind ODCS contracts; Streaming Agent + Flink materialize.
+# Spec: https://bitol-io.github.io/open-data-product-standard/v1.1.0/
+
+apiVersion: v1.1.0
+kind: DataProduct
+
+id: 7c2e9a14-6f3b-4d8e-9a1c-2b5d8e4f7011
+name: Detroit Transit Vehicle Positions
+version: 0.1.0
+status: draft
+domain: transportation
+tenant: detroit-mobility
+type: aggregate
+
+synonyms:
+  - synonym: Detroit GTFS-Realtime Vehicle Positions
+    source: transit-glossary
+  - synonym: SEMCOG live vehicle locations
+    description: Informal name used in regional mobility discussions
+
+description:
+  purpose: >
+    Unify DDOT and SMART GTFS-Realtime vehicle position feeds into a single
+    enriched Confluent event stream for real-time maps, arrival estimates,
+    and mobility analytics across Detroit and suburban operators.
+  limitations: >
+    Draft product. Coverage is limited to agencies that publish public
+    GTFS-Realtime VehiclePosition feeds (DDOT, SMART). Positions may lag under
+    poor cellular conditions; occupancy and congestion fields are best-effort
+    when the agency omits them. Not a substitute for official emergency AVL.
+  usage: >
+    Consume the `vehicle-positions-enriched` output port as a Kafka event
+    stream. Join on vehicle_id / trip_id for downstream Flink jobs. Prefer
+    agency-normalized fields over raw protobuf passthrough for cross-agency UI.
+
+tags:
+  - transportation
+  - transit
+  - gtfs-realtime
+  - streaming
+  - detroit
+  - confluent
+
+context:
+  instructions: >
+    This data product aggregates Detroit-region transit AVL. Treat input ports
+    as authoritative GTFS-Realtime VehiclePosition sources: `ddot-gtfsrt-vehicle-positions`
+    (Detroit Department of Transportation) and `smart-gtfsrt-vehicle-positions`
+    (Suburban Mobility Authority for Regional Transportation). The sole consumer
+    promise is `vehicle-positions-enriched` (type eventStream) on Confluent.
+    When extending the product: (1) add a new inputPort with its own contractId
+    for any additional agency feed; (2) bump the output port version and ODCS
+    contract if the enriched schema changes; (3) keep agency_id on every event
+    so consumers can filter DDOT vs SMART; (4) do not invent stops or schedules—
+    those belong in separate GTFS static / TripUpdate products.
+  verifiedStatements:
+    - id: where-are-buses
+      question: "Where are DDOT and SMART vehicles right now?"
+      answer: >
+        Subscribe to output port `vehicle-positions-enriched` (contractId
+        3a9f1c22-8d4e-4b7a-9c01-5e6f7a8b9c0d) and read the latest event per
+        vehicle_id, filtered by agency_id if needed.
+    - id: which-agencies
+      question: "Which agencies feed this product?"
+      answer: "DDOT and SMART via the two GTFS-Realtime input ports."
+    - question: "Can I use this for historical ridership reports?"
+  constraints:
+    - id: no-schedule-invention
+      constraint: >
+        Do not synthesize trip schedules or stop times from vehicle positions;
+        use GTFS static / TripUpdates products for schedule semantics.
+      tags:
+        - gtfs
+    - id: preserve-agency
+      constraint: "Never drop or overwrite agency_id when enriching or republishing events."
+    - id: draft-sla
+      constraint: >
+        Status is draft — do not present latency or completeness SLAs as
+        production guarantees until status is active.
+
+inputPorts:
+  - name: ddot-gtfsrt-vehicle-positions
+    version: 1.0.0
+    contractId: 1b4c2d33-7e5f-4a90-8b12-3c4d5e6f7081
+    tags:
+      - ddot
+      - gtfs-realtime
+      - vehicle-position
+    customProperties:
+      - property: feedFormat
+        value: gtfs-realtime-vehicle-position
+      - property: agencyId
+        value: DDOT
+      - property: feedUrl
+        value: https://example.detroitmi.gov/gtfsrt/vehiclepositions
+        description: Placeholder — replace with the live DDOT GTFS-RT endpoint
+    authoritativeDefinitions:
+      - type: businessDefinition
+        url: https://gtfs.org/realtime/protocol/#message-vehicleposition
+        description: GTFS-Realtime VehiclePosition message
+
+  - name: smart-gtfsrt-vehicle-positions
+    version: 1.0.0
+    contractId: 2c5d3e44-8f60-4b01-9c23-4d5e6f708192
+    tags:
+      - smart
+      - gtfs-realtime
+      - vehicle-position
+    customProperties:
+      - property: feedFormat
+        value: gtfs-realtime-vehicle-position
+      - property: agencyId
+        value: SMART
+      - property: feedUrl
+        value: https://example.smartbus.org/gtfsrt/vehiclepositions
+        description: Placeholder — replace with the live SMART GTFS-RT endpoint
+    authoritativeDefinitions:
+      - type: businessDefinition
+        url: https://gtfs.org/realtime/protocol/#message-vehicleposition
+        description: GTFS-Realtime VehiclePosition message
+
+outputPorts:
+  - name: vehicle-positions-enriched
+    description: >
+      Cross-agency enriched vehicle position events on Confluent (normalized
+      GTFS-RT fields plus agency_id, ingest_ts, and optional geohash).
+    type: eventStream
+    version: 0.1.0
+    contractId: 3a9f1c22-8d4e-4b7a-9c01-5e6f7a8b9c0d
+    tags:
+      - kafka
+      - flink
+      - enriched
+    inputContracts:
+      - id: 1b4c2d33-7e5f-4a90-8b12-3c4d5e6f7081
+        version: 1.0.0
+      - id: 2c5d3e44-8f60-4b01-9c23-4d5e6f708192
+        version: 1.0.0
+    sbom:
+      - id: sbom-flink-job
+        type: external
+        url: https://example.com/sbom/detroit-transit-vehicle-positions/flink.cdx.json
+        tags:
+          - runtime
+          - flink
+          - cyclonedx
+        customProperties:
+          - property: sbomFormat
+            value: CycloneDX 1.6
+          - property: materializer
+            value: confluent-streaming-agent-flink
+        authoritativeDefinitions:
+          - type: implementation
+            url: https://example.com/ci/detroit-transit-vehicle-positions
+            description: Placeholder CI build that publishes the Flink job SBOM
+    customProperties:
+      - property: kafkaTopic
+        value: transportation.detroit.vehicle_positions.enriched
+        vendor: confluent
+      - property: valueFormat
+        value: avro
+        vendor: confluent
+    context:
+      instructions: >
+        Each record is one vehicle position update. Key by agency_id + vehicle_id
+        for compacted-style latest-location views. Enrichment may add geohash and
+        ingest_ts; raw GTFS-RT enums (current_status, occupancy_status) stay as
+        published when present.
+      verifiedStatements:
+        - question: "How do I get the latest position for a SMART bus?"
+          answer: >
+            Filter agency_id = SMART and vehicle_id = <id> on
+            vehicle-positions-enriched; take the event with the greatest event_ts.
+      constraints:
+        - constraint: "Do not write to this topic from ad-hoc producers; only the product Flink job may publish."
+
+managementPorts:
+  - name: detroit-transit-vp-catalog
+    content: discoverability
+    type: rest
+    url: https://catalog.example.com/products/7c2e9a14-6f3b-4d8e-9a1c-2b5d8e4f7011
+    description: Catalog / data marketplace entry (placeholder URL)
+  - name: detroit-transit-vp-lag
+    content: observability
+    type: rest
+    url: https://observe.example.com/products/7c2e9a14-6f3b-4d8e-9a1c-2b5d8e4f7011
+    description: Consumer lag, feed uptime, and enrichment error rate (placeholder URL)
+
+team:
+  name: Detroit Mobility Data
+  description: Domain team owning regional transit streaming products
+  members:
+    - username: transit-data-owner@example.com
+      name: Transit Data Product Owner
+      role: owner
+      dateIn: "2026-03-11"
+    - username: streaming-engineer@example.com
+      name: Streaming Engineer
+      role: data engineer
+      dateIn: "2026-03-11"
+
+support:
+  - channel: "#detroit-mobility-data"
+    url: https://slack.example.com/archives/C0DETROIT
+    description: Interactive support for transit stream consumers
+    tool: slack
+    scope: interactive
+  - channel: Transit data issues
+    url: mailto:transit-data@example.com
+    description: Escalations and feed outages
+    tool: email
+    scope: issues
+
+authoritativeDefinitions:
+  - type: businessDefinition
+    url: https://gtfs.org/realtime/
+    description: GTFS-Realtime specification
+  - type: canonicalUrl
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/blob/main/data-products/examples/detroit-transit-vehicle-positions.odps.yaml
+    description: Canonical ODPS manifest for this example
+
+productCreatedTs: "2026-03-11T00:00:00Z"

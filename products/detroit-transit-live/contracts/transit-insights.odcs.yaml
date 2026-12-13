@@ -1,0 +1,110 @@
+# ODCS v3.2.0 for the Streaming Agent sink. Columns match flink/agents/06_create_insights.sql.
+
+apiVersion: v3.2.0
+kind: DataContract
+
+id: e3f4a5b6-c7d8-4e9f-8a0b-1c2d3e4f5061
+name: Detroit Transit Live Insights
+version: 0.1.0
+status: draft
+domain: transportation
+dataProduct: Detroit Transit Live
+tenant: streamhouse-builders-day
+
+description:
+  purpose: >
+    Contract for detroit.transit.insights. One row is a closed one-minute
+    route window or a service-alert summary from detroit_transit_live_agent.
+  limitations: >
+    Draft. kind is headway_gap, bunching, steady, or service_summary.
+    The model is amazon.nova-micro via detroit_transit_llm. The agent has
+    no USING TOOLS clause. Compact retention is unlimited (retention.ms -1).
+  usage: >
+    Read summary and kind. Trust signal from the SQL CASE over a summary
+    that adds stops or counts.
+
+servers:
+  - server: confluent-kafka
+    type: kafka
+    environment: builders-day
+    host: "${KAFKA_BOOTSTRAP}"
+    format: json
+    description: Topic detroit.transit.insights.
+
+schema:
+  - name: TransitLiveInsight
+    physicalName: detroit.transit.insights
+    logicalType: object
+    physicalType: topic
+    description: One agent result.
+    properties:
+      - name: key
+        logicalType: string
+        physicalType: string
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        description: route_id and window start, or the alert key.
+        classification: public
+      - name: kind
+        logicalType: string
+        physicalType: string
+        required: true
+        description: headway_gap, bunching, steady, or service_summary.
+        classification: public
+        quality:
+          - type: library
+            metric: invalidValues
+            mustBe: 0
+            dimension: conformity
+            severity: error
+            businessImpact: operational
+            description: kind must be one of the four agent kinds.
+      - name: route_id
+        logicalType: string
+        physicalType: string
+        required: false
+        description: Route for a window row. Empty on an alert-only row when the alert has no route.
+        classification: public
+      - name: summary
+        logicalType: string
+        physicalType: string
+        required: true
+        description: One or two sentences from the agent, or the raw response if JSON parsing misses summary.
+        classification: public
+      - name: agent_status
+        logicalType: string
+        physicalType: string
+        required: true
+        description: AI_RUN_AGENT status. The 2026-12-13 sample was SUCCESS.
+        classification: public
+      - name: signal
+        logicalType: string
+        physicalType: string
+        required: false
+        description: SQL CASE result passed into the prompt. Null on alert rows.
+        classification: public
+      - name: alert_header
+        logicalType: string
+        physicalType: string
+        required: false
+        description: Alert header for service_summary rows. Null on route windows.
+        classification: public
+    quality:
+      - type: library
+        metric: nullValues
+        mustBe: 0
+        dimension: completeness
+        severity: error
+        businessImpact: operational
+        description: key, kind, summary, and agent_status must be present.
+
+team:
+  name: Streamhouse Build Platform
+  members:
+    - username: BlakeItOut
+      name: Blake
+      role: owner
+      dateIn: "2026-12-11"
+
+contractCreatedTs: "2026-12-13T00:00:00Z"

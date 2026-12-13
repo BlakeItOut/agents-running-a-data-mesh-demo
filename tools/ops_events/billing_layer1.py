@@ -3,6 +3,10 @@
 
 Every emit MUST carry cost_class: operating | build (role determines class;
 see STEERING.md). No Grok Build billing API exists — this is the primary stream.
+
+This command is the cycle-completion path. It also emits agent.cycle.started,
+agent.cycle.completed, and the run-rate control step. Prefer
+`billing_cycle.py complete --caller dispatcher|gardener` when the caller is known.
 """
 from __future__ import annotations
 
@@ -16,7 +20,8 @@ sys.path.insert(0, str(ROOT / ".github" / "scripts"))
 sys.path.insert(0, str(ROOT / "tools" / "ops_events"))
 
 import ops_events as oe  # noqa: E402
-from emit import _maybe_publish_kafka  # noqa: E402
+from billing_cycle import complete_cycle  # noqa: E402
+from billing_model import caller_for_cost_class  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -36,45 +41,46 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Override cost_class; default derived from --role",
     )
+    p.add_argument(
+        "--caller",
+        choices=["dispatcher", "gardener"],
+        default=None,
+        help="Who is finishing the cycle. Default follows cost_class.",
+    )
     p.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "BlakeItOut/agents-running-a-data-mesh-demo"))
     p.add_argument("--actor", default=os.environ.get("AGENT_ID") or os.environ.get("GITHUB_ACTOR") or "agent")
     p.add_argument("--pr", type=int, default=None)
+    p.add_argument("--backlog-item", default=None)
+    p.add_argument("--cycle-id", default=None)
+    p.add_argument("--occurred-at", default=None)
+    p.add_argument("--now", default=None)
     p.add_argument("--log-file", default="artifacts/ops-events/ops-events.jsonl")
+    p.add_argument("--state-file", default="artifacts/ops-events/runrate-state.json")
     p.add_argument("--no-kafka", action="store_true")
     args = p.parse_args(argv)
 
     cost_class = args.cost_class or oe.cost_class_for_role(args.role)
-    event = oe.make_event(
-        "billing.grokbuild.cycle_usage",
+    caller = args.caller or caller_for_cost_class(cost_class)
+    complete_cycle(
+        caller=caller,
+        role=args.role,
+        tokens_in=args.tokens_in,
+        tokens_out=args.tokens_out,
+        model=args.model,
+        est_cost_usd=args.est_cost_usd,
+        cost_class=cost_class,
         repo=args.repo,
         actor=args.actor,
         pr_number=args.pr,
-        source="billing.layer1.self-report",
-        payload={
-            "tokens_in": args.tokens_in,
-            "tokens_out": args.tokens_out,
-            "model": args.model,
-            "est_cost_usd": args.est_cost_usd,
-            "role": args.role,
-            "cost_class": cost_class,
-            "sourcing": "self-reported",
-            "layer": 1,
-            "delivery": "push",
-            "staleness_note": "seconds after cycle end when agent emits",
-        },
+        backlog_item=args.backlog_item,
+        cycle_id=args.cycle_id,
+        occurred_at=args.occurred_at or args.now,
+        now=args.now or args.occurred_at,
+        log_path=Path(args.log_file),
+        state_path=Path(args.state_file),
+        no_kafka=args.no_kafka,
     )
-    path = Path(args.log_file)
-    oe.append_event_jsonl(path, event)
-    print(f"PASS: layer1 cycle_usage cost_class={cost_class} role={args.role} → {path}")
-    print(oe.event_json_line(event))
-    if not args.no_kafka:
-        print(f"NOTICE: kafka={_maybe_publish_kafka(event)}")
-    rr_argv = ["--log-file", str(path), "--trigger", "layer1", "--repo", args.repo, "--actor", args.actor]
-    if args.no_kafka:
-        rr_argv.append("--no-kafka")
-    from billing_runrate import main as runrate_main  # noqa: WPS433
-
-    return runrate_main(rr_argv)
+    return 0
 
 
 if __name__ == "__main__":

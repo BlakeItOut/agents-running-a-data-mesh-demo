@@ -1,0 +1,53 @@
+{
+  "http_status": 200,
+  "metric": "io.confluent.kafka.server/received_records",
+  "body": {
+    "data": [
+      {
+        "timestamp": "2026-12-12T14:00:00Z",
+        "value": 37.0,
+        "metric.topic": "detroit.transit.dim.gtfs_routes"
+      },
+      {
+        "timestamp": "2026-12-12T14:00:00Z",
+        "value": 5120.0,
+        "metric.topic": "detroit.transit.dim.gtfs_stops"
+      },
+      {
+        "timestamp": "2026-12-12T14:00:00Z",
+        "value": 46.0,
+        "metric.topic": "detroit.transit.enriched.vehicle_positions"
+      },
+      {
+        "timestamp": "2026-12-12T21:00:00Z",
+        "value": 135.0,
+        "metric.topic": "detroit.transit.enriched.vehicle_positions"
+      },
+      {
+        "timestamp": "2026-12-13T09:00:00Z",
+        "value": 42.0,
+        "metric.topic": "detroit.transit.enriched.vehicle_positions"
+      },
+      {
+        "timestamp": "2026-12-13T14:00:00Z",
+        "value": 151.0,
+        "metric.topic": "detroit.transit.insight_input"
+      },
+      {
+        "timestamp": "2026-12-13T14:00:00Z",
+        "value": 2.0,
+        "metric.topic": "detroit.transit.ops.events"
+      },
+      {
+        "timestamp": "2026-12-12T21:00:00Z",
+        "value": 135.0,
+        "metric.topic": "detroit.transit.raw.vehicle_positions"
+      },
+      {
+        "timestamp": "2026-12-13T09:00:00Z",
+        "value": 42.0,
+        "metric.topic": "detroit.transit.raw.vehicle_positions"
+      }
+    ]
+  }
+}

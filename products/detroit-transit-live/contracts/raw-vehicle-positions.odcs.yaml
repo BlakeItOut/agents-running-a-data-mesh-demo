@@ -1,0 +1,115 @@
+# ODCS v3.2.0. Input contract id is the DDOT id from the PR #34 draft.
+# Shape is the poller record in ingest/ddot_gtfsrt/ddot_gtfsrt/normalize.py.
+
+apiVersion: v3.2.0
+kind: DataContract
+
+id: 1b4c2d33-7e5f-4a90-8b12-3c4d5e6f7081
+name: DDOT Raw Vehicle Positions
+version: 0.1.0
+status: draft
+domain: transportation
+dataProduct: Detroit Transit Live
+tenant: streamhouse-builders-day
+
+description:
+  purpose: >
+    Contract for detroit.transit.raw.vehicle_positions, produced by the DDOT
+    GTFS-Realtime poller from https://www.myddotbus.com/gtfsrt/vehicles.
+  limitations: >
+    stop_id and current_status are often absent on the live feed. The schema
+    marks them optional. DATA_VERIFICATION.md (2026-12-12) saw them on 0 of 123
+    vehicles and saw vehicle_id, latitude, and longitude on all 123.
+  usage: The enrich view reads these fields with JSON_VALUE. Do not drop agency_id.
+
+tags:
+  - ddot
+  - gtfs-realtime
+
+servers:
+  - server: ddot-http
+    type: custom
+    environment: production
+    endpointUrl: https://www.myddotbus.com/gtfsrt/vehicles
+    format: protobuf
+    description: Public GTFS-Realtime VehiclePosition feed.
+  - server: confluent-kafka
+    type: kafka
+    environment: builders-day
+    host: "${KAFKA_BOOTSTRAP}"
+    format: json
+    description: Topic detroit.transit.raw.vehicle_positions.
+
+schema:
+  - name: DdotRawVehiclePosition
+    physicalName: detroit.transit.raw.vehicle_positions
+    logicalType: object
+    physicalType: topic
+    description: One normalized vehicle position from the DDOT poller.
+    properties:
+      - name: entity_id
+        logicalType: string
+        physicalType: string
+        required: true
+        description: GTFS-Realtime FeedEntity id.
+        classification: public
+      - name: agency_id
+        logicalType: string
+        physicalType: string
+        required: true
+        description: DDOT.
+        classification: public
+      - name: vehicle_id
+        logicalType: string
+        physicalType: string
+        required: true
+        description: VehicleDescriptor id when the feed sets it.
+        classification: public
+      - name: latitude
+        logicalType: number
+        physicalType: double
+        required: true
+        description: WGS84 latitude.
+        classification: public
+      - name: longitude
+        logicalType: number
+        physicalType: double
+        required: true
+        description: WGS84 longitude.
+        classification: public
+      - name: ingest_ts
+        logicalType: string
+        physicalType: string
+        required: true
+        description: UTC time the poller emitted the record.
+        classification: public
+      - name: route_id
+        logicalType: string
+        physicalType: string
+        required: false
+        description: Trip route_id when the feed sets it.
+        classification: public
+      - name: stop_id
+        logicalType: string
+        physicalType: string
+        required: false
+        description: Often absent on the DDOT vehicle feed.
+        classification: public
+    quality:
+      - type: library
+        metric: nullValues
+        mustBe: 0
+        dimension: completeness
+        severity: error
+        businessImpact: operational
+        description: entity_id, agency_id, vehicle_id, latitude, longitude, and ingest_ts must be present.
+
+team:
+  name: Streamhouse Build Platform
+  members:
+    - username: BlakeItOut
+      name: Blake
+      role: owner
+      dateIn: "2026-12-11"
+
+contractCreatedTs: "2026-12-13T00:00:00Z"

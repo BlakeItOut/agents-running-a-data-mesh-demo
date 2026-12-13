@@ -1,0 +1,186 @@
+{
+  "checked_at": "2026-12-13T15:07:17Z",
+  "method": "GET /sql/v1/organizations/{org}/environments/env-n9y8kv/statements?page_size=100",
+  "statements": [
+    {
+      "name": "detroit-transit-create-live-agent",
+      "phase": "COMPLETED",
+      "sql_kind": "CREATE_AGENT",
+      "stmt_len": 1006,
+      "has_create_agent": true,
+      "has_ai_run": false,
+      "has_create_model": false
+    },
+    {
+      "name": "detroit-transit-create-llm-model",
+      "phase": "COMPLETED",
+      "sql_kind": "CREATE_MODEL",
+      "stmt_len": 202,
+      "has_create_agent": false,
+      "has_ai_run": false,
+      "has_create_model": true
+    },
+    {
+      "name": "detroit-transit-dim-gtfs-routes",
+      "phase": "COMPLETED",
+      "sql_kind": "CREATE_TABLE",
+      "stmt_len": 476,
+      "has_create_agent": false,
+      "has_ai_run": false,
+      "has_create_model": false
+    },
+    {
+      "name": "detroit-transit-dim-gtfs-routes-view",
+      "phase": "COMPLETED",
+      "sql_kind": "CREATE_VIEW",
+      "stmt_len": 855,
+      "has_create_agent": false,
+      "has_ai_run": false,
+      "has_create_model": false
+    },
+    {
+      "name": "detroit-transit-dim-gtfs-stops",
+      "phase": "COMPLETED",
+      "sql_kind": "CREATE_TABLE",
+      "stmt_len": 470,
+      "has_create_agent": false,
+      "has_ai_run": false,
+      "has_create_model": false
+    },
+    {
+      "name": "detroit-transit-dim-gtfs-stops-view",
+      "phase": "COMPLETED",
+      "sql_kind": "CREATE_VIEW",
+      "stmt_len": 856,
+      "has_create_agent": false,
+      "has_ai_run": false,
+      "has_create_model": false
+    },
+    {
+      "name": "detroit-transit-drop-insight-input",
+      "phase": "COMPLETED",
+      "sql_kind": "DROP_TABLE",
+      "stmt_len": 53,
+      "has_create_agent": false,
+      "has_ai_run": false,
+      "has_create_model": false
+    },
+    {
+      "name": "detroit-transit-drop-live-agent",
+      "phase": "COMPLETED",
+      "sql_kind": "DROP_AGENT",
+      "stmt_len": 47,
+      "has_create_agent": false,
+      "has_ai_run": false,
+      "has_create_model": false
+    },
+    {
+      "name": "detroit-transit-enrich-vehicle-positions",
+      "phase": "COMPLETED",
+      "sql_kind": "CREATE_OR_ALTER_MATERIALIZED_TABLE",
+      "stmt_len": 1451,
+      "has_create_agent": false,
+      "has_ai_run": false,
+      "has_create_model": false
+    },
+    {
+      "name": "detroit-transit-enriched-vehicle-positions",
+      "phase": "COMPLETED",
+      "sql_kind": "CREATE_TABLE",
+      "stmt_len": 809,
+      "has_create_agent": false,
+      "has_ai_run": false,
+      "has_create_model": false
+    },
+    {
+      "name": "detroit-transit-insight-input-copy",
+      "phase": "RUNNING",
+      "sql_kind": "INSERT_INTO",
+      "stmt_len": 396,
+      "has_create_agent": false,
+      "has_ai_run": false,
+      "has_create_model": false
+    },
+    {
+      "name": "detroit-transit-insight-input-table",
+      "phase": "COMPLETED",
+      "sql_kind": "CREATE_TABLE",
+      "stmt_len": 446,
+      "has_create_agent": false,
+      "has_ai_run": false,
+      "has_create_model": false
+    },
+    {
+      "name": "detroit-transit-insights-table",
+      "phase": "COMPLETED",
+      "sql_kind": "CREATE_TABLE",
+      "stmt_len": 546,
+      "has_create_agent": false,
+      "has_ai_run": false,
+      "has_create_model": false
+    },
+    {
+      "name": "detroit-transit-live-alert-insights",
+      "phase": "RUNNING",
+      "sql_kind": "INSERT_INTO",
+      "stmt_len": 1384,
+      "has_create_agent": false,
+      "has_ai_run": true,
+      "has_create_model": false
+    },
+    {
+      "name": "detroit-transit-live-insights",
+      "phase": "RUNNING",
+      "sql_kind": "INSERT_INTO",
+      "stmt_len": 2083,
+      "has_create_agent": false,
+      "has_ai_run": true,
+      "has_create_model": false
+    },
+    {
+      "name": "detroit-transit-raw-vehicle-positions",
+      "phase": "COMPLETED",
+      "sql_kind": "CREATE_TABLE",
+      "stmt_len": 800,
+      "has_create_agent": false,
+      "has_ai_run": false,
+      "has_create_model": false
+    },
+    {
+      "name": "detroit-transit-raw-vehicle-positions-view",
+      "phase": "COMPLETED",
+      "sql_kind": "CREATE_VIEW",
+      "stmt_len": 1278,
+      "has_create_agent": false,
+      "has_ai_run": false,
+      "has_create_model": false
+    },
+    {
+      "name": "detroit-transit-service-alerts-table",
+      "phase": "COMPLETED",
+      "sql_kind": "CREATE_TABLE",
+      "stmt_len": 421,
+      "has_create_agent": false,
+      "has_ai_run": false,
+      "has_create_model": false
+    },
+    {
+      "name": "detroit-transit-service-alerts-typed-view",
+      "phase": "COMPLETED",
+      "sql_kind": "CREATE_VIEW",
+      "stmt_len": 710,
+      "has_create_agent": false,
+      "has_ai_run": false,
+      "has_create_model": false
+    },
+    {
+      "name": "detroit-transit-tumble-probe",
+      "phase": "FAILED",
+      "sql_kind": null,
+      "stmt_len": 335,
+      "has_create_agent": false,
+      "has_ai_run": false,
+      "has_create_model": false
+    }
+  ]
+}
