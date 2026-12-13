@@ -8,6 +8,7 @@ This repository equips Cursor / Grok Build agents with first-class Confluent too
 
 - **Detroit-transit Terraform scaffold** — environment, Kafka cluster, Flink compute pool, and topics (raw/enriched vehicle positions, service alerts, data products)
 - **DDOT GTFS-Realtime poller** — keyless protobuf ingest for vehicles / trips / alerts with stdout, file, or Kafka sinks (`ingest/ddot_gtfsrt/`)
+- **Detroit Opportunity Scan UI** — one-screen scaffold (map, current-state board, ranked feed, prompt bar) on mock ingest-shaped JSON; run with `./ui/serve.sh` (see [ui/README.md](ui/README.md))
 - **Confluent MCP + agent skills** — official `mcp-confluent` config, CLI/Terraform/Flink/Streaming Agents skills, vendored [pstack](https://github.com/cursor/plugins/tree/main/pstack), and `verify-confluent`
 - **Autonomous Agent Pipeline** (under `agents/`) that discovers, analyzes, refines, evaluates, and implements data products
 - **Human-in-the-Loop Workflows** for refinement and approval at key decision points
@@ -27,6 +28,15 @@ python3 -m pytest                                    # fixture-based unit tests
 Continuous file sink (default 30s interval) and Kafka wiring are documented in [ingest/ddot_gtfsrt/README.md](ingest/ddot_gtfsrt/README.md).
 
 ## Quick Start
+
+### Opportunity Scan UI (local, no cloud)
+
+```bash
+./ui/serve.sh
+# open http://127.0.0.1:8080/
+```
+
+Mock data under `ui/data/` mirrors DDOT / portal dims / Open311 shapes so live exports can replace files later.
 
 ### 1. Set Up Infrastructure
 

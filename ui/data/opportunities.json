@@ -1,0 +1,116 @@
+{
+  "source": "mock",
+  "product": "detroit.opportunity.scan.ranked",
+  "schema_note": "Ranked agent opportunity cards with attached evidence. Evidence source fields name the Kafka topics / APIs they will cite once live.",
+  "generated_at": "2026-12-12T01:10:00Z",
+  "records": [
+    {
+      "id": "opp-001",
+      "rank": 1,
+      "title": "Clear Tireman dump sites before morning school walk",
+      "summary": "Two open illegal-dump and leak requests sit on the Tireman edge where a demolition is already scheduled. Coordinating DPW + demo timing raises walk-shed safety before peak DDOT loads.",
+      "score": 92,
+      "corridor_id": "tireman-southwest",
+      "status": "pending",
+      "agent": "opportunity-scan-v0",
+      "evidence": [
+        {
+          "source": "seeclickfix.open311.507",
+          "claim": "Open illegal dump + service leak within 0.4 mi of scheduled parcel 16004567.001",
+          "confidence": 0.91
+        },
+        {
+          "source": "detroit.demolition.pipeline",
+          "claim": "Parcel scheduled 2026-12-18 under Hardest Hit Fund",
+          "confidence": 0.97
+        },
+        {
+          "source": "detroit.transit.raw.vehicle_positions",
+          "claim": "Route 16 vehicles traversing Dexter corridor at ~6 m/s during mock window",
+          "confidence": 0.84
+        }
+      ]
+    },
+    {
+      "id": "opp-002",
+      "rank": 2,
+      "title": "Fix Midtown sidewalk + lighting on Woodward school spine",
+      "summary": "Cass Tech / DSA / WSU cluster has high vehicle density and open sidewalk + street-light 311s on the walk to Woodward stops.",
+      "score": 89,
+      "corridor_id": "woodward-midtown",
+      "status": "pending",
+      "agent": "opportunity-scan-v0",
+      "evidence": [
+        {
+          "source": "detroit.portal.schools",
+          "claim": "Three educational institutions within Midtown walk shed",
+          "confidence": 0.99
+        },
+        {
+          "source": "seeclickfix.open311.507",
+          "claim": "Open sidewalk repair + street-light out near Woodward & Warren / Cass & Selden",
+          "confidence": 0.88
+        },
+        {
+          "source": "detroit.transit.raw.vehicle_positions",
+          "claim": "Route 4 Woodward vehicles active in Midtown",
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "opp-003",
+      "rank": 3,
+      "title": "Pair Van Dyke lighting fix with eastside demo notice",
+      "summary": "MLK Senior High corridor has street-light outages beside an in-pipeline demolition — sequence notice → lighting → walk audit.",
+      "score": 81,
+      "corridor_id": "van-dyke-eastside",
+      "status": "pending",
+      "agent": "opportunity-scan-v0",
+      "evidence": [
+        {
+          "source": "seeclickfix.open311.507",
+          "claim": "Street light out at Van Dyke & Canfield",
+          "confidence": 0.86
+        },
+        {
+          "source": "detroit.demolition.pipeline",
+          "claim": "Parcel 13007812.004 in_pipeline near Kercheval",
+          "confidence": 0.93
+        },
+        {
+          "source": "detroit.portal.schools",
+          "claim": "MLK Senior High within eastside cluster",
+          "confidence": 0.98
+        }
+      ]
+    },
+    {
+      "id": "opp-004",
+      "rank": 4,
+      "title": "What-if: accelerate Grand River demo for K-8 catchment",
+      "summary": "Mark Twain catchment shows demo pressure with modest transit coverage — accelerating parcel 22003119.002 may reduce blight exposure on the Route 3 walk.",
+      "score": 74,
+      "corridor_id": "grand-river-northwest",
+      "status": "pending",
+      "agent": "opportunity-scan-v0",
+      "evidence": [
+        {
+          "source": "detroit.demolition.pipeline",
+          "claim": "Scheduled demo 2026-12-22 on Grand River Ave",
+          "confidence": 0.95
+        },
+        {
+          "source": "detroit.portal.schools",
+          "claim": "Mark Twain Elementary-Middle within northwest cluster",
+          "confidence": 0.97
+        },
+        {
+          "source": "detroit.transit.raw.vehicle_positions",
+          "claim": "Route 3 vehicle observed near Grand River & Trumbull",
+          "confidence": 0.8
+        }
+      ]
+    }
+  ]
+}

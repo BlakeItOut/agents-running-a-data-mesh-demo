@@ -1,0 +1,89 @@
+{
+  "source": "mock",
+  "layer": "Detroit_Educational_Institutions",
+  "producer": "portal_dimension_loader",
+  "schema_note": "Mirrors ArcGIS FeatureServer attribute + geometry projection used by the City of Detroit portal schools dimension loader (BACKLOG #3).",
+  "generated_at": "2026-12-12T01:10:00Z",
+  "records": [
+    {
+      "object_id": 101,
+      "name": "Cass Technical High School",
+      "address": "2501 2nd Ave, Detroit, MI 48201",
+      "school_type": "High School",
+      "grades": "9-12",
+      "operator": "DPSCD",
+      "latitude": 42.3399,
+      "longitude": -83.0574
+    },
+    {
+      "object_id": 102,
+      "name": "Detroit School of Arts",
+      "address": "123 Selden St, Detroit, MI 48201",
+      "school_type": "High School",
+      "grades": "9-12",
+      "operator": "DPSCD",
+      "latitude": 42.3462,
+      "longitude": -83.0608
+    },
+    {
+      "object_id": 103,
+      "name": "Wayne State University",
+      "address": "42 W Warren Ave, Detroit, MI 48202",
+      "school_type": "University",
+      "grades": "UG/GR",
+      "operator": "WSU",
+      "latitude": 42.3574,
+      "longitude": -83.0665
+    },
+    {
+      "object_id": 104,
+      "name": "Martin Luther King Jr. Senior High School",
+      "address": "3200 E Lafayette St, Detroit, MI 48207",
+      "school_type": "High School",
+      "grades": "9-12",
+      "operator": "DPSCD",
+      "latitude": 42.3431,
+      "longitude": -83.0148
+    },
+    {
+      "object_id": 105,
+      "name": "Renaissance High School",
+      "address": "6565 W Outer Dr, Detroit, MI 48235",
+      "school_type": "High School",
+      "grades": "9-12",
+      "operator": "DPSCD",
+      "latitude": 42.4186,
+      "longitude": -83.1972
+    },
+    {
+      "object_id": 106,
+      "name": "Charles Wright Academy of Arts and Science",
+      "address": "11051 Morang Dr, Detroit, MI 48224",
+      "school_type": "K-8",
+      "grades": "K-8",
+      "operator": "DPSCD",
+      "latitude": 42.4208,
+      "longitude": -82.9584
+    },
+    {
+      "object_id": 107,
+      "name": "Mark Twain Elementary-Middle School",
+      "address": "9550 Yosemite St, Detroit, MI 48204",
+      "school_type": "K-8",
+      "grades": "K-8",
+      "operator": "DPSCD",
+      "latitude": 42.3705,
+      "longitude": -83.1422
+    },
+    {
+      "object_id": 108,
+      "name": "East English Village Preparatory Academy",
+      "address": "5020 Cadieux Rd, Detroit, MI 48224",
+      "school_type": "High School",
+      "grades": "9-12",
+      "operator": "DPSCD",
+      "latitude": 42.4012,
+      "longitude": -82.9346
+    }
+  ]
+}
