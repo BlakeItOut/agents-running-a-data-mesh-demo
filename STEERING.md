@@ -57,7 +57,7 @@ REVERT_RATE_BUDGET_ROLLING_7D = 0.10   # 10%
 
 ## Principles
 
-- **Contracts first.** Every product is an ODPS v1.1.0 manifest with ODCS contracts on its ports, validated against Bitol's official schemas. A new product is a container. Copy `products/_template` and follow [CONTAINER.md](CONTAINER.md). The definition is [products/SPEC.md](products/SPEC.md).
+- **Contracts first.** Every product is an ODPS v1.1.0 manifest with ODCS contracts on its ports, validated against Bitol's official schemas.
 - **Prove it works against the real artifact, not the diff.** Gate checks run on what lands in the tree.
 - **Declared state ↔ actual state.** Terraform (declared) is always reconciled with Confluent CLI/MCP read-backs (actual).
 - **Event-driven loop.** A merged PR spawns the next backlog cycle; a red gate wakes a fixer. No agent waits to be launched by hand once the loop is running. Gardeners/builders consume **events**, never clocks or dashboards ([GARDENING.md](GARDENING.md), [data-products/build-events/](data-products/build-events/)).

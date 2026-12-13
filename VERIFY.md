@@ -9,7 +9,6 @@ Adversarial review of what these checks do and do not prove: [GATE_AUDIT.md](GAT
 | Check | What it proves | How to run |
 | --- | --- | --- |
 | **ODPS / ODCS** | Manifests validate against Bitol JSON Schemas **pinned by commit SHA** (ODPS v1.1.0, ODCS v3.2.0); every ODPS `outputPorts[]` entry has a `contractId` that matches an in-repo ODCS `id` | `tools/verify/check_odps_odcs.sh` |
-| **Container** | Every `container.yaml` matches `products/container.schema.json`, port and schema bindings resolve, and `products/CONFORMANCE.md` matches the checker | `tools/verify/check_container.sh` |
 | **Terraform** | `terraform validate` passes on every Terraform root in the repo | `tools/verify/check_terraform.sh` |
 | **DDOT feeds** | Named public GTFS-RT endpoints return HTTP 2xx with a protobuf `Content-Type` and a non-empty body | `tools/verify/check_ddot_feeds.sh` |
 
@@ -30,7 +29,6 @@ Also include an additive **Token accounting** block when known (`tokens_in`, `to
 ## Scope notes
 
 - **ODPS / ODCS:** Scans for `*.odps.yaml` / `*.odcs.yaml` (and `.yml`). If none exist yet, the check reports `SKIP` (no manifests) — not a failure. Schema URLs are commit-pinned in `tools/verify/check_odps_odcs.py` (not branch tips). Port→contract binding is enforced when manifests exist.
-- **Container:** Fails when a container file is invalid or the committed gap table is stale. A `gap` row in `products/CONFORMANCE.md` is a recorded result, not a failure. The check does not call Confluent.
 - **Terraform:** Finds directories that contain `.tf` files, runs `terraform init -backend=false` then `terraform validate`. Requires the Terraform CLI. Does **not** run `plan` or Confluent read-backs (see [GATE_AUDIT.md](GATE_AUDIT.md) / [VERIFICATION.md](VERIFICATION.md)).
 - **DDOT feeds:** HTTP GET against:
   - `https://www.myddotbus.com/gtfsrt/vehicles`
