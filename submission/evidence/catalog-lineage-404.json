@@ -1,0 +1,26 @@
+{
+  "checked_at": "2026-12-13T15:09:00Z",
+  "url": "https://api.confluent.cloud/catalog/v1/lineage",
+  "http_status": 404,
+  "auth": "repeated with the Flink API key and with no Authorization header",
+  "body": {
+    "errors": [
+      {
+        "status": "404",
+        "code": "route_not_found",
+        "detail": "Route not found",
+        "source": {}
+      }
+    ]
+  },
+  "also_404": "https://api.confluent.cloud/catalog/v1/lineage/graph",
+  "schema_registry_catalog": {
+    "url": "https://psrc-4m2v5xk.us-east-1.aws.confluent.cloud/catalog/v1/lineage",
+    "http_status": 401,
+    "body": {
+      "error_code": 401,
+      "message": "Unauthorized"
+    },
+    "note": "Flink and Kafka API keys. An SR-scoped key was not minted. workflow_dispatch returned HTTP 403."
+  }
+}
