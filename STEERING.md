@@ -168,7 +168,7 @@ Product verification skills today:
 | --- | --- | --- |
 | Confluent Cloud (infra / topics / Flink) | [`verify-confluent`](.cursor/skills/verify-confluent/SKILL.md) | [VERIFICATION.md](VERIFICATION.md) + [VERIFY.md](VERIFY.md) |
 | `mesh.telemetry` (ODPS data product) | [`verify-mesh-telemetry`](.cursor/skills/verify-mesh-telemetry/SKILL.md) | ODPS/ODCS + emit/artifact checks |
-| Detroit Transit Live | *(none yet — blocked on ODPS + skill)* | Flagged in BACKLOG |
+| Detroit Transit Live | *(no dedicated skill yet)* | [`check_odps_odcs.sh`](tools/verify/check_odps_odcs.sh) on `data-products/detroit-transit-live/`. Lineage is outside that gate. |
 | Detroit Opportunity Scan | *(none yet)* | Flagged in BACKLOG |
 
 ## Agent role → cost_class

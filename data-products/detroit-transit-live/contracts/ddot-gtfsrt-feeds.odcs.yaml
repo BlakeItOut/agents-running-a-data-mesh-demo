@@ -1,0 +1,98 @@
+# ODCS v3.2.0 — DDOT GTFS-Realtime input feeds
+# Input port ddot-gtfsrt. Protobuf on the public HTTP feeds.
+# The normalized Kafka records are the output contracts, not this file.
+
+apiVersion: v3.2.0
+kind: DataContract
+
+id: 4d97ba31-11b3-5b04-a12a-07b0ad80ba08
+name: DDOT GTFS-Realtime feeds
+version: 0.1.0
+status: draft
+domain: transportation
+dataProduct: Detroit Transit Live
+tenant: streamhouse-builders-day
+
+description:
+  purpose: >
+    Contract for the three public DDOT GTFS-Realtime protobuf feeds the
+    poller reads.
+  limitations: >
+    This contract does not restate the GTFS-Realtime protobuf. The
+    authority is the GTFS-Realtime reference. HTTP 200 with a protobuf
+    body was observed for all three URLs on 2026-12-13. Trip updates are
+    decoded by the poller and are not written to a Terraform topic
+    unless --kafka-include-trip-updates is set. The provisional topic
+    detroit.transit.raw.trip_updates is not in terraform/topics.tf.
+  usage: >
+    GET the feed URL. Content-Type contains protobuf. The poller maps
+    vehicles to detroit.transit.raw.vehicle_positions and alerts to
+    detroit.transit.service_alerts.
+
+tags:
+  - gtfs-rt
+  - protobuf
+  - ddot
+
+servers:
+  - server: ddot-vehicles
+    type: api
+    environment: public
+    location: https://www.myddotbus.com/gtfsrt/vehicles
+    description: VehiclePositions protobuf. No API key.
+  - server: ddot-trips
+    type: api
+    environment: public
+    location: https://www.myddotbus.com/gtfsrt/trips
+    description: TripUpdates protobuf. No API key. Not a Kafka topic today.
+  - server: ddot-alerts
+    type: api
+    environment: public
+    location: https://www.myddotbus.com/gtfsrt/alerts
+    description: Alerts protobuf. No API key.
+
+schema:
+  - name: GtfsRealtimeFeedMessage
+    physicalName: gtfs-realtime.FeedMessage
+    logicalType: object
+    physicalType: protobuf
+    businessName: GTFS-Realtime feed message
+    description: >
+      Official FeedMessage. Fields below are the ones this product
+      extracts. The protobuf definition is not copied here.
+    dataGranularityDescription: One feed response containing many entities
+    authoritativeDefinitions:
+      - type: businessDefinition
+        url: https://gtfs.org/documentation/realtime/reference/
+        description: GTFS-Realtime reference
+    properties:
+      - name: header
+        logicalType: object
+        physicalType: message
+        required: true
+        description: FeedHeader. timestamp is copied to feed_timestamp.
+        classification: public
+      - name: entity
+        logicalType: array
+        physicalType: message
+        required: true
+        description: FeedEntity list. Vehicle, trip update, or alert.
+        classification: public
+
+team:
+  name: Detroit Transit Live
+  description: Owns the DDOT live vehicle product on cluster lkc-81owqp7
+  members:
+    - username: BlakeItOut
+      name: Blake
+      role: owner
+      dateIn: "2026-12-13"
+
+support:
+  - channel: GitHub Issues
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/issues
+    description: Feed questions
+    tool: ticket
+    scope: issues
+
+contractCreatedTs: "2026-12-13T14:43:21Z"

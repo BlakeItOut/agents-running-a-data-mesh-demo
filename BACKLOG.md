@@ -26,8 +26,9 @@ Missing / stale form fields first — highest risk of an invalid entry if left u
 3. **H — HUMAN: Blake’s business-problem paragraph** (own words on the form). AI draft is disqualifying. Listed here with no draft text. → checklist §8 — mode: `shipping`  
    **Verify:** Blake confirms text is human-authored and pasted.
 
-4. **B — ODPS manifests + ODCS contracts for Detroit Transit Live with the real DDOT endpoints (no placeholders).** Still open; strengthens product claim even if not a named form paste field. Open [#34](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/34) may seed templates — rebase or re-cut onto `main`. — mode: `feature` — ⚠️ no verification path (`verify-detroit-transit-live` skill does not exist yet; create it with the ODPS in the same unit or immediately after; until then use `tools/verify/check_odps_odcs.sh` only as a schema gate)  
-   **Verify:** `tools/verify` ODPS/ODCS PASS; manifest endpoints match [DATA_SOURCES.md](DATA_SOURCES.md); no `PLACEHOLDER` feed URLs.
+4. ~~**B — ODPS manifests + ODCS contracts for Detroit Transit Live with the real DDOT endpoints (no placeholders).**~~ done (`data-products/detroit-transit-live/`, maturity **M2**). PR #34 stayed open, so the manifests use the pinned official Bitol schemas. A dedicated `verify-detroit-transit-live` skill is still absent. Do not swarm this product. — mode: `feature`  
+   **Verify:** `tools/verify/check_odps_odcs.sh` PASS. Endpoints are the live DDOT feeds, cluster `lkc-81owqp7`, pool `lfcp-mvx85ox`, and the ArcGIS layers in [DATA_SOURCES.md](DATA_SOURCES.md).  
+   Retained earlier entry (same bullet, superseded by the done line): Still open; strengthens product claim even if not a named form paste field. Open [#34](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/34) may seed templates — rebase or re-cut onto `main`. — mode: `feature` — ⚠️ no verification path (`verify-detroit-transit-live` skill does not exist yet; create it with the ODPS in the same unit or immediately after; until then use `tools/verify/check_odps_odcs.sh` only as a schema gate). Earlier verify line: `tools/verify` ODPS/ODCS PASS; manifest endpoints match [DATA_SOURCES.md](DATA_SOURCES.md); no `PLACEHOLDER` feed URLs.
 
 5. **G — Stale paste/doc cleanup (lower risk once pastes are locked):** retire or clearly supersede `flink/sql/02b_create_enriched_vehicle_positions.sql` (`key` STRING) vs live Materialized Table (`key` BYTES); stop README/CLAUDE/TERRAFORM_GUIDE claiming 37 datagen connectors for this environment. → checklist §4 / §6 — mode: `feature`  
    **Verify:** cited claims match repo tree; superseded SQL clearly marked.
@@ -89,7 +90,7 @@ Larger than a one-file change; do not weaken existing checks when implementing.
 | Product | Status | Mode for follow-on work | Verification skill |
 | --- | --- | --- | --- |
 | `mesh.telemetry` | ODPS + ODCS in tree | `feature` / `bug-fix` | [`verify-mesh-telemetry`](.cursor/skills/verify-mesh-telemetry/SKILL.md) |
-| Detroit Transit Live | Not yet ODPS (item 5) | `feature` | ⚠️ none |
+| Detroit Transit Live | ODPS + ODCS in `data-products/detroit-transit-live/` (M2) | `feature` | `tools/verify/check_odps_odcs.sh`. No `verify-detroit-transit-live` skill yet. |
 | Detroit Opportunity Scan | Not started | `feature` | ⚠️ none |
 
 ## Reconciliation follow-ups (from #71)
@@ -117,7 +118,7 @@ Appended from the credential-exposure audit (#72). Not performed in that PR — 
 
 Appended after sibling BACKLOG restructure (#68/#69/#75); do not drop these audit findings. Numbers continue after security remediations (renumbered in consolidation merge train; original #74 items were 17–19).
 
-31. **Data verification mismatch:** ODCS/ODPS for Detroit Transit Live (raw + enriched vehicle positions) still missing — live DDOT GTFS-RT shape matches the poller (PR #42) but has no Bitol contract; see [DATA_VERIFICATION.md](DATA_VERIFICATION.md) §1. (Extends item 5 with audit evidence.) — mode: `feature`
+31. ~~**Data verification mismatch:** ODCS/ODPS for Detroit Transit Live (raw + enriched vehicle positions) still missing.~~ done with item 4 (`data-products/detroit-transit-live/`). The contracts follow the poller JSON and the materialized-table columns, and they record the Avro-vs-JSON drift from the 2026-12-13 read-back. — mode: `feature`
 32. **Data verification mismatch:** PR #52’s “38 records on `detroit.transit.raw.vehicle_positions`” is **not** proven by GitHub Actions — `ingest-pollers` has **0** workflow runs (dispatch was 403); only an agent-VM watermark log showed `retained_messages=38`. Run `ingest-pollers` from Actions, keep the run URL + count-only logs as durable evidence ([DATA_VERIFICATION.md](DATA_VERIFICATION.md) §4). — mode: `bug-fix`
 33. **Data verification mismatch:** Separate **produce emit count** from **topic retained watermark**, and capture a pre-produce baseline — PR #52 equated “38 produced” with `retained_messages=38` without a producer log line or empty-topic baseline ([DATA_VERIFICATION.md](DATA_VERIFICATION.md) §4). — mode: `bug-fix`
 
