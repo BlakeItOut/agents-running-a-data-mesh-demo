@@ -60,13 +60,7 @@ if len(owner) != 2:
     print("FAIL: missing business-problem section")
     sys.exit(1)
 section = owner[1].split("\n## ", 1)[0]
-expected_owner = (
-    "The business problem we are solving is the classic limited resources to produce "
-    "the maximum benefit for the greatest number of individuals by making the right "
-    "strategic decisions on the city scale specifically Detroit. The people of Detroit "
-    "would benefit as well as likely the people of Michigan. The benefit would be better "
-    "quality of life by better utilization of resources"
-)
+expected_owner = "The business problem we are solving is the classic one: limited resources, and the need to produce the maximum benefit for the greatest number of individuals by making the right strategic decisions at the city scale — specifically Detroit. The people of Detroit would benefit, and likely the people of Michigan as well. The benefit would be a better quality of life through better utilization of resources"
 if not section.startswith("\n\n"):
     print("FAIL: business-problem field is not a single paragraph under the heading")
     sys.exit(1)
