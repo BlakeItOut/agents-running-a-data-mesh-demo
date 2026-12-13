@@ -85,3 +85,5 @@ This repo vendors [pstack](https://github.com/cursor/plugins/tree/main/pstack) (
 **Rule:** an agent may not claim Confluent work is done unless it cites evidence from `verify-confluent` (validate/plan output, CLI read-back, or MCP query). A successful `terraform apply` or a green build is a proxy and does **not** satisfy prove-it-works here.
 
 Sequence work as verifiable units (plan → apply only when approved → CLI/MCP confirm topics/pool → next unit). See `.cursor/skills/verify-confluent/SKILL.md` and `.cursor/skills/pstack-NOTICE.md`.
+
+For the `mesh.telemetry` data product, use `.cursor/skills/verify-mesh-telemetry/` the same way: ODPS/ODCS validation and a live JSONL emit are proof; editing the manifest is not. Swarm/arena modes stay forbidden until the relevant `verify-*` skill exists and is green — see `STEERING.md`.

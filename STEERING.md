@@ -67,6 +67,49 @@ REVERT_RATE_BUDGET_ROLLING_7D = 0.10   # 10%
 - **Reverts are first-class cycle events.** Human or automated, every revert is logged in [REVERTS.md](REVERTS.md) and [CYCLELOG.md](CYCLELOG.md) in the same cycle.
 - **No secrets in the repo, ever.**
 
+## Agent operating system (pstack / poteto-mode)
+
+This repo adopts Lauren Tan's **pstack** (MIT) as its agent operating system. Skills are vendored under [`.cursor/skills/`](.cursor/skills/) so Grok Build cloud agents load them from the checkout (see [`.cursor/skills/pstack-NOTICE.md`](.cursor/skills/pstack-NOTICE.md)). The `poteto-agent` delegate lives at [`.cursor/agents/poteto-agent.md`](.cursor/agents/poteto-agent.md). Project-local verification skills (`verify-confluent`, `verify-mesh-telemetry`) sit beside the vendored tree.
+
+Work this repo in **poteto-mode**: read [`.cursor/skills/poteto-mode/SKILL.md`](.cursor/skills/poteto-mode/SKILL.md), match the task to a playbook, and name which principles shaped decisions.
+
+### Three pstack principles (explicit)
+
+These three are non-negotiable on every backlog unit. Read each leaf skill before applying it.
+
+1. **Prove it works** ([`principle-prove-it-works`](.cursor/skills/principle-prove-it-works/SKILL.md)) — Verify against the **real artifact** (live Confluent state, ODPS/ODCS validation of committed manifests, emitted telemetry JSONL, running Flink statements), not a proxy ("it compiles", apply exit 0, green CI alone, HCL looks right). Pair every claim with evidence from the matching `verify-*` skill or [VERIFY.md](VERIFY.md) gate.
+2. **Sequence verifiable units** ([`principle-sequence-verifiable-units`](.cursor/skills/principle-sequence-verifiable-units/SKILL.md)) — Break work into small units that each end in a check; verify before the next; order delivery so the sequence proves itself (failing check → fix; subtraction → reshape; baseline → treatment). One PR per unit per [CYCLES.md](CYCLES.md).
+3. **Subtract before adding** ([`principle-subtract-before-you-add`](.cursor/skills/principle-subtract-before-you-add/SKILL.md)) — Remove dead weight, placeholders, and redundant paths first; then build on the simpler base. Prefer deletion and the smallest change that meets the goal.
+
+### poteto-mode routing (BACKLOG labels)
+
+Every [BACKLOG.md](BACKLOG.md) item carries exactly one **mode** label. Agents pick the item's mode and open the matching poteto-mode playbook (or skill):
+
+| Mode | When | Route |
+| --- | --- | --- |
+| `bug-fix` | Broken behavior with a repro | `poteto-mode/playbooks/bug-fix.md` |
+| `feature` | New behavior or product surface | `poteto-mode/playbooks/feature.md` |
+| `investigation` | Read-only diagnosis; no PR unless handed back | `poteto-mode/playbooks/investigation.md` |
+| `shipping` | Land / babysit / merge-ready frontier | `poteto-mode/playbooks/shipping.md` (and babysit when watching a PR) |
+| `swarm` | Independent parallel verification or fan-out lanes | `.cursor/skills/swarm/SKILL.md` |
+| `arena` | Blind multi-model bakeoff / competing implementations | `.cursor/skills/arena/SKILL.md` |
+
+**Swarm / arena gate (forbidden until green):** Do **not** run `swarm` or `arena` mode on a backlog item until **both** are true:
+
+1. The item names (or clearly owns) a **verification skill** under `.cursor/skills/verify-*` whose feature map covers the claims being parallelized, **and**
+2. That skill's doctor + at least one mapped feature recipe is **green** against the live artifact (evidence cited), **and** the repo [VERIFY.md](VERIFY.md) gate checks that apply to the change are green.
+
+Until then, route the work as `feature`, `bug-fix`, `investigation`, or `shipping` only. BACKLOG items lacking a verification path are flagged explicitly so agents do not invent swarm/arena coverage.
+
+Product verification skills today:
+
+| Product / surface | Verification skill | Gate |
+| --- | --- | --- |
+| Confluent Cloud (infra / topics / Flink) | [`verify-confluent`](.cursor/skills/verify-confluent/SKILL.md) | [VERIFICATION.md](VERIFICATION.md) + [VERIFY.md](VERIFY.md) |
+| `mesh.telemetry` (ODPS data product) | [`verify-mesh-telemetry`](.cursor/skills/verify-mesh-telemetry/SKILL.md) | ODPS/ODCS + emit/artifact checks |
+| Detroit Transit Live | *(none yet — blocked on ODPS + skill)* | Flagged in BACKLOG |
+| Detroit Opportunity Scan | *(none yet)* | Flagged in BACKLOG |
+
 ## How work proceeds
 
 See [CYCLES.md](CYCLES.md) for the agent cycle protocol, [BACKLOG.md](BACKLOG.md) for ordered work, [BUDGET.md](BUDGET.md) for the spend ledger, [REVERTS.md](REVERTS.md) for revert metrics and ledger, and [VERIFY.md](VERIFY.md) for the verification gate every PR must pass and report.
