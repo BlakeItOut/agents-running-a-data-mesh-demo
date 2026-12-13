@@ -43,7 +43,8 @@ jobs:
   terraform:
     name: terraform-${{ github.event.inputs.mode }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # RTCE create waits until phase ACTIVE (provider timeout 1h). Leave headroom past plan.
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: ${{ env.WORKING_DIR }}
@@ -117,8 +118,22 @@ jobs:
         id: plan
         run: |
           set -euo pipefail
+          # Optional one-shot address in terraform/apply-target.txt. When that file
+          # is absent, plan/apply stays a full reconcile. Use it so a new resource
+          # does not also apply unrelated drift (for example topic retention).
+          TARGET_ARGS=()
+          TARGET_FILE="${GITHUB_WORKSPACE}/terraform/apply-target.txt"
+          if [[ -s "${TARGET_FILE}" ]]; then
+            TF_TARGET="$(tr -d '[:space:]' < "${TARGET_FILE}")"
+            if [[ ! "${TF_TARGET}" =~ ^[A-Za-z0-9_.\[\]"-]+$ ]]; then
+              echo "::error::apply-target.txt must be a single Terraform address"
+              exit 1
+            fi
+            echo "Using -target=${TF_TARGET} (apply-target.txt). Unrelated drift is not applied."
+            TARGET_ARGS+=(-target="${TF_TARGET}")
+          fi
           set +e
-          terraform plan -input=false -no-color -out=tfplan -detailed-exitcode 2>&1 | tee plan.txt
+          terraform plan -input=false -no-color -out=tfplan -detailed-exitcode "${TARGET_ARGS[@]}" 2>&1 | tee plan.txt
           PLAN_RC=${PIPESTATUS[0]}
           set -e
           # detailed-exitcode: 0=no changes, 1=error, 2=changes present
@@ -297,9 +312,44 @@ jobs:
             echo "- Topics: \`${TOPICS}\`"
             echo
             echo "Sensitive outputs (\`cluster_admin_api_key\` / \`cluster_admin_api_secret\`) were **not** written to this summary."
+            echo "- Lightning Table topic: \`$(terraform output -raw lightning_table_topic)\`"
             echo
             echo "Updated local state uploaded as \`${{ env.STATE_ARTIFACT }}\`."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Prove Lightning Table via CLI read-back
+        if: github.event.inputs.mode == 'apply' && success()
+        run: |
+          set -euo pipefail
+          curl -sL --http1.1 https://cnfl.io/cli | sh -s -- -b /usr/local/bin
+          confluent version
+          ENV_ID="$(terraform output -raw environment_id)"
+          CLUSTER_ID="$(terraform output -raw kafka_cluster_id)"
+          bash "$GITHUB_WORKSPACE/scripts/verify-lightning-table.sh" \
+            --environment "$ENV_ID" \
+            --cluster "$CLUSTER_ID" \
+            --out "$GITHUB_WORKSPACE/artifacts/verify-confluent/lightning-tables"
+          PROOF="$GITHUB_WORKSPACE/artifacts/verify-confluent/lightning-tables/proof.json"
+          PHASE="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["phase"])' "$PROOF")"
+          TOPIC="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["topic_name"])' "$PROOF")"
+          {
+            echo "## Lightning Table read-back"
+            echo
+            echo "- Command: \`confluent rtce rtce-topic describe\`"
+            echo "- Topic: \`${TOPIC}\`"
+            echo "- Phase: \`${PHASE}\`"
+            echo
+            echo "A Flink statement list is not this proof."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Lightning Table read-back
+        if: github.event.inputs.mode == 'apply' && always()
+        uses: actions/upload-artifact@v4.6.0
+        with:
+          name: lightning-table-readback-${{ github.run_id }}
+          path: artifacts/verify-confluent/lightning-tables/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload terraform state (after apply)
         if: github.event.inputs.mode == 'apply' && always()

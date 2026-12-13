@@ -90,6 +90,11 @@ output "flink_enrich_statement_name" {
   value       = var.enable_flink_statements ? "detroit-transit-enrich-vehicle-positions" : null
 }
 
+output "lightning_table_topic" {
+  description = "Topic with a Lightning Table (RTCE) enabled"
+  value       = confluent_rtce_topic.enriched_vehicle_positions.topic_name
+}
+
 output "quick_start_info" {
   description = "Non-sensitive connection summary for agents and local tooling"
   value = {

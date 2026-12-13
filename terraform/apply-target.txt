@@ -1,0 +1,1 @@
+confluent_rtce_topic.enriched_vehicle_positions
