@@ -106,6 +106,57 @@ If actual cumulative burn at a checkpoint is **> 120% of planned cumulative burn
 
 ---
 
+## Run Rate (token-first — Grok Build / agent fleet)
+
+Confluent $400 is the **cloud envelope** (ledger above). Separately, **agent token burn** is managed as a **run rate** so the fleet finishes the backlog before the deadline without idling while the **build envelope** remains ([STEERING.md](STEERING.md) fleet rule). Token accounting is split into two **cost classes**: `operating` and `build`.
+
+**Deadline:** Sun Dec 13, 2026 11:59 PM PST.
+
+**Events:** `billing.runrate` (on every Layer 1 `cycle_usage` and every Layer 2 snapshot **delta** — not a heartbeat); `billing.runrate_below_target` when **build** `variance_pct < 0` for **two consecutive** emissions → launch more agents; `billing.operating_overrun` when operating burn runs ahead of its reserve trajectory; `billing.build_envelope_exhausted` when the build envelope hits zero (**completion signal**, expected near deadline — not an alarm). Spec: [data-products/build-events/BILLING_SOURCES.md](data-products/build-events/BILLING_SOURCES.md).
+
+### Two envelopes (token reservoir split)
+
+Total Grok Build / credit **reservoir** is partitioned every `billing.runrate`:
+
+| Envelope | Formula | Rule |
+| --- | --- | --- |
+| **OPERATING RESERVE** | `operating_tokens_per_hour × hours_to_deadline × safety_factor` (capped at total reservoir) | **Protected.** Build fleet may **not** consume it. Covers gardeners, verification/audit, events backbone, reconciliation, run-rate monitoring, and **Sunday submission-day work** (verification wave + submission assembly) — those are `cost_class: operating`. |
+| **BUILD ENVELOPE** | `total_reservoir − operating_reserve` (≥ 0) | What the **fleet governor** targets so the reservoir lands at zero at the deadline rather than draining early. |
+
+**Safety factor = 1.5×.** Justification: (1) Sunday verification + submission assembly is a bursty operating load that must still fit after feature work slows; (2) Layer 2 dashboard figures lag and understate remaining credit until a human/agent supplies them; (3) gardeners must stay funded if the build fleet is maxed. Amend via PR if measured operating rate is stable and lower.
+
+### Reservoir estimate (assumptions — amend via PR)
+
+| Assumption | Value | Notes |
+| --- | ---: | --- |
+| Blended USD per 1k tokens | **$0.02** | Converts credit-grant USD → token estimate (`BLENDED_USD_PER_1K_TOKENS`). **Estimate**, not a vendor invoice rate. |
+| Tokens per USD | **50,000** | `1000 / 0.02` |
+| Operating reserve safety factor | **1.5** | See above |
+| Included allowance remaining | from Layer 2 `included_usage_pct` × total included allowance when known; else **0** until a dashboard snapshot supplies figures | Grok Build has **no** billing API — dashboard/snapshot only |
+| Credit-grant balance | Layer 2 `credit_grant_balance_usd` | Same |
+| `reservoir_remaining_tokens_est` (combined) | included remaining + (credit-grant USD × tokens/USD) | Updated on each `billing.runrate` |
+
+### Submission day (Sunday) is operating
+
+Verification wave and submission assembly on **Sun Dec 13** are **`cost_class: operating`** and **must** be covered by the operating reserve. Do not schedule that work against the build envelope.
+
+### Target vs actual (budget gardener updates on each `billing.runrate`)
+
+| Field | Target / formula | Latest actual | As-of |
+| --- | --- | ---: | --- |
+| `hours_to_deadline` | countdown to Sun Dec 13 11:59 PM PST | _(pending first runrate event)_ | — |
+| `operating.tokens_per_hour_rolling_1h` | observe (feeds reserve) | _(pending)_ | — |
+| `operating_reserve_tokens` | `op_rate × hours × 1.5` | _(pending)_ | — |
+| `build_envelope_tokens` | `reservoir − operating_reserve` | _(pending)_ | — |
+| `build.required_tokens_per_hour` | `build_envelope / hours_to_deadline` | _(pending)_ | — |
+| `build.tokens_per_hour_rolling_1h` | ≥ build required (variance ≥ 0) | _(pending)_ | — |
+| `combined.tokens_per_hour_*` | observe | _(pending)_ | — |
+| `variance_pct` (build) | `(build_actual - build_required) / build_required` — keep ≥ 0 | _(pending)_ | — |
+
+The **budget gardener** rewrites the "Latest actual" column on each `billing.runrate` event (event-driven; never a clock). Two consecutive negative **build** variances escalate via `billing.runrate_below_target`.
+
+---
+
 ## Before / after every spend
 
 1. **Before:** confirm the charge maps to a planned line; confirm phase window; read remaining balance; confirm the action is ≤ **$80**.

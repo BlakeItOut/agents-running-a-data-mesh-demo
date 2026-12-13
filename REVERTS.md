@@ -2,24 +2,24 @@
 
 Source of truth for **how often main is undone**, how fast, and how much of that undo is automated.
 
-**Doctrine:** metrics are computed on **events**, not a daily job. Every merge emits the ledger fields below; the rolling revert rate must be **recomputable at any moment** from the build-events stream **and** git history. Seed numbers and offline recomputation use git log; the live loop uses the event stream written by CI.
+**Doctrine:** metrics are computed on **events**, not a daily job. Every merge emits the ledger fields below; the rolling revert rate must be **recomputable at any moment** from the ops event stream **and** git history. Seed numbers and offline recomputation use git log; the live loop uses the event stream written by CI.
 
-Companion policy: [STEERING.md](STEERING.md) (revert-rate budget). Cycle protocol: [CYCLES.md](CYCLES.md). Gate: [VERIFY.md](VERIFY.md). Events backbone (sibling): `data-products/build-events/` (PR #46).
+Companion policy: [STEERING.md](STEERING.md) (revert-rate budget). Cycle protocol: [CYCLES.md](CYCLES.md). Gate: [VERIFY.md](VERIFY.md). Events backbone: [data-products/build-events/](data-products/build-events/) on topic `detroit.transit.ops.events` (ODCS canonical types are namespaced: `github.pr.merged`, `github.revert.*`, `agent.cycle.escalated`).
 
 ---
 
 ## Event stream
 
-Envelope shape matches the build-events product (`event_id`, `type`, `occurred_at`, `repo`, `pr_number`, `actor`, `payload`). Local JSON Lines sink: `artifacts/build-events/events.jsonl` (CI artifact `mesh-build-events`).
+Envelope shape matches the build-events / ops-events product (`event_id`, `type`, `occurred_at`, `repo`, `pr_number`, `actor`, `payload`). Local JSON Lines sinks: `artifacts/build-events/events.jsonl` (CI artifact `mesh-build-events` from `tools/reverts/`) and `artifacts/ops-events/ops-events.jsonl` (ops emitters).
 
-| Type | When | Payload fields for this ledger |
-| --- | --- | --- |
-| `pr.merged` | Every PR landing on `main` (push range) | `sha`, `subject`, `kind` (`merge`\|`squash`), `is_revert_landing`, `automated`, optional `gate_run_url` |
-| `revert.opened` | Auto-revert workflow opens an `automated-revert` PR | `reverted_sha`, `confidence`, `evidence_url` / `gate_run_url`, `revert_pr_url`, `limitation` |
-| `revert.merged` | A revert landing merges to `main` | same ledger fields as `pr.merged` + `reverted_sha` when known |
-| `cycle.escalated` | Rolling 7d revert rate **>** budget | `reason=revert_rate_budget`, rates, `action=auto_merge_paused`, `evidence_url` |
+| Type (CI short name) | Canonical ODCS type | When | Payload fields for this ledger |
+| --- | --- | --- | --- |
+| `pr.merged` | `github.pr.merged` | Every PR landing on `main` (push range) | `sha`, `subject`, `kind` (`merge`\|`squash`), `is_revert_landing`, `automated`, optional `gate_run_url` |
+| `revert.opened` | `github.revert.opened` | Auto-revert workflow opens an `automated-revert` PR | `reverted_sha`, `confidence`, `evidence_url` / `gate_run_url`, `revert_pr_url`, `limitation` |
+| `revert.merged` | `github.revert.merged` | A revert landing merges to `main` | same ledger fields as `pr.merged` + `reverted_sha` when known |
+| `cycle.escalated` | `agent.cycle.escalated` | Rolling 7d revert rate **>** budget | `reason=revert_rate_budget`, rates, `action=auto_merge_paused`, `evidence_url` |
 
-`revert.opened` / `revert.merged` are emitted here now; the sibling build-events ODCS enum should absorb them. Shared type `cycle.escalated` already exists on that backbone.
+`tools/reverts/` emits the **short names** today (budget math and pause path depend on them). Gardeners and ODCS consumers use the **canonical namespaced** types; treat short names as aliases until dual-write lands.
 
 ```bash
 # Emit merge events for a push range (CI does this on every push to main)

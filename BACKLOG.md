@@ -38,7 +38,7 @@ Missing / stale form fields first — highest risk of an invalid entry if left u
 ## Gardening / ops hygiene (from GARDENING_SWEEP_1 — keep alongside blockers)
 
 7. **C — Feed producer freshness + `dataquality.*` backbone:** ensure producers leave successful evidence while the demo cluster is live, and that the events backbone emits `dataquality.*` for gardeners to consume (`ingest-pollers` had **0** Actions runs at gardening sweep 1; gardeners consume backbone events rather than owning standing HTTP polls). — mode: `feature`  
-   **Verify:** recent `dataquality.feed.checked` / `dataquality.producer.success` (or #76 equivalents) on the backbone, **or** until backbone lands: `gh run list --workflow=ingest-pollers.yml` success with retained_messages cited.
+   **Verify:** recent `dataquality.feed.checked` / `dataquality.producer.success` on `detroit.transit.ops.events` (backbone in-tree via #76), **or** interim: `gh run list --workflow=ingest-pollers.yml` / `ops-events-dataquality.yml` success with retained_messages cited.
 
 8. **A/C — Open311 civic topic decision:** either add `detroit.civic.raw.open311_requests` (or chosen name) via Terraform + wire Kafka sink, or explicitly scope submission to file-sink-only and say so in ODPS limitations. — mode: `feature`  
    **Verify:** Terraform plan logged + topic in CLI/MCP read-back, **or** submission docs/ODPS limitations state file-sink-only with evidence path.
@@ -68,6 +68,7 @@ Append-merged from `main` (#68/#69) and gardening sweep 1 — history kept, not 
 7. ~~Public GitHub repo link.~~ ready — https://github.com/BlakeItOut/agents-running-a-data-mesh-demo — mode: `shipping`
 8. ~~Connector list for the form.~~ ready to paste — no Confluent Connect; DDOT GTFS-RT poller + GTFS dim publisher (see checklist §4). — mode: `feature`
 9. ~~Credential/exposure audit + repeatable inventory check.~~ done (`SECURITY_AUDIT.md`, `tools/verify/check_credential_inventory.*`, `credential-inventory` workflow) — #72 — mode: `investigation`
+10. ~~Ops event backbone (all families + billing 3-layer + runrate; extends #46).~~ done (`data-products/build-events/`, `tools/ops_events/`, `events/DESIGN.md`, ops-events workflows) — #76 — mode: `feature`
 
 ## Gate hardenings (from [GATE_AUDIT.md](GATE_AUDIT.md) / #68)
 

@@ -49,5 +49,9 @@ artifacts/verify-confluent/
 artifacts/verify-mesh-telemetry/
 artifacts/telemetry/
 artifacts/build-events/
+artifacts/ops-events/
 terraform/tfplan
 terraform/tfplan.json
+
+# GitHub Actions script caches
+.github/scripts/**/__pycache__/
