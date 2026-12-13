@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SUBMISSION.md fences must match the captured artifacts.
-# The business-problem section must stay empty under OWNER TO WRITE.
+# The business-problem field must match Blake's paragraph character for character.
 # Job title, company, and work email must stay UNVERIFIED until a live read fills them.
 set -euo pipefail
 
@@ -58,14 +58,24 @@ if len(owner) != 2:
     print("FAIL: missing business-problem section")
     sys.exit(1)
 section = owner[1].split("\n## ", 1)[0]
-if "OWNER TO WRITE" not in section:
-    print("FAIL: business-problem section is missing OWNER TO WRITE")
+expected_owner = (
+    "The business problem we are solving is the classic limited resources to produce "
+    "the maximum benefit for the greatest number of individuals by making the right "
+    "strategic decisions on the city scale specifically Detroit. The people of Detroit "
+    "would benefit as well as likely the people of Michigan. The benefit would be better "
+    "quality of life by better utilization of resources"
+)
+if not section.startswith("\n\n"):
+    print("FAIL: business-problem field is not a single paragraph under the heading")
     sys.exit(1)
-body = section.split("OWNER TO WRITE", 1)[1]
-body = re.sub(r"<!--.*?-->", "", body, flags=re.S)
-if body.strip():
-    print("FAIL: business-problem section has text after OWNER TO WRITE")
+field = section[2:]
+if field.endswith("\n"):
+    field = field[:-1]
+if field != expected_owner:
+    print("FAIL: business-problem field does not match the owner paragraph")
+    print(f"expected_len={len(expected_owner)} actual_len={len(field)}")
     sys.exit(1)
+owner_digest = hashlib.sha256(field.encode("utf-8")).hexdigest()
 
 for heading in ("## Job title", "## Company", "## Work email"):
     part = doc.split(heading, 1)
@@ -85,4 +95,8 @@ if "https://raw.githubusercontent.com/BlakeItOut/agents-running-a-data-mesh-demo
     sys.exit(1)
 
 print(f"PASS: submission paste sha256={digest} bytes={len(query.encode())}")
+print(
+    f"PASS: business-problem field matches character-for-character "
+    f"sha256={owner_digest} chars={len(field)}"
+)
 PY

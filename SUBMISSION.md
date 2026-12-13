@@ -437,8 +437,8 @@ UNVERIFIED. IAM, the organization API, and terraform state returned no email for
 | Job title | No IAM user payload | UNVERIFIED |
 | Company | No IAM or organization payload | UNVERIFIED |
 | Work email | No Confluent account email in any live payload | UNVERIFIED |
-| Business-problem paragraph | Empty on purpose | OWNER TO WRITE |
+| Business-problem paragraph | Blake, 1:15 PM PT on Dec 13, 2026 | verified character-for-character |
 
 ## Business-problem paragraph
 
-OWNER TO WRITE
+The business problem we are solving is the classic limited resources to produce the maximum benefit for the greatest number of individuals by making the right strategic decisions on the city scale specifically Detroit. The people of Detroit would benefit as well as likely the people of Michigan. The benefit would be better quality of life by better utilization of resources
