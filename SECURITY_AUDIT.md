@@ -151,4 +151,4 @@ gh workflow run credential-inventory.yml
 
 ## 6. Remediations **not** performed (see BACKLOG.md)
 
-This PR only audits and codifies detection. Credential rotation, revocation, artifact deletion, and workflow hardening that change live secrets or break the contest local-state pattern are left as **HUMAN** / follow-up backlog items.
+This PR only audits and codifies detection. Credential rotation, revocation, artifact deletion, and workflow hardening that change live secrets or break the contest local-state pattern are left as **HUMAN** / follow-up backlog items **#23–#28** (Security remediations section).
