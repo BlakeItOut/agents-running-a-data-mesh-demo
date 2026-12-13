@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / ".github" / "scripts"))
 sys.path.insert(0, str(ROOT / "tools" / "ops_events"))
 
 import ops_events as oe  # noqa: E402
+from billing_model import instant_iso, parse_instant  # noqa: E402
 from emit import _maybe_publish_kafka  # noqa: E402
 
 EPS_PCT = 0.05
@@ -60,6 +61,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "BlakeItOut/agents-running-a-data-mesh-demo"))
     p.add_argument("--actor", default=os.environ.get("GITHUB_ACTOR") or "ops-events-billing")
     p.add_argument("--log-file", default="artifacts/ops-events/ops-events.jsonl")
+    p.add_argument("--state-runrate", default="artifacts/ops-events/runrate-state.json")
+    p.add_argument("--now", default=None, help="ISO-8601 clock forwarded to the run-rate step")
     p.add_argument("--no-kafka", action="store_true")
     args = p.parse_args(argv)
 
@@ -86,11 +89,13 @@ def main(argv: list[str] | None = None) -> int:
         print("NOTICE: Layer 2 delta=0 — no billing.grokbuild.usage_snapshot emitted")
         return 0
 
+    moment = parse_instant(args.now)
     event = oe.make_event(
         "billing.grokbuild.usage_snapshot",
         repo=args.repo,
         actor=args.actor,
         source="billing.layer2.dashboard-snapshot",
+        occurred_at=instant_iso(moment) if moment is not None else None,
         payload={
             "included_usage_pct": cur.get("included_usage_pct"),
             "credit_grant_balance_usd": cur.get("credit_grant_balance_usd"),
@@ -128,13 +133,19 @@ def main(argv: list[str] | None = None) -> int:
     rr_argv = [
         "--log-file",
         str(log_path),
+        "--state-file",
+        args.state_runrate,
         "--trigger",
         "layer2",
         "--repo",
         args.repo,
         "--actor",
         args.actor,
+        "--source-event-id",
+        event["event_id"],
     ]
+    if args.now:
+        rr_argv.extend(["--now", args.now])
     if cur.get("included_usage_pct") is not None:
         rr_argv.extend(["--included-usage-pct", str(cur["included_usage_pct"])])
     if cur.get("credit_grant_balance_usd") is not None:
