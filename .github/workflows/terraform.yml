@@ -118,22 +118,8 @@ jobs:
         id: plan
         run: |
           set -euo pipefail
-          # Optional one-shot address in terraform/apply-target.txt. When that file
-          # is absent, plan/apply stays a full reconcile. Use it so a new resource
-          # does not also apply unrelated drift (for example topic retention).
-          TARGET_ARGS=()
-          TARGET_FILE="${GITHUB_WORKSPACE}/terraform/apply-target.txt"
-          if [[ -s "${TARGET_FILE}" ]]; then
-            TF_TARGET="$(tr -d '[:space:]' < "${TARGET_FILE}")"
-            if [[ ! "${TF_TARGET}" =~ ^[A-Za-z0-9_.\[\]"-]+$ ]]; then
-              echo "::error::apply-target.txt must be a single Terraform address"
-              exit 1
-            fi
-            echo "Using -target=${TF_TARGET} (apply-target.txt). Unrelated drift is not applied."
-            TARGET_ARGS+=(-target="${TF_TARGET}")
-          fi
           set +e
-          terraform plan -input=false -no-color -out=tfplan -detailed-exitcode "${TARGET_ARGS[@]}" 2>&1 | tee plan.txt
+          terraform plan -input=false -no-color -out=tfplan -detailed-exitcode 2>&1 | tee plan.txt
           PLAN_RC=${PIPESTATUS[0]}
           set -e
           # detailed-exitcode: 0=no changes, 1=error, 2=changes present

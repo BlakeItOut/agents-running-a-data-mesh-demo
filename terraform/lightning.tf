@@ -17,10 +17,6 @@ resource "confluent_rtce_topic" "enriched_vehicle_positions" {
     id = confluent_kafka_cluster.detroit_transit.id
   }
 
-  depends_on = [
-    confluent_kafka_topic.detroit_transit["detroit.transit.enriched.vehicle_positions"],
-  ]
-
   lifecycle {
     prevent_destroy = false
   }
