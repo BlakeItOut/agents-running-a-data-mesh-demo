@@ -163,10 +163,10 @@ Spend: plan first; per-action cap $80; stay on planned path-to-zero.
 
 | | |
 | --- | --- |
-| **Goal** | Form-ready artifacts + teardown plan. |
+| **Goal** | Form-ready artifacts staged in the repo. Do not submit the form. |
 | **Inputs** | Public repo URL; Stream Lineage screenshot (hosted link); connector list; Flink query paste; schema paste; Blake’s business-problem paragraph. |
-| **Gate** | Checklist complete in repo (e.g. `docs/submission/` or PR description); VERIFY all applicable PASS; BUDGET ledger current; post-submit teardown scheduled to remaining **0**. |
-| **Next** | Blake submits form before deadline. After submit → teardown → ledger closes at 0. |
+| **Gate** | Checklist complete in repo (e.g. `docs/submission/` or PR description); VERIFY all applicable PASS; BUDGET ledger current; package **unsubmitted**. Post-submit teardown stays scheduled and does not run until Blake has submitted. |
+| **Next** | Stop. The finish line is that unsubmitted package. Blake submits only after an explicit go via Atlas (hold: 1:22 PM PT Dec 13, 2026). After that submit → teardown → ledger closes at 0. |
 
 ---
 
@@ -206,7 +206,7 @@ Critical path: **C0 → C1 → C2 → C4 → C5 → C8**. C3 and C6 scaffold are
 
 **Afternoon:** C7 only if must-haves green; else freeze scope.
 
-**Before 11:59 PM PST:** C8 checklist complete; Blake pastes business-problem + submits; then teardown toward budget **0**.
+**Before 11:59 PM PST:** C8 checklist complete and verified, and the package is still unsubmitted. No agent submits the form. Blake submits only after an explicit go via Atlas. Teardown toward budget **0** waits until after that submit.
 
 ---
 
@@ -219,7 +219,7 @@ Critical path: **C0 → C1 → C2 → C4 → C5 → C8**. C3 and C6 scaffold are
 - [ ] Schema (paste)
 - [ ] Streaming Agent and/or Lightning Tables in the product path
 - [ ] Blake’s business-problem paragraph (human-written)
-- [ ] BUDGET.md ledger + teardown to 0 after submit
+- [ ] BUDGET.md ledger current; teardown to 0 only after Blake submits (no agent runs teardown or the form submit before that)
 
 ## References
 
