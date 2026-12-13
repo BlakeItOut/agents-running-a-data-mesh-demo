@@ -46,8 +46,7 @@ Canonical topic: **`detroit.transit.ops.events`**
 | `billing.confluent.spend_snapshot` | budget (observe) | **Layer 3 polled** — Costs API (+ Metrics proxy) |
 | `dataquality.billing_drift_detected` | budget + contract | Layer 3 reconcile vs ledger |
 | `billing.runrate` | budget (update BUDGET.md Run Rate / envelopes) | After every L1/L2 emit (`billing_runrate.py`); per-class + combined |
-| `billing.runrate_evaluated` | budget (observe the loop) | Run-rate governor, every 30 minutes (`run-rate-governor.yml`); actual, required, verdict, action |
-| `billing.runrate_below_target` | fleet + escalation | Two consecutive governor evaluations with **build** variance_pct < 0. Governor `workflow_dispatch`es the dispatcher; it does not launch agents |
+| `billing.runrate_below_target` | fleet + escalation | Two consecutive **build** variance_pct < 0 → launch more build agents |
 | `billing.operating_overrun` | budget + escalation | Operating burn ahead of protected reserve |
 | `billing.build_envelope_exhausted` | fleet | Completion signal near deadline (not an alarm) |
 | `dataquality.feed.checked` (fail ×2) | feed | `ops-events-dataquality.yml` |

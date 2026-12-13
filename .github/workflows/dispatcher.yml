@@ -28,23 +28,7 @@ on:
           - pr_merged
           - gate_failed
           - schedule
-          - governor
         default: auto
-      backlog_items:
-        description: "Comma-separated backlog keys from the run-rate governor"
-        required: false
-        type: string
-        default: ""
-      launch_cap:
-        description: "Max build launches for a governor actuation"
-        required: false
-        type: string
-        default: "1"
-      governor_source:
-        description: "billing.runrate_below_target event id this actuation answers"
-        required: false
-        type: string
-        default: ""
       pr_number:
         description: "PR number for a manual gate_failed or pr_merged run"
         required: false
@@ -82,9 +66,6 @@ jobs:
           DISPATCH_TRIGGER: ${{ github.event.inputs.trigger || 'auto' }}
           DISPATCH_DRY_RUN: ${{ github.event.inputs.dry_run || '' }}
           DISPATCH_PR: ${{ github.event.inputs.pr_number || '' }}
-          DISPATCH_BACKLOG_ITEMS: ${{ github.event.inputs.backlog_items || '' }}
-          DISPATCH_LAUNCH_CAP: ${{ github.event.inputs.launch_cap || '1' }}
-          DISPATCH_GOVERNOR_SOURCE: ${{ github.event.inputs.governor_source || '' }}
         run: |
           set -euo pipefail
           args=(--event-path "${GITHUB_EVENT_PATH}" --trigger "${DISPATCH_TRIGGER}" --hydrate)
@@ -93,13 +74,6 @@ jobs:
           fi
           if [[ -n "${DISPATCH_PR}" ]]; then
             args+=(--pr "${DISPATCH_PR}")
-          fi
-          if [[ -n "${DISPATCH_BACKLOG_ITEMS}" ]]; then
-            args+=(--backlog-items "${DISPATCH_BACKLOG_ITEMS}")
-          fi
-          args+=(--launch-cap "${DISPATCH_LAUNCH_CAP:-1}")
-          if [[ -n "${DISPATCH_GOVERNOR_SOURCE}" ]]; then
-            args+=(--governor-source "${DISPATCH_GOVERNOR_SOURCE}")
           fi
           python3 tools/dispatcher/dispatch.py "${args[@]}"
 

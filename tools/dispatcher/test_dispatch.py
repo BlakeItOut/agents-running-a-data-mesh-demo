@@ -216,68 +216,6 @@ class TestGates(unittest.TestCase):
         self.assertEqual(launches[0].reason, "runrate_below_target")
         self.assertEqual(launches[0].cost_class, "build")
 
-    def test_governor_trigger_launches_the_named_backlog_item(self) -> None:
-        ctx = make_ctx(envelope=envelope(reservoir_known=True, build_envelope_tokens=1000))
-        keys = [item.key for item in ctx.items if item.launchable]
-        actions = d.plan_actions(
-            "governor",
-            ctx,
-            governor_items=keys[:2],
-            governor_launch_cap=1,
-            governor_source="runrate-below-governor-eval-20261213T1900",
-        )
-        launches = [action for action in actions if action.kind == "launched"]
-        self.assertEqual(len(launches), 1)
-        self.assertEqual(launches[0].reason, "runrate_below_target")
-        self.assertEqual(launches[0].trigger, "governor")
-        self.assertEqual(launches[0].cost_class, "build")
-        self.assertEqual(launches[0].backlog_item, keys[0])
-        self.assertNotIn("api.cursor.com", launches[0].idempotency_key)
-
-    def test_governor_holds_build_when_envelope_is_exhausted(self) -> None:
-        ctx = make_ctx(envelope=envelope(build_exhausted=True, reservoir_known=True, build_envelope_tokens=0))
-        actions = d.plan_actions(
-            "governor",
-            ctx,
-            governor_items=["backlog-1-example"],
-            governor_source="runrate-below-governor-eval-x",
-        )
-        self.assertEqual(actions[0].kind, "skipped")
-        self.assertEqual(actions[0].reason, "build_envelope_exhausted")
-
-    def test_schedule_does_not_relaunch_a_governor_signal(self) -> None:
-        event = d.oe.make_event(
-            "billing.runrate_below_target",
-            repo=REPO,
-            actor="run-rate-governor",
-            source="run-rate-governor.escalation",
-            payload={"variance_pct": -0.4, "signal": "launch_more_agents"},
-            event_id="runrate-below-governor-eval-20261213T1900",
-            occurred_at="2026-12-13T19:00:00.000Z",
-        )
-        ctx = make_ctx(events=[event], github_ok=True, open_prs=[])
-        actions = d.plan_actions("schedule", ctx)
-        self.assertFalse(any(action.reason == "runrate_below_target" for action in actions))
-
-    def test_positive_governor_evaluation_clears_below_target(self) -> None:
-        below = d.oe.make_event(
-            "billing.runrate_below_target",
-            repo=REPO,
-            actor="billing",
-            payload={"variance_pct": -0.4},
-            event_id="below-1",
-            occurred_at="2026-12-13T16:00:00.000Z",
-        )
-        cleared = d.oe.make_event(
-            "billing.runrate_evaluated",
-            repo=REPO,
-            actor="run-rate-governor",
-            payload={"variance_pct": 0.1, "governor_verdict": "on_glide"},
-            event_id="governor-eval-late",
-            occurred_at="2026-12-13T19:00:00.000Z",
-        )
-        self.assertIsNone(d.active_below_target([below, cleared]))
-
     def test_runrate_cleared_by_later_positive_variance(self) -> None:
         below = d.oe.make_event(
             "billing.runrate_below_target",
