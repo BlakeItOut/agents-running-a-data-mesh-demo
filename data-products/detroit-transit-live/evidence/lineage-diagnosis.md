@@ -39,7 +39,9 @@ Qualified name shape from the Stream Catalog docs: `{lkc-id}:{topic}` and `{lsrc
 
 `relationshipAttributes.inputToProcesses` and `relationshipAttributes.outputFromProcesses` are the lineage edges.
 
-Auth is a Schema Registry API key, or a Cloud API key that can mint one. `scripts/ci/stream_catalog_lineage.py` mints a short-lived key for service account `sa-9w29p0y` (EnvironmentAdmin), reads the entity, and deletes the key. The workflow `stream-catalog-lineage.yml` runs that script with the Cloud API secret. Its JSON output is the proof that this path works, or the HTTP status if the minted key is still refused.
+Auth is a Schema Registry API key, or a Cloud API key that can mint one. `scripts/ci/stream_catalog_lineage.py` mints a short-lived key for service account `sa-9w29p0y` (EnvironmentAdmin), reads the entity, and deletes the key. Dispatch of that read from this run failed: `gh workflow run flink-statements.yml` returned HTTP 403 `Resource not accessible by integration`. The Cloud API secret is not in this environment, and terraform state has no Schema Registry key to substitute.
+
+Missing scope: a Schema Registry API key for `lsrc-yoxm98j` (or a Cloud API key that can mint one). `CloudClusterAdmin` on `lkc-81owqp7` and `FlinkDeveloper` are not that scope. ADVANCED is already on the environment, so the package is not the gap.
 
 Console path, signed-in only: `https://confluent.cloud/environments/env-n9y8kv/clusters/lkc-81owqp7/stream-lineage`
 
