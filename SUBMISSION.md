@@ -116,9 +116,9 @@ UNVERIFIED. `GET https://api.confluent.cloud/connect/v1/environments/env-n9y8kv/
 | --- | --- |
 | Status | verified |
 
-Statement `detroit-transit-enrich-vehicle-positions`. `GET` `spec.statement` returned HTTP 200 at 2026-12-13T15:07:17Z. Phase `COMPLETED`. `status.traits.sql_kind` is `CREATE_OR_ALTER_MATERIALIZED_TABLE`. Compute pool `lfcp-mvx85ox`.
+Statement `detroit-transit-enrich-vehicle-positions`. `GET` `spec.statement` returned HTTP 200 at 2026-12-13T21:22:40Z. Phase `COMPLETED`. `status.traits.sql_kind` is `CREATE_OR_ALTER_MATERIALIZED_TABLE`. `status.end_time` is `2026-12-13T15:32:39.837709235Z`. Compute pool `lfcp-mvx85ox`.
 
-SHA-256 of `spec.statement` is `12519e22744667ef20a62a3aa406e4404c6419b7f56b80ed8b44346f56b8547a` (1451 bytes, no trailing newline). Those bytes equal [flink/sql/03_enrich_vehicle_positions.sql](flink/sql/03_enrich_vehicle_positions.sql) after lines that start with optional whitespace and `--` are removed and surrounding whitespace is stripped.
+SHA-256 of `spec.statement` is `1f2d5d336ef646edc72004843bb85dfb3747805f1bbc2af996d7a0398b846a9a` (1999 bytes, no trailing newline). The bytes are in [submission/evidence/enrich-statement.live.sql](submission/evidence/enrich-statement.live.sql). They differ from [flink/sql/03_enrich_vehicle_positions.sql](flink/sql/03_enrich_vehicle_positions.sql). The fence is the live statement.
 
 Paste the fence.
 
@@ -153,13 +153,13 @@ SELECT
   v.`vehicle_id`,
   v.`trip_id`,
   v.`route_id`,
-  r.`route_short_name`,
-  r.`route_long_name`,
-  r.`route_color`,
-  v.`stop_id`,
-  s.`stop_name`,
-  s.`stop_lat`,
-  s.`stop_lon`,
+  COALESCE(r.`route_short_name`, c.`route_short_name`) AS `route_short_name`,
+  COALESCE(r.`route_long_name`, c.`route_long_name`) AS `route_long_name`,
+  COALESCE(r.`route_color`, c.`route_color`) AS `route_color`,
+  COALESCE(v.`stop_id`, c.`stop_id`) AS `stop_id`,
+  COALESCE(s.`stop_name`, c.`stop_name`) AS `stop_name`,
+  COALESCE(s.`stop_lat`, c.`stop_lat`) AS `stop_lat`,
+  COALESCE(s.`stop_lon`, c.`stop_lon`) AS `stop_lon`,
   v.`latitude`,
   v.`longitude`,
   v.`bearing`,
@@ -174,11 +174,19 @@ SELECT
     TO_TIMESTAMP_LTZ(v.`feed_timestamp`, 0)
   ) AS `event_ts`,
   TO_TIMESTAMP_LTZ(v.`feed_timestamp`, 0) AS `enriched_ts`
-FROM `detroit_transit_raw_vehicle_positions_typed` AS v
-LEFT JOIN `detroit_transit_dim_gtfs_routes_typed` AS r
-  ON v.`route_id` = r.`key`
-LEFT JOIN `detroit_transit_dim_gtfs_stops_typed` AS s
-  ON v.`stop_id` = s.`key`
+FROM `detroit.transit.raw.vehicle_positions` AS v
+LEFT JOIN `detroit.transit.dim.gtfs_routes` AS r
+  ON v.`route_id` = r.`route_id`
+LEFT JOIN `detroit_transit_dim_gtfs_route_stop_cell_typed` AS c
+  ON c.`key` = CONCAT(
+    v.`route_id`,
+    '|',
+    CAST(CAST(ROUND(v.`latitude` * 1000) AS BIGINT) AS STRING),
+    '|',
+    CAST(CAST(ROUND(v.`longitude` * 1000) AS BIGINT) AS STRING)
+  )
+LEFT JOIN `detroit.transit.dim.gtfs_stops` AS s
+  ON v.`stop_id` = s.`stop_id`
 WHERE v.`is_deleted` IS DISTINCT FROM TRUE;
 ```
 
@@ -431,7 +439,7 @@ UNVERIFIED. IAM, the organization API, and terraform state returned no email for
 | Lightning Tables | RTCE `GET` artifact at 2026-12-13T14:47:52Z, phase `ACTIVE`. Resource present in terraform state artifact `16678817591`. No `.tf` on `main`. Not re-read after 14:47:52Z. | verified at 14:47:52Z |
 | Connectors, Kafka Connect path | Kafka REST connectors `GET` HTTP 404 at 2026-12-13T15:07Z. Poller and dim publisher files on `main`. Live topic list from the same window. | verified |
 | Connectors, Cloud managed list | `GET /connect/v1/environments/env-n9y8kv/clusters/lkc-81owqp7/connectors` not called | UNVERIFIED |
-| Flink query | `spec.statement` of `detroit-transit-enrich-vehicle-positions` at 2026-12-13T15:07:17Z. SHA-256 `12519e22744667ef20a62a3aa406e4404c6419b7f56b80ed8b44346f56b8547a`. | verified |
+| Flink query | `spec.statement` of `detroit-transit-enrich-vehicle-positions` at 2026-12-13T21:22:40Z. SHA-256 `1f2d5d336ef646edc72004843bb85dfb3747805f1bbc2af996d7a0398b846a9a`. | verified |
 | Schema | Parsed subject `detroit.transit.enriched.vehicle_positions-value` version 1 id 100001 from run 49125138662 at 2026-12-13T15:03:17Z. Raw `schema` string was not stored. | verified parsed document. Raw string not retained. |
 | Stream lineage link | Declared export [submission/lineage-export.json](submission/lineage-export.json). Catalog route `https://api.confluent.cloud/catalog/v1/lineage` HTTP 404. | verified. This is the link to paste. |
 | Stream lineage screenshot | No image in the tree. Console URL is a login page. | UNVERIFIED as a public image |

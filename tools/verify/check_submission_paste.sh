@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 doc = Path("SUBMISSION.md").read_text(encoding="utf-8")
-sql_path = Path("flink/sql/03_enrich_vehicle_positions.sql")
+live_sql_path = Path("submission/evidence/enrich-statement.live.sql")
 schema_path = Path("submission/evidence/enriched-vehicle-positions-value.avsc")
 
 
@@ -38,9 +38,11 @@ def strip_comments(text: str) -> str:
 
 
 query = fence_after("<!-- submission-flink-query -->", "sql")
-expected = strip_comments(sql_path.read_text(encoding="utf-8"))
+expected = live_sql_path.read_text(encoding="utf-8")
+if expected.endswith("\n"):
+    expected = expected[:-1]
 if query != expected:
-    print("FAIL: Flink query fence does not match the comment-stripped enrich SQL")
+    print("FAIL: Flink query fence does not match submission/evidence/enrich-statement.live.sql")
     sys.exit(1)
 digest = hashlib.sha256(query.encode("utf-8")).hexdigest()
 if digest not in doc:
