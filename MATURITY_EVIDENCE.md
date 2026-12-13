@@ -115,7 +115,7 @@ All captured by `tools/verify/maturity_readback.py` in Actions run [49121511725]
 | [`schema-registry-lineage-probe.json`](docs/maturity-evidence/run-49121511725/schema-registry-lineage-probe.json) | SR cluster metadata; `/subjects` and Stream Catalog probe HTTP status per credential |
 | [`conformance.json`](docs/maturity-evidence/run-49121511725/conformance.json) | Output of `tools/verify/maturity_conformance.py` over the samples |
 | [`../ingest-pollers-history.txt`](docs/maturity-evidence/ingest-pollers-history.txt) | `ingest-pollers` run history and DDOT/Open311/verify log lines |
-| [`../ref-pr34-vehicle-positions-enriched.odcs.yaml`](docs/maturity-evidence/ref-pr34-vehicle-positions-enriched.odcs.yaml) | Copy of PR #34's draft enriched ODCS, used only as the drift reference |
+| [`../ref-pr34-vehicle-positions-enriched.snapshot.yaml`](docs/maturity-evidence/ref-pr34-vehicle-positions-enriched.snapshot.yaml) | Copy of PR #34's draft enriched ODCS, used only as the drift reference |
 
 Metrics excerpt (`received_records`, non-zero hours, last 24 h):
 
@@ -139,7 +139,7 @@ Metrics excerpt (`received_records`, non-zero hours, last 24 h):
 gh run download <run_id> -D /tmp/ev
 # Offline conformance over the downloaded samples
 python3 tools/verify/maturity_conformance.py /tmp/ev/maturity-evidence-<run_id> \
-  --draft-enriched-odcs docs/maturity-evidence/ref-pr34-vehicle-positions-enriched.odcs.yaml
+  --draft-enriched-odcs docs/maturity-evidence/ref-pr34-vehicle-positions-enriched.snapshot.yaml
 ```
 
 Earlier capture [49121373448](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/49121373448) (`14:26:13Z`) showed the same counts and freshness for every Transit Live topic. The differences were the transient `insight_input` topic and its statement phase.
