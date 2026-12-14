@@ -15,7 +15,7 @@ from ui.scan.maturity import (
     resolve_products,
 )
 from ui.scan.score import Levers, clamp_levers, opportunity_score, transit_term
-from ui.scan.snapshot import build_snapshot, filter_schools
+from ui.scan.snapshot import NOT_KAFKA_LABEL, build_snapshot, filter_schools, screen_label
 from ui.scan.spatial import LAND_BANK, Grid, haversine_m
 
 REPO = Path(__file__).resolve().parents[2]
@@ -239,6 +239,34 @@ class SnapshotTests(unittest.TestCase):
         )
         self.assertEqual(len(matched), 2)
         self.assertTrue(any("citywide" in note for note in notes))
+
+    def test_default_screen_does_not_claim_the_kafka_topic(self):
+        snap = build_snapshot(
+            repo_root=REPO,
+            dimensions=_dimensions(),
+            vehicles=_vehicles(),
+            vehicle_meta={"url": "https://www.myddotbus.com/gtfsrt/vehicles", "fetched_at": "2026-12-13T00:00:00Z"},
+        )
+        self.assertEqual(snap["screen_label"], NOT_KAFKA_LABEL)
+        self.assertIn("Not the Kafka topic detroit.transit.enriched.vehicle_positions", snap["screen_label"])
+        self.assertEqual(snap["sources"]["vehicles"]["origin"], "public_gtfsrt")
+        self.assertIs(snap["sources"]["vehicles"]["kafka_topic_read"], False)
+
+    def test_kafka_flag_changes_the_screen_label(self):
+        label = screen_label(
+            {"kafka_topic_read": True, "topic": "detroit.transit.enriched.vehicle_positions", "fetched_at": "2026-12-13T00:00:00Z"},
+            4,
+        )
+        self.assertIn("Kafka topic detroit.transit.enriched.vehicle_positions", label)
+        self.assertNotIn("Not the Kafka topic", label)
+        snap = build_snapshot(
+            repo_root=REPO,
+            dimensions=_dimensions(),
+            vehicles=_vehicles(),
+            vehicle_meta={"kafka_topic_read": True, "fetched_at": "2026-12-13T00:00:00Z"},
+        )
+        self.assertEqual(snap["sources"]["vehicles"]["origin"], "kafka_topic")
+        self.assertIs(snap["sources"]["vehicles"]["kafka_topic_read"], True)
 
     def test_vehicle_error_zeros_the_count(self):
         snap = build_snapshot(

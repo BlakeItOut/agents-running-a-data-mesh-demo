@@ -1,5 +1,7 @@
 # Streamhouse Builders Day 2026 submission
 
+**Submit hold (Blake, 1:22 PM PT Dec 13, 2026).** No agent submits this form. This file is package staging. The finish line is a complete, verified, unsubmitted package. The form submit waits for Blake's explicit go via Atlas. Teardown waits until after that submit.
+
 Form values for the Streamhouse Builders Day entry. The field list adds job title, company, and work email to [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md).
 
 Checked on 2026-12-13. Declared files are from `main` `232876096732890f1d2de1887e6d7d9e86b7caba`. Deadline is Sun Dec 13, 2026, 11:59 PM PST.
@@ -114,9 +116,9 @@ UNVERIFIED. `GET https://api.confluent.cloud/connect/v1/environments/env-n9y8kv/
 | --- | --- |
 | Status | verified |
 
-Statement `detroit-transit-enrich-vehicle-positions`. `GET` `spec.statement` returned HTTP 200 at 2026-12-14T01:50:00Z. Phase `COMPLETED`. Compute pool `lfcp-mvx85ox`.
+Statement `detroit-transit-enrich-vehicle-positions`. `GET` `spec.statement` returned HTTP 200 at 2026-12-13T21:22:40Z. Phase `COMPLETED`. `status.traits.sql_kind` is `CREATE_OR_ALTER_MATERIALIZED_TABLE`. `status.end_time` is `2026-12-13T15:32:39.837709235Z`. Compute pool `lfcp-mvx85ox`.
 
-SHA-256 of `spec.statement` is `1f2d5d336ef646edc72004843bb85dfb3747805f1bbc2af996d7a0398b846a9a` (1999 bytes, no trailing newline). Those bytes equal [flink/sql/03_enrich_vehicle_positions.sql](flink/sql/03_enrich_vehicle_positions.sql) after lines that start with optional whitespace and `--` are removed and surrounding whitespace is stripped.
+A second `GET` at 2026-12-14T01:50:00Z returned the same statement bytes. SHA-256 of `spec.statement` is `1f2d5d336ef646edc72004843bb85dfb3747805f1bbc2af996d7a0398b846a9a` (1999 bytes, no trailing newline). The bytes are in [submission/evidence/enrich-statement.live.sql](submission/evidence/enrich-statement.live.sql). They equal [flink/sql/03_enrich_vehicle_positions.sql](flink/sql/03_enrich_vehicle_positions.sql) after lines that start with optional whitespace and `--` are removed.
 
 Paste the fence.
 
@@ -399,10 +401,11 @@ Paste the fence. Leave [flink/sql/02b_create_enriched_vehicle_positions.sql](fli
 
 | | |
 | --- | --- |
-| Status | verified for the 404 and for the export. No console image. |
-| Form link | https://raw.githubusercontent.com/BlakeItOut/agents-running-a-data-mesh-demo/cursor/submission-final-assembly-form-ready-887a/submission/lineage-export.json |
+| Status | export verified. Console image not captured. |
+| Form link until the image exists | https://raw.githubusercontent.com/BlakeItOut/agents-running-a-data-mesh-demo/main/submission/lineage-export.json |
+| Drop-in image | `docs/evidence/lineage/stream-lineage.png` |
 
-Paste that raw URL. It is the declared-state export. The capture checklist, the 404 body, and the console login result are in [submission/LINEAGE.md](submission/LINEAGE.md).
+Paste the export URL until the png is on `main`. Then paste https://raw.githubusercontent.com/BlakeItOut/agents-running-a-data-mesh-demo/main/docs/evidence/lineage/stream-lineage.png. Navigation and the required nodes are in [submission/LINEAGE.md](submission/LINEAGE.md).
 
 `GET https://api.confluent.cloud/catalog/v1/lineage` returned HTTP 404 `route_not_found` on 2026-12-13. `GET https://api.confluent.cloud/catalog/v1/lineage/graph` returned the same 404.
 
@@ -412,9 +415,13 @@ The Schema Registry catalog host returned HTTP 401 to the Flink key and the Kafk
 
 | | |
 | --- | --- |
-| Status | UNVERIFIED |
+| Status | image committed. Paste the raw URL once this commit is on `main`. |
+| UI | [ui/index.html](ui/index.html). Four regions: prompt bar, map, current-state board, opportunity feed. |
+| Desktop | [docs/evidence/ui/app-screenshot-desktop.png](docs/evidence/ui/app-screenshot-desktop.png) |
+| Mobile | [docs/evidence/ui/app-screenshot-mobile.png](docs/evidence/ui/app-screenshot-mobile.png) |
+| Form link | https://raw.githubusercontent.com/BlakeItOut/agents-running-a-data-mesh-demo/main/docs/evidence/ui/app-screenshot-desktop.png |
 
-No `ui/`, `app/`, `frontend/`, or `web/` directory on `main` `2328760`. No png, jpg, jpeg, webp, or gif in the git tree. This session did not find a public image URL.
+The scan page labels its source. The amber line says the pins are the public DDOT GTFS-RT feed, not a consume of Kafka topic `detroit.transit.enriched.vehicle_positions`. The images are from PR #106.
 
 ## Job title
 
@@ -437,16 +444,16 @@ UNVERIFIED. IAM, the organization API, and terraform state returned no email for
 | Lightning Tables | RTCE `GET` artifact at 2026-12-13T14:47:52Z, phase `ACTIVE`. Resource present in terraform state artifact `16678817591`. No `.tf` on `main`. Not re-read after 14:47:52Z. | verified at 14:47:52Z |
 | Connectors, Kafka Connect path | Kafka REST connectors `GET` HTTP 404 at 2026-12-13T15:07Z. Poller and dim publisher files on `main`. Live topic list from the same window. | verified |
 | Connectors, Cloud managed list | `GET /connect/v1/environments/env-n9y8kv/clusters/lkc-81owqp7/connectors` not called | UNVERIFIED |
-| Flink query | `spec.statement` of `detroit-transit-enrich-vehicle-positions` at 2026-12-13T15:07:17Z. SHA-256 `12519e22744667ef20a62a3aa406e4404c6419b7f56b80ed8b44346f56b8547a`. | verified |
+| Flink query | `spec.statement` of `detroit-transit-enrich-vehicle-positions` at 2026-12-13T21:22:40Z. SHA-256 `1f2d5d336ef646edc72004843bb85dfb3747805f1bbc2af996d7a0398b846a9a`. | verified |
 | Schema | Parsed subject `detroit.transit.enriched.vehicle_positions-value` version 1 id 100001 from run 49125138662 at 2026-12-13T15:03:17Z. Raw `schema` string was not stored. | verified parsed document. Raw string not retained. |
 | Stream lineage link | Declared export [submission/lineage-export.json](submission/lineage-export.json). Catalog route `https://api.confluent.cloud/catalog/v1/lineage` HTTP 404. | verified. This is the link to paste. |
-| Stream lineage screenshot | No image in the tree. Console URL is a login page. | UNVERIFIED as a public image |
-| App screenshot | No UI tree and no image file | UNVERIFIED |
+| Stream lineage screenshot | Catalog route still HTTP 404. Drop-in path `docs/evidence/lineage/stream-lineage.png`. Navigation in [submission/LINEAGE.md](submission/LINEAGE.md). | staged. Image not captured. |
+| App screenshot | [docs/evidence/ui/app-screenshot-desktop.png](docs/evidence/ui/app-screenshot-desktop.png) from PR #106 | image committed. Raw `main` URL after this lands. |
 | Job title | No IAM user payload | UNVERIFIED |
 | Company | No IAM or organization payload | UNVERIFIED |
 | Work email | No Confluent account email in any live payload | UNVERIFIED |
-| Business-problem paragraph | Empty on purpose | OWNER TO WRITE |
+| Business-problem paragraph | Blake approved the polished wording with Atlas | verified character-for-character |
 
 ## Business-problem paragraph
 
-OWNER TO WRITE
+The business problem we are solving is the classic one: limited resources, and the need to produce the maximum benefit for the greatest number of individuals by making the right strategic decisions at the city scale — specifically Detroit. The people of Detroit would benefit, and likely the people of Michigan as well. The benefit would be a better quality of life through better utilization of resources
