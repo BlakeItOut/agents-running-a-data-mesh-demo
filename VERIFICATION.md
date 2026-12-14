@@ -218,3 +218,87 @@ Rule applied: acceptance criteria should let an agent converge with at most **on
 ODPS/ODCS PASS · Terraform PASS (`terraform validate`, v1.9.8) · DDOT feeds PASS · Credential inventory SKIP (no live inputs on the verifier VM).
 
 Lifecycle events: `agent.cycle.started` (`verifier-streamhouse-2026-12-13-started`) and `agent.cycle.completed` (`verifier-streamhouse-2026-12-13-completed`), emitted with `tools/ops_events/emit.py` to the file sink (`kafka=skipped-no-kafka-creds`).
+
+## Pre-submission verification sweep — Mon Dec 14 2026, 01:43–01:50 UTC (5:43 PM PT Sun)
+
+Verifier role, `cost_class: operating`. Evidence and verdicts only: no builder code was changed and nothing was merged. Target: `main` at `9e2cfe7`, after the 19:07Z drain, the six automated reverts (#100–#105), and the 21:3xZ re-landings. Live identities: env `env-n9y8kv`, cluster `lkc-81owqp7`, Flink pool `lfcp-mvx85ox`, Schema Registry `lsrc-yoxm98j`. Deadline: 07:59 UTC (11:59 PM PT).
+
+**Method.** All calls were read-only, using the newest `terraform-state` artifact (16697698816, `main`, 21:37:53Z):
+
+- Flink Statements API `GET`
+- Kafka watermarks plus a full consume (throwaway group, no commits)
+- Schema Registry `GET /subjects`, plus versions and Avro decode of enriched and insights rows
+- Stream Catalog `GET /catalog/v1/entity/type/kafka_topic/name/…` with the Schema Registry key
+
+Credential files were deleted after use.
+
+The RTCE (Lightning) API needs the Cloud API key. All three keys in state return 401 on it, so Lightning rests on the latest Actions read-back.
+
+### Per-claim verdicts
+
+| # | Submission claim | Verdict | Live evidence (UTC) |
+| --- | --- | --- | --- |
+| P1 | Streaming Agent exists and runs | **PROVEN** | 01:43:41Z: `detroit-transit-create-live-agent` (CREATE_AGENT) COMPLETED. `detroit-transit-insight-input-copy`, `detroit-transit-live-insights`, `detroit-transit-live-alert-insights` all **RUNNING**. Pool total: 23 statements (3 RUNNING, 19 COMPLETED, 1 FAILED leftover `detroit-transit-tumble-probe`). |
+| P2 | Streaming Agent output is real | **PROVEN** | 162 decoded records on `detroit.transit.insights`, **162/162** `agent_status=SUCCESS`, with model JSON in `response`. |
+| P3 | Streaming Agent output is current | **PARTIAL** | Newest insight was written at 01:18:50Z for window `2026-12-14 01:11`, about 25 min old at read time. The ingest cron actually ran **3 times in ~28 h** (Dec 12 21:16Z, Dec 13 09:12Z, Dec 14 01:12Z). Tumbling windows close only when the next batch advances the watermark. At 01:13Z the agent emitted windows from **`2026-12-13 15:43`**, roughly 9.5 h late. With no manual produce, the newest insight at judging time will be as old as the last poll, possibly hours. |
+| P4 | Insight content is correct | **CONTRADICTED (16 rows)** | All **16** `bunching` rows are still the pre-fix `2026-12-12 21:16` window with `stop_count=0`. They sit on a compacted topic with `retention.ms=-1`. Recent output is clean: the last 40 rows are `headway_gap` 31 and `steady` 9. |
+| P5 | Lightning Table live on the enriched stream | **PROVEN at 21:32:12Z; not re-readable now** | RTCE describe (`lightning-table` [run 49166619346](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/49166619346)): `status.phase: ACTIVE`, topic `detroit.transit.enriched.vehicle_positions`. `confluent_rtce_topic.enriched_vehicle_positions` is in state serial 150. The `lightning_table_topic` output is missing from state outputs (stale outputs, not a missing resource). Fresh proof needs one `workflow_dispatch` of `lightning-table` with the Cloud key before filing. |
+| P6 | Schemas registered for every topic | **PARTIAL** | Schema Registry has 9 subjects, one for each Terraform topic (all version 1; global compatibility BACKWARD). **`detroit.transit.dim.gtfs_route_stop_cell` (506,346 messages) has no subject.** It isn't in Terraform: PR #99 created it with the Kafka admin API, and it now **feeds the live enrichment**. `detroit.civic.open311.requests` is declared in `terraform/topics.tf` (#84) but **does not exist live**. The six `*_typed` / `*_keyed` names are Flink view entries with no partitions (UNKNOWN_TOPIC_OR_PART) and are excluded. |
+| P7 | Enriched schema in the submission | **PROVEN** | Live subject `detroit.transit.enriched.vehicle_positions-value` latest: version 1, id 100001, AVRO. It is JSON-equal to `submission/evidence/enriched-vehicle-positions-value.avsc`. |
+| P8 | Flink enrichment running | **PROVEN in data; statement phase COMPLETED** | `detroit-transit-enrich-vehicle-positions` (CREATE_OR_ALTER_MATERIALIZED_TABLE) is COMPLETED, created **15:32:26Z**. Enriched rows track raw batches: raw and enriched newest are both 01:13:10Z; retained raw 479, enriched 543. |
+| P9 | Submission "Flink query" field matches what runs | **CONTRADICTED on `main`** | Live `spec.statement` is 1999 bytes, SHA-256 `1f2d5d336ef6…`. `SUBMISSION.md` on `main` pastes the 1451-byte `12519e22…` query, which equals `flink/sql/03_enrich_vehicle_positions.sql` on `main`. The live statement is **byte-identical to PR #99's** branch file. #99 is unmerged and CONFLICTING, and it replaced the production statement at 15:32Z (route + position cell join). Open PR #107 already pastes the live text. Either way, the pasted query and `main`'s `flink/sql/` disagree unless #99's SQL lands. `check_submission_paste.sh` passes on `main` because it compares the paste with the repo file, not live state. |
+| P10 | Stops are resolved (STEERING product definition) | **PROVEN live, not on `main`** | Enriched rows with `stop_id`/`stop_name` set, by hour: Dec 13 14h **0/96** → 15h 51/130 → Dec 14 01h **77/94**. This comes only from #99's statement. Insights `stop_count`: 144 rows are 0, 16 rows are ≥ 1. |
+| P11 | Stream lineage | **NOT PROVEN; catalog shows zero edges** | With the Schema Registry key that #99 said was missing (now in state via #92), `GET {sr}/catalog/v1/entity/type/kafka_topic/name/lkc-81owqp7:{topic}` returns **200** for raw, enriched and insights, with governance tags present (e.g. `MeshProduct`, `StreamingAgent`). But `inputToProcesses`, `outputFromProcesses`, `input_for_pipelines`, `output_for_pipelines`, `connectors` are **all 0**. The form link (`submission/lineage-export.json`) is a declared export, not Confluent lineage. No console image exists: `main/docs/evidence/lineage/stream-lineage.png` returns 404. |
+| P12 | Lineage form link resolves | **FRAGILE on `main`** | `SUBMISSION.md` on `main` gives `raw.githubusercontent.com/…/cursor/submission-final-assembly-form-ready-887a/submission/lineage-export.json`. That is #107's head branch, and the repo has `delete_branch_on_merge: true`, so the link 404s once #107 merges. #107 switches it to `main/submission/lineage-export.json` (200 now). |
+| P13 | App screenshot | **NOT ON `main`** | `main/docs/evidence/ui/app-screenshot-desktop.png` returns **404**. The image exists only on #106 (CONFLICTING) and #107. #107's form link points at that `main` path. |
+| P14 | Business-problem paragraph | **HUMAN, staged** | `main` still reads `OWNER TO WRITE`. #107 carries the paragraph that Blake approved (per its body; 405 chars, sha `c1f00712…`). I did not judge authorship; this is a human gate. Job title, company and email are UNVERIFIED (human fields). |
+| P15 | Public repo | **PROVEN** | `gh repo view` → `PUBLIC`. |
+| P16 | Transit Live maturity | **M2 is honest; M3 is not earned** | The manifest claims M2 and `check_odps_odcs.sh` passes it (`PASS maturity evidence … claims M2`). The ODCS carries column `quality` rules. M3 criteria: data flowing ✅ (in batches); DQ rules ✅; feed liveness ❌ (3 polls/28 h; the 19,253–56,166 s gaps are from #99's own measurements); lineage visible ❌ (P11, zero catalog edges). **Contradiction on `main`:** `MATURITY_EVIDENCE.md` (#83, written before #90) still says "**Detroit Transit Live is M0** … no ODPS manifest". The manifest comments still say "MATURITY.md on PR #40 (not on main)", although #40 has landed. |
+| P17 | The #99 gaps as they actually stand | Stop resolution: **done live, not landed**. Lineage: **open** (catalog read now possible, returns 0 edges). SLA: **not landed** | #99 is OPEN, CONFLICTING, reconcile FAILURE, and its body says "Do not merge". The cell topic is outside Terraform and has no schema (P6). The SLA (`latency 120 s`, `freshness 86400 s`) exists only on the #99 branch. The observed max gap of 56,166 s sits inside that freshness bound. |
+| P18 | Declared ↔ actual reconciliation | **BROKEN since ~21:11Z** | `reconcile-confluent` failed on 11 of the last 12 runs (`401 Unauthorized` reading `lsrc-yoxm98j/…-value/latest` and tags during Terraform refresh). #90, #92, #84 and #81 merged with red reconcile, so the check isn't required. Live drift it cannot see: P9/P10 (statement from unmerged #99), P6 (cell topic, missing Open311 topic). |
+
+### Things that would embarrass the submission tonight
+
+1. **Flink query paste ≠ repo SQL (P9).** `main`'s paste is not what runs. #107's paste is what runs, but that SQL exists only on unmerged, conflicting #99. A judge who opens `flink/sql/03_enrich_vehicle_positions.sql` sees a different query from the form.
+2. **Dead links if copied from the wrong place (P12, P13).** `main`'s lineage link dies when #107 merges (branch auto-delete). #107's screenshot link is 404 until #106 or #107 lands on `main`.
+3. **False alerts in the agent product (P4).** 16 permanent `bunching` alerts with `stop_count=0` in `detroit.transit.insights`.
+4. **"Current" output that isn't (P3).** Ingest runs about every 12 h. Without a produce shortly before filing, the newest insight and enriched row will be hours old, and the agent emits windows about 9.5 h late.
+5. **"Schemas for every topic" overclaims (P6).** The 506k-message cell topic has no subject, and the declared Open311 topic doesn't exist.
+6. **Self-contradicting maturity docs (P16).** `MATURITY_EVIDENCE.md` says M0 / no manifest while the manifest says M2.
+7. **Lightning proof is about 4 h old (P5).** It needs one Cloud-key read-back before filing.
+
+Not embarrassing, but worth closing: stale revert PRs #100 and #105 (both CONFLICTING, no auto-merge) still target commits on green `main`. `ops-events-billing.yml` and `ops-events-dataquality.yml` fail at 0 s with no log on every push to `main`.
+
+### Rubric re-run on the current gate (Beck desiderata)
+
+`run_all.sh` now runs 8 checks: ODPS/ODCS, Container, Assertion density, Contract lint, Terraform, DDOT feeds, Credential inventory, and Submission paste. `verify-gate.yml` also runs `unittest discover -s tools/data_quality` (19 tests in CI). Local result: all PASS (Credential inventory SKIP) in **6 s**. Offline (`unshare -rn`): Container, Assertion density, Contract lint, Submission paste and data_quality pass. **ODPS/ODCS, Terraform and DDOT feeds fail.**
+
+| Property | Then (pass 2) | Now | Evidence |
+| --- | --- | --- | --- |
+| Isolated | lacks | **lacks** | The same three network-bound checks fail offline. The five new checks are isolated. |
+| Deterministic | lacks | **lacks — now observed** | #107's gate failed at 01:44:58Z on `DDOT feeds: FAIL … HTTP 000` for all three feeds ([run 49193741921](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/49193741921)). Commit `5b273a1` "Retrigger verify-gate after a DDOT connection failure" then went green with no code change. |
+| Behavioral | lacks | **partly** | New: data-quality CEL rules (19 tests) and contract lint exercise real rules. Still not in the gate: dispatcher (25), ingest (28), ops-events/cycle (12), reverts (4), telemetry (4). No check exercises a Flink statement against live or a fixture. |
+| Predictive | lacks | **partly** | The gate now fails: 16 failures since 15:00Z, versus 0 of 81 before. It caught the drain's six red `main` pushes (ODPS/ODCS FAIL) and opened reverts. It still passed `main` while the live Flink statement, the paste, and the declared topics drifted (P6, P9, P18). `check_submission_paste.sh` compares declared to declared, so it is green against a stale live paste. |
+| Structure-insensitive | partly lacks | **partly lacks** | Observed cost: #95 commit `7fba6fc` "Match the dispatcher backlog test to the current open item", the backlog-wording coupling flagged in pass 2. The new assertion-density sensor counts `assert` statements against a SHA-pinned baseline, so it measures code shape by design: a behavior-preserving refactor can trip it. |
+| Automated | partly | **partly** | Credential inventory is still SKIP in CI. 73 fleet tests still run in no workflow. `reconcile-confluent` runs but is red and not required (P18). |
+| Specific | partly | **partly** | A DDOT failure points at a third-party outage, not the change. |
+| Fast / readable / writable / composable | has | **has** | 6 s locally. One line per check. Adding a check means one script plus two array entries. |
+| Inspiring | lacks | **lacks** | Merges proceed past red reconcile. The submission PR reran the gate to get past an outage. |
+
+**Verdict on the gate now:** it still lacks **isolated** and **deterministic**, and both now have a recorded cost. It is only partly behavioral, predictive, structure-insensitive, automated and specific. It improved: five new isolated checks, a CEL suite, and the ability to fail.
+
+### One-correction standard applied to the gate itself
+
+| Loop | Corrections | Verdict | Spec gap |
+| --- | ---: | --- | --- |
+| Gate on the 19:07Z drain (9 merges in ~60 s) | 6 red `main` pushes → 6 automated reverts → all closed → re-land series #80–#98 | **SPEC DEFECT** | Each PR was green against its own base. Merged back-to-back, `main` failed ODPS/ODCS on intermediate states (runs 49151187508, 49151248805: `1`/`2 ODPS/ODCS check(s) failed`). No merge queue and no "up to date with `main`" requirement, so the spec permits merging stale-base green PRs. |
+| #107 submission package against the gate | 2 (DDOT retrigger `5b273a1`; Flink paste refresh `0abec11`) | **SPEC DEFECT** | The gate blocks on a third-party feed. Paste correctness is defined against the repo file, not the live statement, so the agent had to correct against live by hand. |
+| #95 merge autonomy | 2 (`7fba6fc` backlog-wording test, `750012a` duplicate contract id) | **SPEC DEFECT** | Tests and contract ids keyed to mutable prose and duplicated ids, with no uniqueness rule stated up front. |
+| #99 Transit Live gaps | 2 merges of `main` plus 4 iterations, still CONFLICTING | **SPEC DEFECT (open)** | Its acceptance needs a credential the spec said didn't exist (it now does) and a live statement replacement that no spec forbids before merge. |
+| #94 gate sensors, #88 dispatcher fix, #90, #92 | ≤ 1 | within standard | — |
+
+### Gate for this PR
+
+ODPS/ODCS PASS · Container PASS · Assertion density PASS · Contract lint PASS · Terraform PASS (`terraform validate`, v1.9.8) · DDOT feeds PASS · Credential inventory SKIP (no live inputs) · Submission paste PASS · `tools/data_quality` unittest OK.
+
+Lifecycle events: `agent.cycle.started` (`verifier-presubmission-2026-12-14-started`) and `agent.cycle.completed` (`verifier-presubmission-2026-12-14-completed`), emitted with `tools/ops_events/emit.py` to the file sink.
