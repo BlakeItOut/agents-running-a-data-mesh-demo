@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/schemas/registry/data-products.schema.json",
+  "title": "DataProductRecord",
+  "description": "Registration record for detroit.transit.data_products, the governed product-output topic. The topic had no records at audit time (2026-12-13), and no ODCS port is bound to it on main. This subject is the ODPS identity of a product (id, name, version, status, domain) so the topic is not schemaless. Producers must evolve this subject under BACKWARD compatibility when a real product payload lands. additionalProperties is false.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["product_id", "name", "version", "status", "domain"],
+  "properties": {
+    "product_id": {"type": "string", "description": "ODPS id (UUID) of the data product."},
+    "name": {"type": "string", "description": "ODPS product name."},
+    "version": {"type": "string", "description": "ODPS product version."},
+    "status": {"type": "string", "description": "ODPS status, for example draft."},
+    "domain": {"type": "string", "description": "ODPS domain."},
+    "tenant": {"type": "string"},
+    "output_topic": {"type": "string", "description": "Kafka topic of the product output port."},
+    "contract_id": {"type": "string", "description": "ODCS id bound from the output port contractId."},
+    "description": {"type": "string", "description": "Short purpose from the ODPS description."},
+    "maturity": {"type": "string", "description": "Product maturity label when the ODPS custom property sets one."}
+  }
+}

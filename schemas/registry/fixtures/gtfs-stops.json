@@ -1,0 +1,11 @@
+{
+  "stop_id": "995",
+  "stop_code": "1369",
+  "stop_name": "Gratiot & Warren",
+  "stop_desc": null,
+  "stop_lat": 42.37461,
+  "stop_lon": -83.017286,
+  "location_type": null,
+  "parent_station": null,
+  "wheelchair_boarding": "0"
+}

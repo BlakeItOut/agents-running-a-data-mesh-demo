@@ -1,0 +1,23 @@
+{
+  "source": "seeclickfix.open311",
+  "agency_id": "507",
+  "event_type": "created",
+  "service_request_id": "12345",
+  "service_code": "GRAF",
+  "service_name": "Graffiti",
+  "status": "open",
+  "status_notes": null,
+  "description": "Tag on a signal box",
+  "agency_responsible": null,
+  "address": "123 Woodward Ave",
+  "address_id": null,
+  "zipcode": "48226",
+  "lat": 42.33,
+  "lon": -83.05,
+  "media_url": null,
+  "requested_datetime": "2026-12-12T00:00:00Z",
+  "updated_datetime": null,
+  "expected_datetime": null,
+  "service_notice": null,
+  "ingested_at": "2026-12-12T00:00:00Z"
+}

@@ -1,10 +1,11 @@
-# ODCS v3.2.0. Contract id matches the PR #34 enriched output.
+# ODCS v3.2.0. Live enrich contract. The PR #34 draft id stays on
+# data-products/examples/vehicle-positions-enriched.odcs.yaml.
 # Columns are the enrich statement, not the PR #34 geohash / occupancy / event_id set.
 
 apiVersion: v3.2.0
 kind: DataContract
 
-id: 3a9f1c22-8d4e-4b7a-9c01-5e6f7a8b9c0d
+id: 9ca29ac0-1b04-4bf8-9c3a-5216319de3d7
 name: Detroit Transit Enriched Vehicle Positions
 version: 0.1.0
 status: draft

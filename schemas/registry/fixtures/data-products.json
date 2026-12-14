@@ -1,0 +1,12 @@
+{
+  "product_id": "3a9f1c22-8d4e-4b7a-9c01-5e6f7a8b9c0d",
+  "name": "Detroit Transit Vehicle Positions",
+  "version": "0.1.0",
+  "status": "draft",
+  "domain": "transportation",
+  "tenant": "detroit-mobility",
+  "output_topic": "detroit.transit.enriched.vehicle_positions",
+  "contract_id": "3a9f1c22-8d4e-4b7a-9c01-5e6f7a8b9c0d",
+  "description": "Enriched DDOT vehicle positions. ODPS example on PR #34; live topic is the Flink output, not the draft placeholder name.",
+  "maturity": "M2"
+}

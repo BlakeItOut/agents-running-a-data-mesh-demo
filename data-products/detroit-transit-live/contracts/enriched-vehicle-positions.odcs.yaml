@@ -1,0 +1,320 @@
+# ODCS v3.2.0 — enriched DDOT vehicle positions
+# Output port enriched-vehicle-positions.
+# Physical Avro is Schema Registry schema id 100001. Not copied here.
+
+apiVersion: v3.2.0
+kind: DataContract
+
+id: 47b3feab-1848-5320-8939-71ab000b53da
+name: Enriched vehicle positions
+version: 0.1.0
+status: draft
+domain: transportation
+dataProduct: Detroit Transit Live
+tenant: streamhouse-builders-day
+
+description:
+  purpose: >
+    Contract for detroit.transit.enriched.vehicle_positions, the Flink
+    materialized table that joins raw DDOT positions to static GTFS
+    routes and stops.
+  limitations: >
+    Wire format observed 2026-12-13T14:27:41Z is Confluent Schema Registry
+    framed Avro, schema id 100001, on 50/50 samples (Actions run
+    49121511725). flink/sql/02b declares json-registry. That DDL does not
+    describe the topic. Kafka message keys were null on 50/50 samples.
+    The value field key is populated. stop_id, stop_name, stop_lat,
+    stop_lon, and current_status were null on 50/50 samples. Statement
+    detroit-transit-enrich-vehicle-positions on pool lfcp-mvx85ox was
+    phase COMPLETED at 2026-12-13T14:36:00Z. GET /subjects returned
+    HTTP 401, so the subject string is the TopicNameStrategy default
+    and is not confirmed. No SLA.
+  usage: >
+    Consume topic detroit.transit.enriched.vehicle_positions on cluster
+    lkc-81owqp7. Decode Avro with schema id 100001 from
+    https://psrc-4m2v5xk.us-east-1.aws.confluent.cloud. Logical columns
+    below match flink/sql/03_enrich_vehicle_positions.sql, which decoded
+    those 50 samples. Do not expect a non-null Kafka key or a stop join.
+
+tags:
+  - transit
+  - avro
+  - flink
+
+servers:
+  - server: lkc-81owqp7
+    type: kafka
+    environment: env-n9y8kv
+    host: lkc-81owqp7.us-east-1.aws.public.confluent.cloud:9092
+    format: avro
+    description: >
+      Bootstrap for cluster lkc-81owqp7. DNS resolved and TCP 9092
+      connected on 2026-12-13. A produce against this host is recorded
+      in DATA_VERIFICATION.md.
+    customProperties:
+      - property: clusterId
+        value: lkc-81owqp7
+      - property: topic
+        value: detroit.transit.enriched.vehicle_positions
+      - property: flinkComputePoolId
+        value: lfcp-mvx85ox
+      - property: flinkStatement
+        value: detroit-transit-enrich-vehicle-positions
+      - property: schemaRegistryClusterId
+        value: lsrc-yoxm98j
+      - property: schemaRegistryEndpoint
+        value: https://psrc-4m2v5xk.us-east-1.aws.confluent.cloud
+      - property: schemaRegistrySchemaId
+        value: "100001"
+      - property: schemaRegistrySubject
+        value: detroit.transit.enriched.vehicle_positions-value
+      - property: schemaRegistrySubjectStatus
+        value: conventional-name-unconfirmed
+        description: >
+          TopicNameStrategy subject. Listing was HTTP 401 at
+          2026-12-13T14:27:41Z. Schema id 100001 was on the wire.
+
+schema:
+  - name: EnrichedVehiclePosition
+    physicalName: detroit.transit.enriched.vehicle_positions
+    logicalType: object
+    physicalType: topic
+    businessName: Enriched DDOT vehicle position
+    description: >
+      One enriched position. Column order matches the materialized table.
+      The Avro schema document stays in Schema Registry id 100001.
+    dataGranularityDescription: One vehicle position after the GTFS route and stop joins
+    properties:
+      - name: key
+        businessName: Logical vehicle key
+        logicalType: string
+        physicalType: bytes
+        required: true
+        description: >
+          Value field. CAST of vehicle_id in the Flink SQL. Not the Kafka
+          message key. Kafka keys were null on 50/50 samples.
+        classification: public
+      - name: vehicle_id
+        businessName: Vehicle identifier
+        logicalType: string
+        physicalType: string
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        description: DDOT vehicle id. Present on 50/50 samples.
+        criticalDataElement: true
+        classification: public
+        quality:
+          - type: library
+            metric: nullValues
+            mustBe: 0
+            dimension: completeness
+            severity: error
+            businessImpact: operational
+            description: vehicle_id is the consumer key
+      - name: trip_id
+        logicalType: string
+        physicalType: string
+        required: false
+        description: Null when the vehicle is not on a trip (23/50 samples).
+        classification: public
+      - name: route_id
+        logicalType: string
+        physicalType: string
+        required: false
+        description: GTFS route_id from the raw feed. Null on the same rows as trip_id.
+        classification: public
+      - name: route_short_name
+        logicalType: string
+        physicalType: string
+        required: false
+        description: From dim.gtfs_routes when route_id matches.
+        classification: public
+      - name: route_long_name
+        logicalType: string
+        physicalType: string
+        required: false
+        description: >
+          Populated for every sampled row that had a route_id (27/27).
+        classification: public
+      - name: route_color
+        logicalType: string
+        physicalType: string
+        required: false
+        classification: public
+      - name: stop_id
+        logicalType: string
+        physicalType: string
+        required: false
+        description: >
+          Raw GTFS-RT stop_id when the feed sends one. DDOT vehicle
+          positions did not (0/30 Kafka samples, 0/102 live feed
+          entities at 2026-12-13T15:07:51Z). Otherwise the stop on
+          route_id nearest the 0.001-degree cell center in
+          detroit.transit.dim.gtfs_route_stop_cell. A 12-vehicle
+          replay at 2026-12-13T15:43:49Z returned stop_id on 12/12
+          enriched records.
+        classification: public
+        quality:
+          - type: text
+            dimension: accuracy
+            severity: warning
+            businessImpact: operational
+            description: >
+              Cell lookup agreed with the exact nearest stop on the
+              route for 78 of 97 live vehicles (19 adjacent-cell
+              disagreements, 0 misses). Vehicles with no route_id
+              stay null.
+      - name: stop_name
+        logicalType: string
+        physicalType: string
+        required: false
+        description: >
+          Stop name for stop_id, from the cell record or the stops
+          dimension. Non-null on the same 12/12 replay.
+        classification: public
+      - name: stop_lat
+        logicalType: number
+        physicalType: double
+        required: false
+        classification: public
+      - name: stop_lon
+        logicalType: number
+        physicalType: double
+        required: false
+        classification: public
+      - name: latitude
+        logicalType: number
+        physicalType: double
+        required: true
+        description: WGS84 latitude from the vehicle position.
+        criticalDataElement: true
+        classification: public
+        quality:
+          - type: library
+            metric: nullValues
+            mustBe: 0
+            dimension: completeness
+            severity: error
+            businessImpact: operational
+            description: A position without latitude is not a vehicle fix
+      - name: longitude
+        logicalType: number
+        physicalType: double
+        required: true
+        criticalDataElement: true
+        classification: public
+        quality:
+          - type: library
+            metric: nullValues
+            mustBe: 0
+            dimension: completeness
+            severity: error
+            businessImpact: operational
+            description: A position without longitude is not a vehicle fix
+      - name: bearing
+        logicalType: number
+        physicalType: double
+        required: false
+        classification: public
+      - name: speed
+        logicalType: number
+        physicalType: double
+        required: false
+        description: GTFS-RT speed, meters per second.
+        classification: public
+      - name: current_status
+        logicalType: string
+        physicalType: string
+        required: false
+        description: Null on 50/50 samples.
+        classification: public
+      - name: agency_id
+        logicalType: string
+        physicalType: string
+        required: true
+        description: Constant DDOT on the poller records.
+        classification: public
+      - name: entity_id
+        logicalType: string
+        physicalType: string
+        required: true
+        description: GTFS-RT FeedEntity id.
+        classification: public
+      - name: feed_timestamp
+        logicalType: integer
+        physicalType: long
+        required: true
+        description: GTFS-RT header timestamp, unix seconds.
+        classification: public
+      - name: ingest_ts
+        logicalType: string
+        physicalType: string
+        required: true
+        description: Poller ingest time, ISO-8601 UTC.
+        classification: public
+      - name: event_ts
+        logicalType: timestamp
+        physicalType: long
+        required: false
+        description: >
+          Avro timestamp-millis. COALESCE of the vehicle timestamp and
+          feed_timestamp in the Flink SQL.
+        classification: public
+      - name: enriched_ts
+        logicalType: timestamp
+        physicalType: long
+        required: false
+        description: >
+          Avro timestamp-millis. Set from feed_timestamp, not from
+          CURRENT_TIMESTAMP.
+        classification: public
+
+slaProperties:
+  - property: latency
+    value: 120
+    unit: s
+    element: event_ts
+    driver: operational
+    description: >
+      Seconds from a raw vehicle record landing to the enriched
+      record. The 12-vehicle replay at 2026-12-13T15:43:49Z was
+      visible on the enriched topic within 16 seconds. Target 120.
+  - property: freshness
+    value: 86400
+    unit: s
+    element: ingest_ts
+    driver: operational
+    description: >
+      Age of the newest raw burst the retained topic must stay
+      inside. Observed ingest bursts 2026-12-12T05:40:57Z,
+      2026-12-12T21:17:09Z, 2026-12-13T09:13:16Z,
+      2026-12-13T14:34:23Z. Gaps were 56166, 42979, and 19253
+      seconds. The poller cron is every 30 minutes. The retained
+      history does not meet that cadence. 86400 seconds covers the
+      longest observed gap.
+  - property: generalAvailability
+    value: "2026-12-13T15:43:49Z"
+    driver: operational
+    description: >
+      12 of 12 replayed vehicles that had route_id and a position
+      produced an enriched record with stop_id, stop_name, and
+      route_short_name after the cell topic changelog had been read.
+
+team:
+  name: Detroit Transit Live
+  description: Owns the DDOT live vehicle product on cluster lkc-81owqp7
+  members:
+    - username: BlakeItOut
+      name: Blake
+      role: owner
+      dateIn: "2026-12-13"
+
+support:
+  - channel: GitHub Issues
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/issues
+    description: Contract questions
+    tool: ticket
+    scope: issues
+
+contractCreatedTs: "2026-12-13T14:43:21Z"

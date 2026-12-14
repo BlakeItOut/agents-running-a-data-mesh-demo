@@ -39,6 +39,11 @@ on:
         required: false
         type: boolean
         default: true
+      probe_lineage:
+        description: "Read Stream Catalog lineage only. Skips deploy."
+        required: false
+        type: boolean
+        default: false
   # Auto-run when enrichment SQL / Flink deploy path lands on main (first deploy after merge).
   push:
     branches: [main]
@@ -73,6 +78,7 @@ env:
 jobs:
   flink:
     name: flink-${{ github.event.inputs.mode || 'deploy' }}
+    if: github.event_name == 'push' || github.event.inputs.probe_lineage != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -359,3 +365,82 @@ jobs:
           set -euo pipefail
           rm -f /tmp/kafka-creds.env /tmp/flink-creds.env /tmp/tf-state-restore/terraform.tfstate
           rm -rf /tmp/tf-state-restore
+
+  lineage:
+    name: stream-catalog-lineage
+    if: github.event.inputs.probe_lineage == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CONFLUENT_CLOUD_API_KEY: ${{ secrets.CONFLUENT_CLOUD_API_KEY }}
+      CONFLUENT_CLOUD_API_SECRET: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Require Cloud API secrets
+        run: |
+          set -euo pipefail
+          if [[ -z "${CONFLUENT_CLOUD_API_KEY:-}" || -z "${CONFLUENT_CLOUD_API_SECRET:-}" ]]; then
+            echo "::error::Missing CONFLUENT_CLOUD_API_KEY and/or CONFLUENT_CLOUD_API_SECRET."
+            exit 1
+          fi
+          echo "Cloud API credentials are present (values not logged)."
+
+      - name: Restore terraform-state artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tf-state-restore
+          ARTIFACT_ID="$(
+            gh api \
+              -H "Accept: application/vnd.github+json" \
+              "/repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${STATE_ARTIFACT}&per_page=20" \
+              --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | reverse | .[0].id // empty'
+          )"
+          if [[ -z "${ARTIFACT_ID}" ]]; then
+            echo "::error::No '${STATE_ARTIFACT}' artifact found."
+            exit 1
+          fi
+          gh api \
+            -H "Accept: application/vnd.github+json" \
+            "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}/zip" \
+            > /tmp/tf-state-restore/state.zip
+          unzip -qo /tmp/tf-state-restore/state.zip -d /tmp/tf-state-restore/out
+          find /tmp/tf-state-restore/out -type f -name 'terraform.tfstate' -exec cp -f {} /tmp/tf-state-restore/terraform.tfstate \;
+          chmod 600 /tmp/tf-state-restore/terraform.tfstate
+
+      - name: Load Kafka and Flink keys for the negative probes
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/load_kafka_env_from_tfstate.py \
+            --state /tmp/tf-state-restore/terraform.tfstate \
+            --out /tmp/tf-state-restore/kafka.env
+          python3 scripts/ci/load_flink_env_from_tfstate.py \
+            --state /tmp/tf-state-restore/terraform.tfstate \
+            --out /tmp/tf-state-restore/flink.env
+          chmod 600 /tmp/tf-state-restore/kafka.env /tmp/tf-state-restore/flink.env
+
+      - name: Probe Stream Catalog
+        run: |
+          set -euo pipefail
+          set -a
+          # shellcheck disable=SC1091
+          source /tmp/tf-state-restore/kafka.env
+          # shellcheck disable=SC1091
+          source /tmp/tf-state-restore/flink.env
+          set +a
+          python3 scripts/ci/stream_catalog_lineage.py \
+            --out data-products/detroit-transit-live/evidence/stream-catalog-lineage.json
+
+      - name: Upload lineage evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: stream-catalog-lineage
+          path: data-products/detroit-transit-live/evidence/stream-catalog-lineage.json
+          retention-days: 14
+
+      - name: Scrub credential files
+        if: always()
+        run: rm -rf /tmp/tf-state-restore

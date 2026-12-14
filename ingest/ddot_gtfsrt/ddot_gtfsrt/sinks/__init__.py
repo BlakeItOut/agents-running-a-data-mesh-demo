@@ -10,6 +10,8 @@ from .stdout import StdoutSink
 
 
 def build_sink(config: PollerConfig) -> RecordSink:
+    assert config is not None, "PollerConfig is required"
+    assert isinstance(config.sink, str), "sink name must be a string"
     if config.sink == "stdout":
         return StdoutSink()
     if config.sink == "file":

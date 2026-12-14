@@ -1,0 +1,240 @@
+# Detroit Transit Live — ODPS v1.1.0
+# Spec: https://bitol-io.github.io/open-data-product-standard/v1.1.0/
+# PR #34 (standards templates) is not merged. This manifest validates
+# against the official schema pinned in tools/verify/check_odps_odcs.py.
+# Maturity ladder: MATURITY.md on PR #40 (not on main). Claim is M2.
+
+apiVersion: v1.1.0
+kind: DataProduct
+
+id: 00c47dc2-b84e-5d3c-b978-f40639f356fe
+name: Detroit Transit Live
+version: 0.1.0
+status: draft
+domain: transportation
+tenant: streamhouse-builders-day
+type: aggregate
+
+synonyms:
+  - synonym: detroit-transit-live
+    source: product-id
+  - synonym: DDOT live vehicles
+    description: GTFS-Realtime spine enriched with static GTFS on Confluent Cloud
+
+description:
+  purpose: >
+    Serve Detroit Department of Transportation live vehicle positions,
+    the Flink enrichment of those positions with static GTFS routes and
+    stops, and DDOT service alerts, on cluster lkc-81owqp7.
+  limitations: >
+    Maturity stays M2. An independent catalog read on 2026-12-14
+    (PR #108) got HTTP 200 for the raw, enriched, and insights topics,
+    and inputToProcesses, outputFromProcesses, and the pipeline edge
+    lists were empty. Empty edges do not meet M3. The earlier HTTP 404
+    was the catalog path on the Kafka and Flink hosts. Raw vehicle
+    records still carry no stop_id. The enrichment resolves a stop
+    from detroit.transit.dim.gtfs_route_stop_cell. A 12-vehicle replay
+    at 2026-12-13T15:43:49Z returned stop_id on 12/12 enriched records.
+    The enriched ODCS declares latency 120 seconds and freshness
+    86400 seconds. That declaration is not an M4 claim. Schools,
+    portal bus stops, and parcels are ArcGIS inputs and are not joined.
+  usage: >
+    Read output port enriched-vehicle-positions for the governed stream.
+    Read raw-vehicle-positions for the poller JSON. Read service-alerts
+    for DDOT alerts. Physical Avro for the enriched topic is Schema
+    Registry schema id 100001. This manifest does not copy that Avro
+    document. Streaming Agent output detroit.transit.insights is a
+    downstream consumer (PR #87), not a port of this product.
+
+tags:
+  - transit
+  - ddot
+  - gtfs-rt
+  - detroit
+  - streaming
+
+customProperties:
+  - property: maturity
+    value: M2
+    description: >
+      Contracted per MATURITY.md. Not M3. Catalog entity reads return
+      HTTP 200 and the process edge lists are empty (PR #108,
+      2026-12-14). Stop resolution and the enriched SLA are evidenced
+      separately.
+  - property: maturityEvidence
+    value: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/40
+    description: Ladder definition. Landed on main as MATURITY.md.
+  - property: confluentEnvironmentId
+    value: env-n9y8kv
+  - property: kafkaClusterId
+    value: lkc-81owqp7
+  - property: flinkComputePoolId
+    value: lfcp-mvx85ox
+  - property: schemaRegistryClusterId
+    value: lsrc-yoxm98j
+  - property: schemaRegistryEndpoint
+    value: https://psrc-4m2v5xk.us-east-1.aws.confluent.cloud
+
+context:
+  instructions: >
+    Bind ports to the contracts in contracts/. Do not copy Schema
+    Registry Avro into this file. When a subject is confirmed, keep the
+    subject name on the ODCS server and leave the Avro in the registry.
+    Do not raise maturity above M2 until Stream Catalog
+    relationshipAttributes show a non-empty raw-to-enriched edge.
+    Stop resolution evidence is evidence/stop-resolution-2026-12-13.json.
+  verifiedStatements:
+    - id: where-it-runs
+      question: "Which Confluent resources does this product use?"
+      answer: >
+        Environment env-n9y8kv, Kafka cluster lkc-81owqp7, bootstrap
+        lkc-81owqp7.us-east-1.aws.public.confluent.cloud:9092, Flink
+        pool lfcp-mvx85ox, Schema Registry lsrc-yoxm98j at
+        https://psrc-4m2v5xk.us-east-1.aws.confluent.cloud.
+    - id: why-m2
+      question: "Why is maturity M2?"
+      answer: >
+        The manifest and output contracts validate, and each output
+        contract has a schema and an owner. M3 also needs lineage
+        visible in Confluent Cloud. The 2026-12-14 catalog entity
+        read returned HTTP 200 and empty process edges (PR #108).
+        See evidence/lineage-diagnosis.md.
+  constraints:
+    - id: no-placeholder-endpoints
+      constraint: >
+        Ports name the live DDOT, Kafka, Flink, Schema Registry, and
+        ArcGIS endpoints. Do not substitute example hosts.
+    - id: no-inline-avro
+      constraint: >
+        Where a Schema Registry schema id was observed, the contract
+        references that id. It does not paste the Avro schema.
+    - id: schools-not-joined
+      constraint: >
+        The schools layer is an input port only. flink/sql/03_enrich_vehicle_positions.sql
+        joins GTFS routes and stops, not schools.
+
+inputPorts:
+  - name: ddot-gtfsrt
+    version: 0.1.0
+    contractId: 4d97ba31-11b3-5b04-a12a-07b0ad80ba08
+    customProperties:
+      - property: vehiclesUrl
+        value: https://www.myddotbus.com/gtfsrt/vehicles
+      - property: tripsUrl
+        value: https://www.myddotbus.com/gtfsrt/trips
+      - property: alertsUrl
+        value: https://www.myddotbus.com/gtfsrt/alerts
+  - name: gtfs-dimensions
+    version: 0.1.0
+    contractId: b1a34601-d23e-5313-bbe8-ded535d071e4
+    customProperties:
+      - property: routesTopic
+        value: detroit.transit.dim.gtfs_routes
+      - property: stopsTopic
+        value: detroit.transit.dim.gtfs_stops
+  - name: portal-dimensions
+    version: 0.1.0
+    contractId: ec59492c-e183-5e10-bc8b-008291fad7ae
+    customProperties:
+      - property: delivery
+        value: arcgis-snapshot-not-kafka
+
+outputPorts:
+  - name: raw-vehicle-positions
+    description: >
+      JSON vehicle positions from the DDOT poller on
+      detroit.transit.raw.vehicle_positions.
+    type: eventStream
+    version: 0.1.0
+    contractId: 613c256d-f59e-554e-8904-8832dc40fed2
+    customProperties:
+      - property: kafkaTopic
+        value: detroit.transit.raw.vehicle_positions
+      - property: valueFormat
+        value: json
+  - name: enriched-vehicle-positions
+    description: >
+      Flink materialized table detroit.transit.enriched.vehicle_positions
+      on pool lfcp-mvx85ox. Statement
+      detroit-transit-enrich-vehicle-positions.
+    type: eventStream
+    version: 0.1.0
+    contractId: 47b3feab-1848-5320-8939-71ab000b53da
+    customProperties:
+      - property: kafkaTopic
+        value: detroit.transit.enriched.vehicle_positions
+      - property: flinkComputePoolId
+        value: lfcp-mvx85ox
+      - property: flinkStatement
+        value: detroit-transit-enrich-vehicle-positions
+      - property: schemaRegistrySchemaId
+        value: "100001"
+  - name: service-alerts
+    description: >
+      JSON DDOT service alerts on detroit.transit.service_alerts.
+      The topic had 0 records at 14:27Z and 2 after the 14:34Z produce
+      in PR #87.
+    type: eventStream
+    version: 0.1.0
+    contractId: 7635755f-73b1-56d9-b89c-5ddd5a7293f8
+    customProperties:
+      - property: kafkaTopic
+        value: detroit.transit.service_alerts
+      - property: valueFormat
+        value: json
+
+managementPorts:
+  - name: detroit-transit-live-source
+    content: discoverability
+    type: rest
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/tree/main/data-products/detroit-transit-live
+    description: Canonical ODPS and ODCS files for this product
+  - name: stream-lineage
+    content: observability
+    type: rest
+    url: https://confluent.cloud/environments/env-n9y8kv/clusters/lkc-81owqp7/stream-lineage
+    description: >
+      Confluent Stream Lineage page for cluster lkc-81owqp7. Auth-walled.
+      Stream Catalog HTTP 404 is recorded in flink/agents/lineage.json.
+  - name: enrich-statement
+    content: observability
+    type: rest
+    url: https://confluent.cloud/environments/env-n9y8kv/flink/statements/detroit-transit-enrich-vehicle-positions?computePoolId=lfcp-mvx85ox
+    description: >
+      Flink statement detroit-transit-enrich-vehicle-positions on pool
+      lfcp-mvx85ox. Phase COMPLETED at the 2026-12-13T14:36:00Z capture.
+
+team:
+  name: Detroit Transit Live
+  description: Owns the DDOT live vehicle product on cluster lkc-81owqp7
+  members:
+    - username: BlakeItOut
+      name: Blake
+      role: owner
+      dateIn: "2026-12-13"
+
+support:
+  - channel: GitHub Issues
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/issues
+    description: Product questions and maturity promotions
+    tool: ticket
+    scope: issues
+
+authoritativeDefinitions:
+  - type: businessDefinition
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/blob/main/STEERING.md
+    description: Detroit Transit Live is the first product in STEERING.md
+  - type: businessDefinition
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/blob/main/DATA_SOURCES.md
+    description: DDOT GTFS-RT and portal dimension endpoints
+  - type: transformationImplementation
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/blob/main/flink/sql/03_enrich_vehicle_positions.sql
+    description: Live enrichment SQL (materialized table columns)
+  - type: implementation
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/blob/main/ingest/ddot_gtfsrt/README.md
+    description: DDOT poller feed-to-topic map
+  - type: canonicalUrl
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/40
+    description: MATURITY.md ladder (open PR, not on main)
+
+productCreatedTs: "2026-12-13T14:43:21Z"

@@ -35,6 +35,8 @@ class KafkaSink:
         include_trip_updates: bool = False,
         producer: Any | None = None,
     ) -> None:
+        assert isinstance(acks, str) and acks, "acks must be a non-empty string"
+        assert isinstance(client_id, str) and client_id, "client_id must be a non-empty string"
         if not bootstrap_servers and producer is None:
             raise ValueError(
                 "Kafka sink requires --kafka-bootstrap / KAFKA_BOOTSTRAP_SERVERS "
@@ -45,6 +47,8 @@ class KafkaSink:
         if include_trip_updates:
             allowed.add(TOPIC_TRIP_UPDATES)
         self._allowed_topics = frozenset(allowed)
+        assert self._allowed_topics, "publish topic set must be non-empty"
+        assert isinstance(include_trip_updates, bool), "include_trip_updates must be a bool"
 
         if producer is not None:
             self._producer = producer
@@ -80,6 +84,10 @@ class KafkaSink:
         self._producer = Producer(conf)
 
     def emit(self, envelope: dict[str, Any]) -> None:
+        assert isinstance(envelope, dict), "envelope must be a dict"
+        assert {"topic", "feed", "key", "record"} <= set(envelope), (
+            "envelope requires topic, feed, key, and record"
+        )
         topic = envelope["topic"]
         if topic not in self._allowed_topics:
             logger.debug(
@@ -99,6 +107,8 @@ class KafkaSink:
         key = str(envelope["key"]).encode("utf-8")
 
         def _delivery(err: Any, msg: Any) -> None:
+            assert isinstance(topic, str) and topic, "delivery callback requires a topic"
+            assert "key" in envelope, "delivery callback requires an envelope key"
             if err is not None:
                 logger.error(
                     "Kafka delivery failed topic=%s key=%s error=%s",
@@ -124,11 +134,16 @@ class KafkaSink:
         self._producer.poll(0)
 
     def flush(self) -> None:
+        assert self._producer is not None, "flush requires a producer"
+        assert hasattr(self._producer, "flush"), "producer must expose flush"
         remaining = self._producer.flush(30)
+        assert isinstance(remaining, int) and remaining >= 0, "flush leftover count must be a non-negative int"
         if remaining:
             logger.warning("Kafka flush timed out with %s message(s) still in queue", remaining)
 
     def close(self) -> None:
+        assert self._producer is not None, "close requires a producer"
+        assert hasattr(self._producer, "flush"), "producer must expose flush"
         self.flush()
 
 

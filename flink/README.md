@@ -11,7 +11,9 @@ Versioned Flink SQL for Confluent Cloud (`detroit-transit-mesh` /
 | `sql/01a_*.sql` / `01b_*.sql` | One-statement dim DDL (Terraform) |
 | `sql/02_create_stream_tables.sql` | Bundle: raw / enriched / alerts DDL |
 | `sql/02a_*.sql` … `02c_*.sql` | One-statement stream DDL (Terraform) |
-| `sql/03_enrich_vehicle_positions.sql` | **Primary** continuous enrichment `INSERT` |
+| `sql/01e0_drop_route_stop_cell_view.sql` | Drop the cell view before recreating it |
+| `sql/01e_dim_gtfs_route_stop_cell_view.sql` | Typed view over the route-stop cell topic |
+| `sql/03_enrich_vehicle_positions.sql` | **Primary** continuous enrichment |
 | `sql/04_service_alerts.sql` | Docs: alerts path is the DDOT poller, not Flink |
 
 ## Deploy path (Actions)

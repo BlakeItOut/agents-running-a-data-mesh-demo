@@ -31,6 +31,8 @@ ORDER = (
     "01b_create_dim_gtfs_stops.sql",
     "01c_dim_gtfs_routes_view.sql",           # typed VIEW over inferred dim topic
     "01d_dim_gtfs_stops_view.sql",
+    "01e0_drop_route_stop_cell_view.sql",
+    "01e_dim_gtfs_route_stop_cell_view.sql",  # route|cell → nearest stop
     "02a_create_raw_vehicle_positions.sql",  # typed VIEW over inferred raw topic
     "03_enrich_vehicle_positions.sql",       # CREATE OR ALTER MATERIALIZED TABLE
 )
