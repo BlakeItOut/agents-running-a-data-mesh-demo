@@ -2,7 +2,7 @@
 # Spec: https://bitol-io.github.io/open-data-product-standard/v1.1.0/
 # PR #34 (standards templates) is not merged. This manifest validates
 # against the official schema pinned in tools/verify/check_odps_odcs.py.
-# Maturity ladder: MATURITY.md on PR #40 (not on main). Claim is M2.
+# Maturity ladder: MATURITY.md. Claim is M2.
 
 apiVersion: v1.1.0
 kind: DataProduct
@@ -27,21 +27,24 @@ description:
     the Flink enrichment of those positions with static GTFS routes and
     stops, and DDOT service alerts, on cluster lkc-81owqp7.
   limitations: >
-    Maturity is M2 (contracted), not M3. MATURITY.md (PR #40) requires
-    flowing data, data-quality rules, green feed liveness, and lineage
-    visible in Confluent Cloud before M3. Feeds answered HTTP 200
-    protobuf on 2026-12-13. PR #87 produced vehicles=96 and alerts=2 at
-    2026-12-13T14:34:23Z and enriched retention moved 223 to 319. Stream
-    Catalog lineage returned HTTP 404 for the Flink and Kafka API keys
-    (flink/agents/lineage.json). Schema Registry GET /subjects returned
-    HTTP 401 at Actions run 49121511725, so subject names are not
-    confirmed. The enrichment statement phase is COMPLETED, not RUNNING.
-    Sampled enriched Kafka keys were null (50/50) and stop fields were
-    null (50/50) because raw payloads carried no stop_id. Schools,
-    portal bus stops, and parcels are ArcGIS inputs. They are not Kafka
-    topics and the Flink statement does not join them. PR #34's draft
-    topic transportation.detroit.vehicle_positions.enriched does not
-    exist. No SLA is declared.
+    Maturity stays M2. M3 needs lineage edges visible in Confluent
+    Cloud. On 2026-12-14 the Schema Registry key in terraform state
+    read the catalog entity for the raw and enriched topics (HTTP 200).
+    inputToProcesses and outputFromProcesses were both empty.
+    /catalog/v1/lineage on that host returned HTTP 404. The earlier
+    HTTP 404 in flink/agents/lineage.json is the catalog path on the
+    Kafka and Flink hosts. env-n9y8kv and main.tf are ADVANCED.
+    Feeds answered HTTP 200 protobuf on 2026-12-13. PR #87 produced
+    vehicles=96 and alerts=2 at 2026-12-13T14:34:23Z. Raw records
+    carry no stop_id. The enrichment resolves a stop from
+    detroit.transit.dim.gtfs_route_stop_cell. At 2026-12-14T01:50Z,
+    39 of 39 enriched records with route_id had stop_id. The cell
+    topic is not in terraform/topics.tf. The enriched ODCS declares
+    latency 120 seconds and freshness 86400 seconds. That declaration
+    is not an M4 claim. Schools, portal bus stops, and parcels are
+    ArcGIS inputs and are not joined. Statement
+    detroit-transit-enrich-vehicle-positions is phase COMPLETED and
+    its SQL contains the cell join.
   usage: >
     Read output port enriched-vehicle-positions for the governed stream.
     Read raw-vehicle-positions for the poller JSON. Read service-alerts
@@ -61,11 +64,13 @@ customProperties:
   - property: maturity
     value: M2
     description: >
-      Contracted per MATURITY.md on PR #40. Not M3. Lineage is not
-      visible in Stream Catalog (HTTP 404, flink/agents/lineage.json).
+      Contracted per MATURITY.md. Not M3. The catalog entity read
+      succeeds and the process edges are empty. Stop resolution and
+      the enriched SLA are evidenced separately and do not promote
+      this product.
   - property: maturityEvidence
-    value: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/40
-    description: Ladder definition. Not merged to main.
+    value: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/blob/main/MATURITY.md
+    description: Ladder definition on main. This product stays at M2.
   - property: confluentEnvironmentId
     value: env-n9y8kv
   - property: kafkaClusterId
@@ -82,9 +87,11 @@ context:
     Bind ports to the contracts in contracts/. Do not copy Schema
     Registry Avro into this file. When a subject is confirmed, keep the
     subject name on the ODCS server and leave the Avro in the registry.
-    Do not raise maturity above M2 until Stream Catalog or a console
-    lineage capture shows raw to enriched, and until stop enrichment
-    or its removal is explicit.
+    Do not raise maturity above M2 until relationshipAttributes on the
+    enriched topic show a raw-to-enriched edge, or a signed-in console
+    capture of stream-lineage shows that edge. Stop resolution evidence
+    is evidence/stop-resolution-2026-12-14.json. An empty edge list is
+    not that edge.
   verifiedStatements:
     - id: where-it-runs
       question: "Which Confluent resources does this product use?"
@@ -98,10 +105,9 @@ context:
       answer: >
         The manifest and output contracts validate, and each output
         contract has a schema and an owner. M3 also needs lineage
-        visible in Confluent Cloud. Stream Catalog returned HTTP 404
-        (flink/agents/lineage.json, captured 2026-12-13T14:36:00Z).
-        Schema Registry subject listing returned HTTP 401 (Actions run
-        49121511725).
+        visible in Confluent Cloud. The Schema Registry key reads the
+        topic entity (HTTP 200) and both process edge lists are empty.
+        See evidence/lineage-read-2026-12-14.json.
   constraints:
     - id: no-placeholder-endpoints
       constraint: >
@@ -135,6 +141,15 @@ inputPorts:
         value: detroit.transit.dim.gtfs_routes
       - property: stopsTopic
         value: detroit.transit.dim.gtfs_stops
+      - property: routeStopCellTopic
+        value: detroit.transit.dim.gtfs_route_stop_cell
+      - property: routeStopCellDeclaredInTerraform
+        value: "false"
+        description: >
+          The cell topic is on cluster lkc-81owqp7 and is absent from
+          terraform/topics.tf and from the terraform state topic list.
+          Adopting it needs an import. A plan that creates it while
+          the topic already exists would fail. Do not apply that plan.
   - name: portal-dimensions
     version: 0.1.0
     contractId: ec59492c-e183-5e10-bc8b-008291fad7ae
@@ -198,7 +213,9 @@ managementPorts:
     url: https://confluent.cloud/environments/env-n9y8kv/clusters/lkc-81owqp7/stream-lineage
     description: >
       Confluent Stream Lineage page for cluster lkc-81owqp7. Auth-walled.
-      Stream Catalog HTTP 404 is recorded in flink/agents/lineage.json.
+      Auth-walled console page. The catalog entity read on
+      2026-12-14 returned HTTP 200 with empty process edges.
+      evidence/lineage-read-2026-12-14.json.
   - name: enrich-statement
     content: observability
     type: rest
@@ -237,7 +254,7 @@ authoritativeDefinitions:
     url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/blob/main/ingest/ddot_gtfsrt/README.md
     description: DDOT poller feed-to-topic map
   - type: canonicalUrl
-    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/40
-    description: MATURITY.md ladder (open PR, not on main)
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/blob/main/MATURITY.md
+    description: MATURITY.md ladder on main. This product is M2.
 
 productCreatedTs: "2026-12-13T14:43:21Z"

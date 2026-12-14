@@ -19,22 +19,24 @@ description:
     materialized table that joins raw DDOT positions to static GTFS
     routes and stops.
   limitations: >
-    Wire format observed 2026-12-13T14:27:41Z is Confluent Schema Registry
-    framed Avro, schema id 100001, on 50/50 samples (Actions run
-    49121511725). flink/sql/02b declares json-registry. That DDL does not
-    describe the topic. Kafka message keys were null on 50/50 samples.
-    The value field key is populated. stop_id, stop_name, stop_lat,
-    stop_lon, and current_status were null on 50/50 samples. Statement
-    detroit-transit-enrich-vehicle-positions on pool lfcp-mvx85ox was
-    phase COMPLETED at 2026-12-13T14:36:00Z. GET /subjects returned
-    HTTP 401, so the subject string is the TopicNameStrategy default
-    and is not confirmed. No SLA.
+    Wire format observed 2026-12-13T14:27:41Z and again at
+    2026-12-14T01:50Z is Confluent Schema Registry framed Avro, schema
+    id 100001. flink/sql/02b declares json-registry. That DDL does not
+    describe the topic. At the earlier read, stop fields were null on
+    50 of 50 records because raw payloads carried no stop_id. The cell
+    join now fills stop_id when route_id is present. Statement
+    detroit-transit-enrich-vehicle-positions on pool lfcp-mvx85ox is
+    phase COMPLETED and its SQL contains the cell join. Subject
+    detroit.transit.enriched.vehicle_positions-value is in the Schema
+    Registry subject list (9 subjects, HTTP 200, 2026-12-14). The SLA
+    below is not an M4 claim.
   usage: >
     Consume topic detroit.transit.enriched.vehicle_positions on cluster
     lkc-81owqp7. Decode Avro with schema id 100001 from
     https://psrc-4m2v5xk.us-east-1.aws.confluent.cloud. Logical columns
-    below match flink/sql/03_enrich_vehicle_positions.sql, which decoded
-    those 50 samples. Do not expect a non-null Kafka key or a stop join.
+    below match flink/sql/03_enrich_vehicle_positions.sql. A record
+    without route_id has a null stop_id. Kafka message keys were null
+    on the earlier 50-record read.
 
 tags:
   - transit
@@ -146,13 +148,33 @@ schema:
         logicalType: string
         physicalType: string
         required: false
-        description: Null on 50/50 samples. Raw payloads did not carry stop_id.
+        description: >
+          Raw GTFS-RT stop_id when the feed sends one. DDOT vehicle
+          positions did not (0/30 Kafka records, 0/102 live feed
+          entities at 2026-12-13T15:07:51Z). Otherwise the stop on
+          route_id nearest the 0.001-degree cell center in
+          detroit.transit.dim.gtfs_route_stop_cell. At
+          2026-12-14T01:50Z, 39 of 39 enriched records that had
+          route_id also had stop_id. The 9 records without route_id
+          had neither.
         classification: public
+        quality:
+          - type: text
+            dimension: accuracy
+            severity: warning
+            businessImpact: operational
+            description: >
+              Cell lookup agreed with the exact nearest stop on the
+              route for 78 of 97 live vehicles (19 adjacent-cell
+              disagreements, 0 misses) on 2026-12-13. Vehicles with
+              no route_id stay null.
       - name: stop_name
         logicalType: string
         physicalType: string
         required: false
-        description: Null on 50/50 samples. The stops join did not match.
+        description: >
+          Stop name for stop_id, from the cell record or the stops
+          dimension. Present on the same records that have stop_id.
         classification: public
       - name: stop_lat
         logicalType: number
@@ -250,6 +272,39 @@ schema:
           Avro timestamp-millis. Set from feed_timestamp, not from
           CURRENT_TIMESTAMP.
         classification: public
+
+slaProperties:
+  - property: latency
+    value: 120
+    unit: s
+    element: event_ts
+    driver: operational
+    description: >
+      Seconds from a raw vehicle record landing to the enriched
+      record. The 2026-12-13T15:43:49Z replay was visible within 16
+      seconds. The 2026-12-14T01:13:10Z ingest burst is on the
+      enriched topic with the same ingest_ts. Bound is 120 seconds.
+  - property: freshness
+    value: 86400
+    unit: s
+    element: ingest_ts
+    driver: operational
+    description: >
+      Age of the newest raw burst the retained topic must stay
+      inside. Observed ingest bursts 2026-12-12T05:40:57Z,
+      2026-12-12T21:17:09Z, 2026-12-13T09:13:16Z, and
+      2026-12-13T14:34:23Z. Gaps were 56166, 42979, and 19253
+      seconds. The poller cron is every 30 minutes. A later burst
+      at 2026-12-14T01:13:10Z is inside that cron. The retained
+      history does not meet a 30-minute bound. 86400 seconds covers
+      the longest observed gap.
+  - property: generalAvailability
+    value: "2026-12-14T01:13:10Z"
+    driver: operational
+    description: >
+      Latest enriched burst checked. Records with route_id carried
+      stop_id, stop_name, and route_short_name. Records without
+      route_id did not. This property is not an M4 promotion.
 
 team:
   name: Detroit Transit Live

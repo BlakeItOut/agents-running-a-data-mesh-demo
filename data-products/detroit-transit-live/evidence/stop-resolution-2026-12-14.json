@@ -1,0 +1,24 @@
+{
+  "captured_at": "2026-12-14T01:50:00Z",
+  "topic": "detroit.transit.enriched.vehicle_positions",
+  "schema_id": 100001,
+  "statement": "detroit-transit-enrich-vehicle-positions",
+  "statement_phase": "COMPLETED",
+  "sql_contains_route_stop_cell_join": true,
+  "ingest_ts": "2026-12-14T01:13:10.067285Z",
+  "records_read": 48,
+  "with_route_id": 39,
+  "with_route_id_and_stop_id": 39,
+  "without_route_id": 9,
+  "without_route_id_and_stop_id": 0,
+  "cell_topic": "detroit.transit.dim.gtfs_route_stop_cell",
+  "cell_topic_present": true,
+  "cell_topic_in_terraform_state": false,
+  "cell_log_end_offset_sum": 506346,
+  "cell_offset_note": "Sum of log end offsets across 6 partitions. Not a unique-key count.",
+  "examples": [
+    {"route_id": "38", "stop_id": "5285", "route_short_name": "38"},
+    {"route_id": "30", "stop_id": "1705", "route_short_name": "30"},
+    {"route_id": null, "stop_id": null, "route_short_name": null}
+  ]
+}
