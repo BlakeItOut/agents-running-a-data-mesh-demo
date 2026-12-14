@@ -90,6 +90,34 @@ output "flink_enrich_statement_name" {
   value       = var.enable_flink_statements ? "detroit-transit-enrich-vehicle-positions" : null
 }
 
+output "tableflow_iceberg_bucket_name" {
+  description = "Customer S3 bucket for Tableflow Iceberg in AWS us-east-1. Null when Tableflow is disabled."
+  value       = try(aws_s3_bucket.tableflow_iceberg[0].bucket, null)
+}
+
+output "tableflow_provider_integration_id" {
+  description = "Confluent provider integration that assumes the customer Tableflow IAM role."
+  value       = try(confluent_provider_integration.tableflow_iceberg[0].id, null)
+}
+
+output "tableflow_customer_role_name" {
+  description = "IAM role name Tableflow assumes. The role ARN is what the provider integration trusts."
+  value       = var.enable_tableflow_iceberg ? local.tableflow_customer_role_name : null
+}
+
+output "tableflow_iceberg_topics" {
+  description = "Kafka topics materialized to Apache Iceberg."
+  value       = sort(keys(confluent_tableflow_topic.iceberg))
+}
+
+output "tableflow_iceberg_table_paths" {
+  description = "Storage paths of the Iceberg tables. The spot check reads these once apply has created them."
+  value = {
+    for topic, topic_resource in confluent_tableflow_topic.iceberg :
+    topic => topic_resource.table_path
+  }
+}
+
 output "lightning_table_topic" {
   description = "Topic with a Lightning Table (RTCE) enabled"
   value       = confluent_rtce_topic.enriched_vehicle_positions.topic_name

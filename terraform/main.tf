@@ -6,12 +6,25 @@ terraform {
       source  = "confluentinc/confluent"
       version = "~> 2.0"
     }
+    aws = {
+      source  = "hashicorp/aws"
+      version = ">= 5.17.0, < 6.0.0"
+    }
   }
 }
 
 provider "confluent" {
   cloud_api_key    = var.confluent_cloud_api_key
   cloud_api_secret = var.confluent_cloud_api_secret
+  # Do not set tableflow_api_key here. A provider-level Tableflow key overrides
+  # the resource credentials on confluent_tableflow_topic and hides rotation.
+}
+
+# Customer bucket and the Tableflow IAM role. us-east-1 matches the Kafka cluster.
+# Credentials: AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY (or a profile).
+# Tableflow plans fail closed when those are absent. See tableflow_iceberg.tf.
+provider "aws" {
+  region = "us-east-1"
 }
 
 # Detroit transit Confluent Cloud environment (Stream Governance for Schema Registry / Flink catalog)

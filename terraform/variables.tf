@@ -84,6 +84,18 @@ variable "enable_flink_statements" {
   default     = true
 }
 
+variable "enable_tableflow_iceberg" {
+  description = "Materialize detroit.transit.enriched.vehicle_positions and detroit.transit.insights to Apache Iceberg in a customer S3 bucket (AWS us-east-1) via Tableflow. Plans that include these resources need AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY. Targeted plans of other resources can set this false only while the resources are not yet in state."
+  type        = bool
+  default     = true
+}
+
+variable "tableflow_s3_bucket_prefix" {
+  description = "Prefix for the Tableflow Iceberg bucket. The account id is appended so the name is unique. Region is AWS us-east-1."
+  type        = string
+  default     = "detroit-transit-tableflow"
+}
+
 variable "enable_flink_tf_statements" {
   description = "When true, Terraform also creates Flink SQL statements. Prefer false — deploy via the flink-statements Actions workflow (Flink Statements API) so SQL can be iterated without TF waits on FAILED statements."
   type        = bool
