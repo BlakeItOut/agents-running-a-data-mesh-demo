@@ -5,7 +5,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
-declare -a NAMES=("ODPS/ODCS" "Container" "Assertion density" "Contract lint" "Terraform" "DDOT feeds" "Credential inventory" "Submission paste")
+declare -a NAMES=("ODPS/ODCS" "Container" "Assertion density" "Contract lint" "Terraform" "DDOT feeds" "Credential inventory" "Submission paste" "Materialized tables")
 declare -a SCRIPTS=(
   "tools/verify/check_odps_odcs.sh"
   "tools/verify/check_container.sh"
@@ -15,6 +15,7 @@ declare -a SCRIPTS=(
   "tools/verify/check_ddot_feeds.sh"
   "tools/verify/check_credential_inventory.sh"
   "tools/verify/check_submission_paste.sh"
+  "tools/verify/check_materialized_spot.sh"
 )
 declare -a RESULTS=()
 

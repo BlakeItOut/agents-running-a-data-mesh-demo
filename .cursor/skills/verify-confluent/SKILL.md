@@ -63,6 +63,7 @@ Proof standards:
 | Flink pool ready | CLI/MCP compute pool `PROVISIONED` (or equivalent) | Pool resource in HCL |
 | Flink SQL/agent live | Statement list/describe or MCP query | SQL file committed |
 | Lightning Table on a topic | `scripts/verify-lightning-table.sh` proof with phase `ACTIVE` and matching `topic_name` (CLI describe, or the RTCE GET it calls) (`features/lightning-tables.md`) | Materialized-table SQL, Flink statement list, or apply exit 0 |
+| Mesh claim (counts, freshness, insights, schema) | `tools/verify/check_materialized_spot.sh` live `proof.json` from a Lightning or Iceberg query (`features/materialized-spot-checks.md`) | Flink statement phase, workflow logs, broker offsets, or the committed schema file alone |
 | Streaming Agent | `SHOW AGENTS` or a statement whose SQL is `CREATE AGENT` bound to the enriched table | Python under `agents/`, or SQL that was not applied |
 
 Capture: command, exit code, stdout/stderr (redact secrets), and timestamp. For plan, keep the non-sensitive summary (adds/changes/destroys).
