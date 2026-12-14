@@ -18,12 +18,15 @@ from check_materialized_spot import (  # noqa: E402
     RAW_TOPIC,
     QueryBatch,
     batch_from_iceberg_metadata,
+    classify_query_error,
     evaluate,
     load_committed_schema,
     query_lightning,
     rows_from_lightning_payload,
 )
 from fixtures.materialized_spot.claim_96_2 import build as build_claim  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def _batch(topic: str, rows: list[dict], **kwargs: object) -> QueryBatch:
@@ -159,6 +162,31 @@ class Claim96Vehicles2Alerts(unittest.TestCase):
         )
         self.assertEqual(calls, ["https://sql.us-east-1.aws.confluent.cloud/query/v1"])
         self.assertIn("HTTP 401", batch.error or "")
+
+    def test_retract_changelog_is_not_a_table_query(self) -> None:
+        console = (
+            "Bad Request: This topic has an unsupported changelog mode of retract. "
+            "Only append, upsert changelog mode(s) are currently supported."
+        )
+        report = evaluate(
+            enriched=QueryBatch(topic=ENRICHED_TOPIC, backend="lightning", error=console),
+            raw=_batch(RAW_TOPIC, self.claim["raw"][:1]),
+            insights=_batch(INSIGHTS_TOPIC, self.claim["insights"]),
+            enriched_schema=self.enriched_schema,
+            insights_schema=self.insights_schema,
+        )
+        self.assertFalse(report.ok)
+        self.assertTrue(any(item.startswith("CHANGELOG_MODE:") for item in report.failures))
+        self.assertFalse(any("Messages view" in item and item.startswith("PASS") for item in report.failures))
+        named = classify_query_error("enriched", ENRICHED_TOPIC, console)
+        self.assertIn("append or upsert", named)
+        self.assertIn("03_enrich_vehicle_positions.sql", named)
+
+    def test_enrich_sql_declares_upsert_for_the_spot_check(self) -> None:
+        sql = (ROOT / "flink" / "sql" / "03_enrich_vehicle_positions.sql").read_text(encoding="utf-8")
+        self.assertIn("PRIMARY KEY (`key`) NOT ENFORCED", sql)
+        self.assertIn("'changelog.mode' = 'upsert'", sql)
+        self.assertIn("detroit-transit-enrich-vehicle-positions-upsert", sql)
 
     def test_iceberg_snapshot_count_is_the_record(self) -> None:
         metadata = {

@@ -33,6 +33,7 @@ Preconditions:
 ## Gotchas
 
 - Lightning SQL rejects `COUNT`, `MAX`, `JOIN`, and `GROUP BY`. Hitting 5000 rows fails the count. A shorter result is not rounded up.
+- A Lightning Table can be `ACTIVE` and still reject SQL. Console capture 2026-12-14 6:23 PM PT: SQL preview on `detroit.transit.enriched.vehicle_positions` returns `Bad Request: This topic has an unsupported changelog mode of retract. Only append, upsert changelog mode(s) are currently supported.` The Messages view still shows rows (1,103 in the last hour). That view is not the spot check. The enrich statement must materialize with `changelog.mode=upsert` (`flink/sql/03_enrich_vehicle_positions.sql`). The check reports `CHANGELOG_MODE` and fails.
 - `detroit.transit.insights` has no Lightning Table today. The insights query fails until one exists or Iceberg is live. That failure is the check. Do not substitute the Streaming Agent's own `agent_status`.
 - The raw topic is the baseline, not a second materialized product. Do not cite watermarks as the raw row count.
 - Schema conformance reads the registered subject. The file under `schemas/registry/` is the fixture stand-in and the drift comparison, not a pass of the live check by itself.

@@ -435,6 +435,23 @@ def batch_from_iceberg_metadata(topic: str, metadata: Mapping) -> QueryBatch:
     )
 
 
+def classify_query_error(label: str, topic: str, error: str) -> str:
+    """Name a retract-changelog rejection. Do not treat the Messages view as a table query."""
+    text = error.lower()
+    if "changelog" in text and "retract" in text:
+        return (
+            "CHANGELOG_MODE: "
+            f"{topic} is materialized with changelog mode retract. "
+            "Lightning Tables and Tableflow accept only append or upsert. "
+            "The topic Messages view is not this check. "
+            "Evolve flink/sql/03_enrich_vehicle_positions.sql to "
+            "PRIMARY KEY (`key`) NOT ENFORCED and changelog.mode=upsert "
+            "with the Transit Live owners. "
+            f"Query error: {error[:300]}"
+        )
+    return f"QUERY: {label} {topic}: {error}"
+
+
 def evaluate(
     *,
     enriched: QueryBatch,
@@ -455,7 +472,7 @@ def evaluate(
 
     for batch, label in ((enriched, "enriched"), (insights, "insights"), (raw, "raw")):
         if batch.error:
-            failures.append(f"QUERY: {label} {batch.topic}: {batch.error}")
+            failures.append(classify_query_error(label, batch.topic, batch.error))
             summary[f"{label}_error"] = batch.error
 
     enriched_count = enriched.row_count()
