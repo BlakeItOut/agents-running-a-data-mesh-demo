@@ -52,6 +52,10 @@ artifacts/build-events/
 artifacts/ops-events/
 terraform/tfplan
 terraform/tfplan.json
+terraform/tfplan-destroy
+terraform/destroy-plan.txt
+terraform/plan.json
+terraform/plan-resources.txt
 
 # GitHub Actions script caches
 .github/scripts/**/__pycache__/

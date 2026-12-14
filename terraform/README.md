@@ -32,7 +32,7 @@ Prefer a remote backend later if this project outlives the contest; do not add o
    or: `gh workflow run terraform.yml -f mode=plan`
 3. Review the workflow **Summary** (creates/changes/destroys + estimated resources) and the `terraform-plan-*` artifact. This logged plan is required by [BUDGET.md](../BUDGET.md) before apply.
 4. When ready: Run workflow again with **mode = apply** (or `gh workflow run terraform.yml -f mode=apply`). The apply job summary records non-secret resource IDs.
-5. After submission: Actions → **terraform-teardown** → confirm = `DESTROY` (BUDGET path-to-zero).
+5. After the form is filed, Atlas triggers **terraform-teardown** with `confirm=DESTROY`, `atlas=ATLAS`, and `submission_filed=FILED`. That workflow logs `terraform plan -destroy` and uploads it before applying the saved plan. A dispatch with empty inputs logs the plan and does not delete. See [docs/teardown/README.md](../docs/teardown/README.md).
 
 ## Schema governance apply
 

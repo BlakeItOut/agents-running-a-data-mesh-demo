@@ -1,0 +1,171 @@
+source: offline terraform state walk
+terraform plan -destroy: not run
+confluent api: not called
+artifact_id: 16697698816
+artifact_created_at: 2026-12-13T21:37:53Z
+workflow_run: 49167221991
+state_serial: 150
+terraform_version: 1.9.8
+lineage: de584336-c8bb-5808-9106-0ff38ccb3f87
+managed_destroy: 115
+data_sources_not_destroyed: 3
+flink_statements_in_state: 0
+address_sha256: bdea75f99f8660a22c1102eaf707b677bb783dc03db114681aba3f237b491a5c
+summary: 0 to add, 0 to change, 115 to destroy.
+
+This file is the destroy set recorded in state. It is not stdout from
+`terraform plan -destroy`. The teardown workflow runs that command,
+redacts the text, uploads it, and only then may apply the saved plan.
+The order below is state dependency order (dependents first).
+Terraform's own graph decides the order when that saved plan is applied.
+
+## Billable identities
+
+- confluent_environment.detroit_transit env-n9y8kv — in destroy set
+- confluent_kafka_cluster.detroit_transit lkc-81owqp7 — in destroy set
+- confluent_flink_compute_pool.detroit_transit lfcp-mvx85ox — in destroy set
+- confluent_service_account.detroit_transit_admin sa-kgmr6qm — in destroy set
+- confluent_api_key.detroit_transit_admin 2QBKV3VUSK5LVVLT — in destroy set
+- data.confluent_schema_registry_cluster.detroit lsrc-yoxm98j — data source; removed with the environment, not its own destroy action
+
+## Data sources (not destroyed)
+
+- confluent_flink_region.main id=aws.us-east-1 cloud=AWS region=us-east-1
+- confluent_organization.main id=c66b6ec9-5dcb-46f8-be51-a518c369c707
+- confluent_schema_registry_cluster.detroit id=lsrc-yoxm98j cloud=AWS display_name=Always On Stream Governance Package region=us-east-1
+
+## Kafka topics with their own destroy action
+
+- detroit.transit.data_products
+- detroit.transit.dim.gtfs_routes
+- detroit.transit.dim.gtfs_stops
+- detroit.transit.enriched.vehicle_positions
+- detroit.transit.ops.events
+- detroit.transit.raw.vehicle_positions
+- detroit.transit.service_alerts
+
+## Schema subjects with no kafka topic resource in this state
+
+These subjects are destroyed. The topic, if it exists only on the cluster,
+is removed when lkc-81owqp7 is destroyed. It has no separate topic action.
+
+- detroit.transit.insight_input
+- detroit.transit.insights
+
+## Destroy order (dependents first)
+
+001 confluent_api_key.flink_statement_manager[0] id=LRWVISD5ALNGF5I2 display_name=detroit-transit-cluster-flink-api-key
+002 confluent_business_metadata_binding.topic["detroit.transit.data_products"] id=lsrc-yoxm98j/DataProduct/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.data_products/kafka_topic
+003 confluent_business_metadata_binding.topic["detroit.transit.dim.gtfs_routes"] id=lsrc-yoxm98j/DataProduct/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.dim.gtfs_routes/kafka_topic
+004 confluent_business_metadata_binding.topic["detroit.transit.dim.gtfs_stops"] id=lsrc-yoxm98j/DataProduct/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.dim.gtfs_stops/kafka_topic
+005 confluent_business_metadata_binding.topic["detroit.transit.enriched.vehicle_positions"] id=lsrc-yoxm98j/DataProduct/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.enriched.vehicle_positions/kafka_topic
+006 confluent_business_metadata_binding.topic["detroit.transit.insight_input"] id=lsrc-yoxm98j/DataProduct/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.insight_input/kafka_topic
+007 confluent_business_metadata_binding.topic["detroit.transit.insights"] id=lsrc-yoxm98j/DataProduct/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.insights/kafka_topic
+008 confluent_business_metadata_binding.topic["detroit.transit.ops.events"] id=lsrc-yoxm98j/DataProduct/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.ops.events/kafka_topic
+009 confluent_business_metadata_binding.topic["detroit.transit.raw.vehicle_positions"] id=lsrc-yoxm98j/DataProduct/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.raw.vehicle_positions/kafka_topic
+010 confluent_business_metadata_binding.topic["detroit.transit.service_alerts"] id=lsrc-yoxm98j/DataProduct/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.service_alerts/kafka_topic
+011 confluent_business_metadata.data_product id=lsrc-yoxm98j/DataProduct name=DataProduct
+012 confluent_flink_compute_pool.detroit_transit id=lfcp-mvx85ox cloud=AWS display_name=detroit-transit-flink-pool max_cfu=5 region=us-east-1
+013 confluent_kafka_topic.detroit_dims["detroit.transit.dim.gtfs_routes"] id=lkc-81owqp7/detroit.transit.dim.gtfs_routes topic_name=detroit.transit.dim.gtfs_routes
+014 confluent_kafka_topic.detroit_dims["detroit.transit.dim.gtfs_stops"] id=lkc-81owqp7/detroit.transit.dim.gtfs_stops topic_name=detroit.transit.dim.gtfs_stops
+015 confluent_kafka_topic.detroit_transit["detroit.transit.data_products"] id=lkc-81owqp7/detroit.transit.data_products topic_name=detroit.transit.data_products
+016 confluent_kafka_topic.detroit_transit["detroit.transit.enriched.vehicle_positions"] id=lkc-81owqp7/detroit.transit.enriched.vehicle_positions topic_name=detroit.transit.enriched.vehicle_positions
+017 confluent_kafka_topic.detroit_transit["detroit.transit.ops.events"] id=lkc-81owqp7/detroit.transit.ops.events topic_name=detroit.transit.ops.events
+018 confluent_kafka_topic.detroit_transit["detroit.transit.raw.vehicle_positions"] id=lkc-81owqp7/detroit.transit.raw.vehicle_positions topic_name=detroit.transit.raw.vehicle_positions
+019 confluent_kafka_topic.detroit_transit["detroit.transit.service_alerts"] id=lkc-81owqp7/detroit.transit.service_alerts topic_name=detroit.transit.service_alerts
+020 confluent_api_key.detroit_transit_admin id=2QBKV3VUSK5LVVLT display_name=detroit-transit-cluster-admin-api-key
+021 confluent_role_binding.detroit_transit_admin id=rb-W8583G
+022 confluent_role_binding.flink_statement_manager_assigner[0] id=rb-7JkvXY
+023 confluent_role_binding.flink_statement_manager_developer[0] id=rb-qrvzjy
+024 confluent_role_binding.flink_statements_runner_env_admin[0] id=rb-jrOL5r
+025 confluent_rtce_topic.enriched_vehicle_positions id=env-n9y8kv/lkc-81owqp7/detroit.transit.enriched.vehicle_positions cloud=AWS region=us-east-1 topic_name=detroit.transit.enriched.vehicle_positions
+026 confluent_schema.governed["detroit.transit.data_products-value"] id=lsrc-yoxm98j/detroit.transit.data_products-value/latest
+027 confluent_schema.governed["detroit.transit.dim.gtfs_routes-value"] id=lsrc-yoxm98j/detroit.transit.dim.gtfs_routes-value/latest
+028 confluent_schema.governed["detroit.transit.dim.gtfs_stops-value"] id=lsrc-yoxm98j/detroit.transit.dim.gtfs_stops-value/latest
+029 confluent_schema.governed["detroit.transit.enriched.vehicle_positions-value"] id=lsrc-yoxm98j/detroit.transit.enriched.vehicle_positions-value/latest
+030 confluent_schema.governed["detroit.transit.insight_input-value"] id=lsrc-yoxm98j/detroit.transit.insight_input-value/latest
+031 confluent_schema.governed["detroit.transit.insights-value"] id=lsrc-yoxm98j/detroit.transit.insights-value/latest
+032 confluent_schema.governed["detroit.transit.ops.events-value"] id=lsrc-yoxm98j/detroit.transit.ops.events-value/latest
+033 confluent_schema.governed["detroit.transit.raw.vehicle_positions-value"] id=lsrc-yoxm98j/detroit.transit.raw.vehicle_positions-value/latest
+034 confluent_schema.governed["detroit.transit.service_alerts-value"] id=lsrc-yoxm98j/detroit.transit.service_alerts-value/latest
+035 confluent_service_account.detroit_transit_admin id=sa-kgmr6qm display_name=detroit-transit-cluster-admin
+036 confluent_service_account.flink_statement_manager[0] id=sa-xrn2xjk display_name=detroit-transit-cluster-flink-statement-manager
+037 confluent_service_account.flink_statements_runner[0] id=sa-9w29p0y display_name=detroit-transit-cluster-flink-statements-runner
+038 confluent_subject_config.governed["detroit.transit.data_products-value"] id=lsrc-yoxm98j/detroit.transit.data_products-value
+039 confluent_subject_config.governed["detroit.transit.dim.gtfs_routes-value"] id=lsrc-yoxm98j/detroit.transit.dim.gtfs_routes-value
+040 confluent_subject_config.governed["detroit.transit.dim.gtfs_stops-value"] id=lsrc-yoxm98j/detroit.transit.dim.gtfs_stops-value
+041 confluent_subject_config.governed["detroit.transit.enriched.vehicle_positions-value"] id=lsrc-yoxm98j/detroit.transit.enriched.vehicle_positions-value
+042 confluent_subject_config.governed["detroit.transit.insight_input-value"] id=lsrc-yoxm98j/detroit.transit.insight_input-value
+043 confluent_subject_config.governed["detroit.transit.insights-value"] id=lsrc-yoxm98j/detroit.transit.insights-value
+044 confluent_subject_config.governed["detroit.transit.ops.events-value"] id=lsrc-yoxm98j/detroit.transit.ops.events-value
+045 confluent_subject_config.governed["detroit.transit.raw.vehicle_positions-value"] id=lsrc-yoxm98j/detroit.transit.raw.vehicle_positions-value
+046 confluent_subject_config.governed["detroit.transit.service_alerts-value"] id=lsrc-yoxm98j/detroit.transit.service_alerts-value
+047 confluent_tag.mesh["DetroitTransit"] id=lsrc-yoxm98j/DetroitTransit name=DetroitTransit
+048 confluent_tag.mesh["Dimension"] id=lsrc-yoxm98j/Dimension name=Dimension
+049 confluent_tag.mesh["GTFSRealtime"] id=lsrc-yoxm98j/GTFSRealtime name=GTFSRealtime
+050 confluent_tag.mesh["MeshProduct"] id=lsrc-yoxm98j/MeshProduct name=MeshProduct
+051 confluent_tag.mesh["OpsEvents"] id=lsrc-yoxm98j/OpsEvents name=OpsEvents
+052 confluent_tag.mesh["Public"] id=lsrc-yoxm98j/Public name=Public
+053 confluent_tag.mesh["StreamingAgent"] id=lsrc-yoxm98j/StreamingAgent name=StreamingAgent
+054 confluent_tag_binding.schema["detroit.transit.data_products-value__DetroitTransit"] id=lsrc-yoxm98j/DetroitTransit/lsrc-yoxm98j:.:100010/sr_schema
+055 confluent_tag_binding.schema["detroit.transit.data_products-value__MeshProduct"] id=lsrc-yoxm98j/MeshProduct/lsrc-yoxm98j:.:100010/sr_schema
+056 confluent_tag_binding.schema["detroit.transit.data_products-value__Public"] id=lsrc-yoxm98j/Public/lsrc-yoxm98j:.:100010/sr_schema
+057 confluent_tag_binding.schema["detroit.transit.dim.gtfs_routes-value__DetroitTransit"] id=lsrc-yoxm98j/DetroitTransit/lsrc-yoxm98j:.:100007/sr_schema
+058 confluent_tag_binding.schema["detroit.transit.dim.gtfs_routes-value__Dimension"] id=lsrc-yoxm98j/Dimension/lsrc-yoxm98j:.:100007/sr_schema
+059 confluent_tag_binding.schema["detroit.transit.dim.gtfs_routes-value__Public"] id=lsrc-yoxm98j/Public/lsrc-yoxm98j:.:100007/sr_schema
+060 confluent_tag_binding.schema["detroit.transit.dim.gtfs_stops-value__DetroitTransit"] id=lsrc-yoxm98j/DetroitTransit/lsrc-yoxm98j:.:100005/sr_schema
+061 confluent_tag_binding.schema["detroit.transit.dim.gtfs_stops-value__Dimension"] id=lsrc-yoxm98j/Dimension/lsrc-yoxm98j:.:100005/sr_schema
+062 confluent_tag_binding.schema["detroit.transit.dim.gtfs_stops-value__Public"] id=lsrc-yoxm98j/Public/lsrc-yoxm98j:.:100005/sr_schema
+063 confluent_tag_binding.schema["detroit.transit.enriched.vehicle_positions-value__DetroitTransit"] id=lsrc-yoxm98j/DetroitTransit/lsrc-yoxm98j:.:100001/sr_schema
+064 confluent_tag_binding.schema["detroit.transit.enriched.vehicle_positions-value__GTFSRealtime"] id=lsrc-yoxm98j/GTFSRealtime/lsrc-yoxm98j:.:100001/sr_schema
+065 confluent_tag_binding.schema["detroit.transit.enriched.vehicle_positions-value__MeshProduct"] id=lsrc-yoxm98j/MeshProduct/lsrc-yoxm98j:.:100001/sr_schema
+066 confluent_tag_binding.schema["detroit.transit.enriched.vehicle_positions-value__Public"] id=lsrc-yoxm98j/Public/lsrc-yoxm98j:.:100001/sr_schema
+067 confluent_tag_binding.schema["detroit.transit.insight_input-value__DetroitTransit"] id=lsrc-yoxm98j/DetroitTransit/lsrc-yoxm98j:.:100003/sr_schema
+068 confluent_tag_binding.schema["detroit.transit.insight_input-value__StreamingAgent"] id=lsrc-yoxm98j/StreamingAgent/lsrc-yoxm98j:.:100003/sr_schema
+069 confluent_tag_binding.schema["detroit.transit.insights-value__DetroitTransit"] id=lsrc-yoxm98j/DetroitTransit/lsrc-yoxm98j:.:100004/sr_schema
+070 confluent_tag_binding.schema["detroit.transit.insights-value__MeshProduct"] id=lsrc-yoxm98j/MeshProduct/lsrc-yoxm98j:.:100004/sr_schema
+071 confluent_tag_binding.schema["detroit.transit.insights-value__Public"] id=lsrc-yoxm98j/Public/lsrc-yoxm98j:.:100004/sr_schema
+072 confluent_tag_binding.schema["detroit.transit.insights-value__StreamingAgent"] id=lsrc-yoxm98j/StreamingAgent/lsrc-yoxm98j:.:100004/sr_schema
+073 confluent_tag_binding.schema["detroit.transit.ops.events-value__MeshProduct"] id=lsrc-yoxm98j/MeshProduct/lsrc-yoxm98j:.:100006/sr_schema
+074 confluent_tag_binding.schema["detroit.transit.ops.events-value__OpsEvents"] id=lsrc-yoxm98j/OpsEvents/lsrc-yoxm98j:.:100006/sr_schema
+075 confluent_tag_binding.schema["detroit.transit.ops.events-value__Public"] id=lsrc-yoxm98j/Public/lsrc-yoxm98j:.:100006/sr_schema
+076 confluent_tag_binding.schema["detroit.transit.raw.vehicle_positions-value__DetroitTransit"] id=lsrc-yoxm98j/DetroitTransit/lsrc-yoxm98j:.:100009/sr_schema
+077 confluent_tag_binding.schema["detroit.transit.raw.vehicle_positions-value__GTFSRealtime"] id=lsrc-yoxm98j/GTFSRealtime/lsrc-yoxm98j:.:100009/sr_schema
+078 confluent_tag_binding.schema["detroit.transit.raw.vehicle_positions-value__Public"] id=lsrc-yoxm98j/Public/lsrc-yoxm98j:.:100009/sr_schema
+079 confluent_tag_binding.schema["detroit.transit.service_alerts-value__DetroitTransit"] id=lsrc-yoxm98j/DetroitTransit/lsrc-yoxm98j:.:100008/sr_schema
+080 confluent_tag_binding.schema["detroit.transit.service_alerts-value__GTFSRealtime"] id=lsrc-yoxm98j/GTFSRealtime/lsrc-yoxm98j:.:100008/sr_schema
+081 confluent_tag_binding.schema["detroit.transit.service_alerts-value__Public"] id=lsrc-yoxm98j/Public/lsrc-yoxm98j:.:100008/sr_schema
+082 confluent_tag_binding.topic["detroit.transit.data_products__DetroitTransit"] id=lsrc-yoxm98j/DetroitTransit/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.data_products/kafka_topic
+083 confluent_tag_binding.topic["detroit.transit.data_products__MeshProduct"] id=lsrc-yoxm98j/MeshProduct/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.data_products/kafka_topic
+084 confluent_tag_binding.topic["detroit.transit.data_products__Public"] id=lsrc-yoxm98j/Public/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.data_products/kafka_topic
+085 confluent_tag_binding.topic["detroit.transit.dim.gtfs_routes__DetroitTransit"] id=lsrc-yoxm98j/DetroitTransit/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.dim.gtfs_routes/kafka_topic
+086 confluent_tag_binding.topic["detroit.transit.dim.gtfs_routes__Dimension"] id=lsrc-yoxm98j/Dimension/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.dim.gtfs_routes/kafka_topic
+087 confluent_tag_binding.topic["detroit.transit.dim.gtfs_routes__Public"] id=lsrc-yoxm98j/Public/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.dim.gtfs_routes/kafka_topic
+088 confluent_tag_binding.topic["detroit.transit.dim.gtfs_stops__DetroitTransit"] id=lsrc-yoxm98j/DetroitTransit/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.dim.gtfs_stops/kafka_topic
+089 confluent_tag_binding.topic["detroit.transit.dim.gtfs_stops__Dimension"] id=lsrc-yoxm98j/Dimension/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.dim.gtfs_stops/kafka_topic
+090 confluent_tag_binding.topic["detroit.transit.dim.gtfs_stops__Public"] id=lsrc-yoxm98j/Public/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.dim.gtfs_stops/kafka_topic
+091 confluent_tag_binding.topic["detroit.transit.enriched.vehicle_positions__DetroitTransit"] id=lsrc-yoxm98j/DetroitTransit/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.enriched.vehicle_positions/kafka_topic
+092 confluent_tag_binding.topic["detroit.transit.enriched.vehicle_positions__GTFSRealtime"] id=lsrc-yoxm98j/GTFSRealtime/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.enriched.vehicle_positions/kafka_topic
+093 confluent_tag_binding.topic["detroit.transit.enriched.vehicle_positions__MeshProduct"] id=lsrc-yoxm98j/MeshProduct/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.enriched.vehicle_positions/kafka_topic
+094 confluent_tag_binding.topic["detroit.transit.enriched.vehicle_positions__Public"] id=lsrc-yoxm98j/Public/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.enriched.vehicle_positions/kafka_topic
+095 confluent_tag_binding.topic["detroit.transit.insight_input__DetroitTransit"] id=lsrc-yoxm98j/DetroitTransit/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.insight_input/kafka_topic
+096 confluent_tag_binding.topic["detroit.transit.insight_input__StreamingAgent"] id=lsrc-yoxm98j/StreamingAgent/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.insight_input/kafka_topic
+097 confluent_tag_binding.topic["detroit.transit.insights__DetroitTransit"] id=lsrc-yoxm98j/DetroitTransit/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.insights/kafka_topic
+098 confluent_tag_binding.topic["detroit.transit.insights__MeshProduct"] id=lsrc-yoxm98j/MeshProduct/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.insights/kafka_topic
+099 confluent_tag_binding.topic["detroit.transit.insights__Public"] id=lsrc-yoxm98j/Public/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.insights/kafka_topic
+100 confluent_tag_binding.topic["detroit.transit.insights__StreamingAgent"] id=lsrc-yoxm98j/StreamingAgent/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.insights/kafka_topic
+101 confluent_tag_binding.topic["detroit.transit.ops.events__MeshProduct"] id=lsrc-yoxm98j/MeshProduct/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.ops.events/kafka_topic
+102 confluent_tag_binding.topic["detroit.transit.ops.events__OpsEvents"] id=lsrc-yoxm98j/OpsEvents/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.ops.events/kafka_topic
+103 confluent_tag_binding.topic["detroit.transit.ops.events__Public"] id=lsrc-yoxm98j/Public/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.ops.events/kafka_topic
+104 confluent_tag_binding.topic["detroit.transit.raw.vehicle_positions__DetroitTransit"] id=lsrc-yoxm98j/DetroitTransit/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.raw.vehicle_positions/kafka_topic
+105 confluent_tag_binding.topic["detroit.transit.raw.vehicle_positions__GTFSRealtime"] id=lsrc-yoxm98j/GTFSRealtime/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.raw.vehicle_positions/kafka_topic
+106 confluent_tag_binding.topic["detroit.transit.raw.vehicle_positions__Public"] id=lsrc-yoxm98j/Public/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.raw.vehicle_positions/kafka_topic
+107 confluent_tag_binding.topic["detroit.transit.service_alerts__DetroitTransit"] id=lsrc-yoxm98j/DetroitTransit/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.service_alerts/kafka_topic
+108 confluent_tag_binding.topic["detroit.transit.service_alerts__GTFSRealtime"] id=lsrc-yoxm98j/GTFSRealtime/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.service_alerts/kafka_topic
+109 confluent_tag_binding.topic["detroit.transit.service_alerts__Public"] id=lsrc-yoxm98j/Public/lsrc-yoxm98j:lkc-81owqp7:detroit.transit.service_alerts/kafka_topic
+110 confluent_api_key.schema_registry id=VAMHN6RFOXCD2QWZ display_name=detroit-transit-cluster-schema-registry-api-key
+111 confluent_kafka_cluster.detroit_transit id=lkc-81owqp7 availability=SINGLE_ZONE cloud=AWS display_name=detroit-transit-cluster region=us-east-1
+112 confluent_role_binding.schema_governance_data_steward id=rb-yrEDQv
+113 confluent_role_binding.schema_governance_environment_admin id=rb-jrJzD9
+114 confluent_environment.detroit_transit id=env-n9y8kv display_name=detroit-transit-mesh package=ADVANCED
+115 confluent_service_account.schema_governance id=sa-r297on0 display_name=detroit-transit-cluster-schema-governance

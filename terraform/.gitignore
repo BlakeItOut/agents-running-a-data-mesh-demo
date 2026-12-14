@@ -29,3 +29,10 @@ terraform.rc
 # Backup files
 *.backup
 *.bak
+
+# Plan files from the teardown workflow (may contain redacted or sensitive text)
+tfplan
+tfplan-destroy
+destroy-plan.txt
+plan.json
+plan-resources.txt

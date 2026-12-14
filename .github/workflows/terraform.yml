@@ -7,7 +7,8 @@
 # - After plan or apply, the updated state is re-uploaded as "terraform-state".
 # - Do NOT introduce new cloud accounts or paid state backends for this contest.
 # - State may contain sensitive values; keep artifacts private to this repo.
-# Teardown path: .github/workflows/terraform-teardown.yml (type DESTROY).
+# Teardown path: .github/workflows/terraform-teardown.yml
+# (plan is logged first; apply waits for confirm=DESTROY, atlas=ATLAS, submission_filed=FILED).
 #
 # Secrets (never echo/log): CONFLUENT_CLOUD_API_KEY, CONFLUENT_CLOUD_API_SECRET
 # First plan (Actions UI or gh):

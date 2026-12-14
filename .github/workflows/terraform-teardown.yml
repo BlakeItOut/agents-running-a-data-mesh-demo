@@ -1,15 +1,22 @@
-# Confluent Cloud teardown — terraform destroy (BUDGET.md path-to-zero)
+# Confluent Cloud teardown — plan first, destroy only after the gate.
 #
-# LOCAL-STATE LIMITATION (contest build):
-# The terraform/ scaffold has no remote backend. Destroy requires the prior
-# "terraform-state" workflow artifact from .github/workflows/terraform.yml.
-# Without that artifact, destroy cannot target the live standup resources.
-# Confirmation: workflow_dispatch input confirm must be exactly DESTROY.
+# Spend policy: destroy inside the envelope is pre-approved only when the
+# plan is logged first. Execution waits until the Streamhouse submission is
+# filed and Atlas triggers it.
+#
+# Plan only (logs terraform plan -destroy, does not delete):
+#   gh workflow run terraform-teardown.yml
+#
+# Execute (do not run until the form is filed and Atlas is triggering it):
+#   gh workflow run terraform-teardown.yml \
+#     -f confirm=DESTROY -f atlas=ATLAS -f submission_filed=FILED
+#
+# LOCAL-STATE LIMITATION: terraform/ has no remote backend. The plan and the
+# apply both use the newest unexpired "terraform-state" artifact. That
+# artifact holds secrets. This workflow uploads the redacted plan text, not
+# the state and not the binary plan.
 #
 # Secrets (never echo/log): CONFLUENT_CLOUD_API_KEY, CONFLUENT_CLOUD_API_SECRET
-# Run after submission evidence is captured:
-#   Actions → terraform-teardown → Run workflow → confirm=DESTROY → Run workflow
-#   gh workflow run terraform-teardown.yml -f confirm=DESTROY
 
 name: terraform-teardown
 
@@ -17,13 +24,28 @@ on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: "Type DESTROY to confirm teardown of Confluent Cloud resources"
-        required: true
+        description: "Leave empty to log the destroy plan only. Type DESTROY to request execution."
+        required: false
         type: string
+        default: ""
+      atlas:
+        description: "Type ATLAS only when Atlas is triggering execution. Ignored for plan-only."
+        required: false
+        type: string
+        default: ""
+      submission_filed:
+        description: "Type FILED only after the Streamhouse form has been submitted."
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
   actions: read
+
+concurrency:
+  group: terraform-teardown
+  cancel-in-progress: false
 
 env:
   TF_IN_AUTOMATION: "true"
@@ -32,10 +54,10 @@ env:
   STATE_ARTIFACT: terraform-state
 
 jobs:
-  destroy:
-    name: terraform-destroy
+  plan-then-maybe-destroy:
+    name: terraform-destroy-plan
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: ${{ env.WORKING_DIR }}
@@ -46,15 +68,6 @@ jobs:
       TF_VAR_confluent_cloud_api_secret: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
 
     steps:
-      - name: Require DESTROY confirmation
-        run: |
-          set -euo pipefail
-          if [[ "${{ github.event.inputs.confirm }}" != "DESTROY" ]]; then
-            echo "::error::Refusing teardown. Type DESTROY exactly in the confirm input (got a non-matching value)."
-            exit 1
-          fi
-          echo "Confirmation accepted (DESTROY)."
-
       - name: Checkout
         uses: actions/checkout@v4.2.2
 
@@ -87,7 +100,7 @@ jobs:
               --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | reverse | .[0].id // empty'
           )"
           if [[ -z "${ARTIFACT_ID}" ]]; then
-            echo "::error::No '${STATE_ARTIFACT}' artifact found. Cannot destroy without prior plan/apply state."
+            echo "::error::No '${STATE_ARTIFACT}' artifact found. Cannot plan a destroy without prior state."
             exit 1
           fi
           echo "Downloading '${STATE_ARTIFACT}' artifact id=${ARTIFACT_ID}"
@@ -113,49 +126,106 @@ jobs:
       - name: Terraform init
         run: terraform init -input=false -no-color
 
-      - name: Terraform destroy
-        id: destroy
+      - name: Terraform plan -destroy
+        id: plan
+        shell: bash
         run: |
           set -euo pipefail
           set +e
-          terraform destroy -input=false -no-color -auto-approve 2>&1 | tee destroy.txt
-          DESTROY_RC=${PIPESTATUS[0]}
+          terraform plan -destroy -input=false -no-color -detailed-exitcode -out=tfplan-destroy 2>&1 | tee destroy-plan.txt
+          PLAN_RC=${PIPESTATUS[0]}
           set -e
-          if [[ "$DESTROY_RC" -ne 0 ]]; then
-            echo "::error::terraform destroy failed"
-            exit "$DESTROY_RC"
+          # detailed-exitcode: 0 = no changes, 1 = error, 2 = changes present
+          if [[ "$PLAN_RC" -eq 1 ]]; then
+            echo "::error::terraform plan -destroy failed"
+            exit 1
           fi
-          SUMMARY="$(grep -E '^Destroy complete!' destroy.txt | tail -n 1 || true)"
-          if [[ -z "${SUMMARY}" ]]; then
-            SUMMARY="$(grep -E 'destroyed\.$' destroy.txt | tail -n 1 || true)"
+          if [[ "$PLAN_RC" -ne 0 && "$PLAN_RC" -ne 2 ]]; then
+            echo "::error::terraform plan -destroy exited ${PLAN_RC}"
+            exit "$PLAN_RC"
           fi
-          echo "summary=${SUMMARY:-Destroy finished (see destroy.txt).}" >> "$GITHUB_OUTPUT"
+          echo "plan_rc=${PLAN_RC}" >> "$GITHUB_OUTPUT"
+          SUMMARY="$(grep -E '^Plan: ' destroy-plan.txt | tail -n 1 || true)"
+          echo "summary=${SUMMARY:-Plan summary line not found}" >> "$GITHUB_OUTPUT"
 
-      - name: Write destroy job summary
-        if: always()
+      - name: Redact destroy plan text
         run: |
           set -euo pipefail
-          {
-            echo "## Terraform destroy (BUDGET.md path-to-zero)"
-            echo
-            echo "- Confirmation: \`DESTROY\`"
-            echo "- Result: ${{ steps.destroy.outputs.summary }}"
-            echo
-            echo "Post-destroy state (if any) uploaded as \`${{ env.STATE_ARTIFACT }}\`."
-            echo "Append a ledger closeout row to BUDGET.md after verifying no billable resources remain."
-          } >> "$GITHUB_STEP_SUMMARY"
+          python3 "$GITHUB_WORKSPACE/tools/teardown/redact_plan_text.py" \
+            --state terraform.tfstate \
+            --plan destroy-plan.txt
 
-      - name: Upload destroy log
-        if: always()
+      - name: Verify destroy plan
+        run: |
+          set -euo pipefail
+          terraform show -json tfplan-destroy > plan.json
+          set +e
+          python3 "$GITHUB_WORKSPACE/tools/teardown/plan_gate.py" \
+            --plan-json plan.json \
+            --resources-out plan-resources.txt
+          GATE_RC=$?
+          set -e
+          rm -f plan.json
+          exit "$GATE_RC"
+
+      - name: Upload destroy plan log
+        if: always() && steps.plan.outcome == 'success'
         uses: actions/upload-artifact@v4.6.0
         with:
-          name: terraform-destroy-${{ github.run_id }}
-          path: terraform/destroy.txt
-          if-no-files-found: warn
+          name: terraform-destroy-plan-${{ github.run_id }}
+          path: |
+            terraform/destroy-plan.txt
+            terraform/plan-resources.txt
+          if-no-files-found: error
           retention-days: 14
 
+      - name: Decide execution gate
+        id: gate
+        env:
+          CONFIRM: ${{ github.event.inputs.confirm }}
+          ATLAS: ${{ github.event.inputs.atlas }}
+          FILED: ${{ github.event.inputs.submission_filed }}
+        run: |
+          set -euo pipefail
+          if [[ "$CONFIRM" == "DESTROY" && "$ATLAS" == "ATLAS" && "$FILED" == "FILED" ]]; then
+            echo "execute=true" >> "$GITHUB_OUTPUT"
+            echo "Execution gate passed. The logged plan will be applied."
+          elif [[ -z "$CONFIRM" && -z "$ATLAS" && -z "$FILED" ]]; then
+            echo "execute=false" >> "$GITHUB_OUTPUT"
+            echo "Plan logged. Destroy was not requested."
+          else
+            echo "execute=false" >> "$GITHUB_OUTPUT"
+            echo "::error::Refusing destroy. The plan is already logged. Execution requires confirm=DESTROY, atlas=ATLAS, and submission_filed=FILED together."
+            exit 1
+          fi
+
+      - name: Stop Flink statements
+        if: steps.gate.outputs.execute == 'true'
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/load_flink_env_from_tfstate.py \
+            --state terraform/terraform.tfstate \
+            --out /tmp/flink.env
+          set -a
+          # shellcheck disable=SC1091
+          source /tmp/flink.env
+          set +a
+          echo "::add-mask::${FLINK_API_KEY}"
+          echo "::add-mask::${FLINK_API_SECRET}"
+          python3 scripts/ci/stop_flink_statements.py --execute
+
+      - name: Apply destroy plan
+        id: apply
+        if: steps.gate.outputs.execute == 'true'
+        run: |
+          set -euo pipefail
+          echo "Applying the destroy plan that was logged and uploaded above."
+          terraform apply -input=false -no-color tfplan-destroy
+          echo "applied=true" >> "$GITHUB_OUTPUT"
+
       - name: Upload post-destroy terraform state
-        if: always()
+        if: steps.apply.outcome == 'success' || steps.apply.outcome == 'failure'
         uses: actions/upload-artifact@v4.6.0
         with:
           name: ${{ env.STATE_ARTIFACT }}
@@ -165,3 +235,29 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
           overwrite: true
+
+      - name: Write job summary
+        if: always()
+        run: |
+          set -euo pipefail
+          {
+            echo "## Terraform destroy plan (logged before any apply)"
+            echo
+            echo "- ${{ steps.plan.outputs.summary }}"
+            echo "- Execution requested: \`${{ steps.gate.outputs.execute }}\`"
+            echo
+            echo "The redacted \`terraform plan -destroy\` text is artifact \`terraform-destroy-plan-${{ github.run_id }}\`."
+            echo "Schema Registry \`lsrc-yoxm98j\` is a data source. Deleting environment \`env-n9y8kv\` removes it."
+            echo
+            if [[ "${{ steps.gate.outputs.execute }}" == "true" ]]; then
+              echo "Apply of the saved destroy plan was attempted. See the apply step."
+            else
+              echo "Destroy did not run."
+            fi
+            echo
+            if [[ -f plan-resources.txt ]]; then
+              echo "### Delete addresses"
+              echo
+              cat plan-resources.txt
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
