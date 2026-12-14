@@ -6,7 +6,7 @@
   <title>Detroit Opportunity Scan</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,560;9..144,700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -59,12 +59,29 @@
           <svg id="map-svg" viewBox="0 0 640 520" role="img" aria-label="Detroit map with live positions">
             <defs>
               <linearGradient id="mapWash" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#d8e4ea" />
-                <stop offset="55%" stop-color="#eef3f5" />
-                <stop offset="100%" stop-color="#c9d8c4" />
+                <stop offset="0%" stop-color="#122033" />
+                <stop offset="55%" stop-color="#0d1726" />
+                <stop offset="100%" stop-color="#101c28" />
               </linearGradient>
+              <radialGradient id="mapGlow" cx="32%" cy="18%" r="75%">
+                <stop offset="0%" stop-color="#1a4550" />
+                <stop offset="48%" stop-color="#102033" />
+                <stop offset="100%" stop-color="#0a121c" />
+              </radialGradient>
+              <pattern id="mapGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+                <path d="M 32 0 L 0 0 0 32" fill="none" stroke="rgba(150, 200, 214, 0.09)" stroke-width="0.6" />
+              </pattern>
+              <filter id="busGlow" x="-120%" y="-120%" width="340%" height="340%">
+                <feGaussianBlur stdDeviation="2.4" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
             </defs>
-            <rect class="map-bg" width="640" height="520" fill="url(#mapWash)" />
+            <rect class="map-bg" width="640" height="520" fill="url(#mapGlow)" />
+            <rect width="640" height="520" fill="url(#mapWash)" opacity="0.45" />
+            <rect width="640" height="520" fill="url(#mapGrid)" />
             <g id="detroit-outline"></g>
             <g id="map-pins"></g>
           </svg>
