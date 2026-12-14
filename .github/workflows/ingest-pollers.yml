@@ -4,10 +4,6 @@
 # sensitive outputs (cluster_admin_api_key / cluster_admin_api_secret) on the
 # runner only, and never echo/commit/log those values.
 #
-# Open311 provisional topic (PR #44): detroit.civic.raw.open311_requests
-# — not among the four Terraform topics, so this workflow runs Open311 in
-# file-sink mode only (no invented Kafka topic / no Terraform change here).
-#
 # Manual: Actions → ingest-pollers → Run workflow
 #   gh workflow run ingest-pollers.yml
 # Optional schedule: every 30 minutes (disable by commenting the cron).
@@ -17,13 +13,17 @@ name: ingest-pollers
 on:
   workflow_dispatch:
     inputs:
+      run_ddot:
+        description: "Run DDOT producer and verification"
+        type: boolean
+        default: true
       ddot_feeds:
         description: "DDOT feeds to poll (comma-separated)"
         required: false
         type: string
         default: "vehicles"
       run_open311:
-        description: "Also run Open311 poller (file sink; no live Kafka topic yet)"
+        description: "Run Open311 Kafka producer and read back its acknowledged batch"
         required: false
         type: boolean
         default: true
@@ -35,11 +35,17 @@ permissions:
   contents: read
   actions: read
 
+concurrency:
+  group: ingest-pollers-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
   TF_IN_AUTOMATION: "true"
   STATE_ARTIFACT: terraform-state
   RAW_TOPIC: detroit.transit.raw.vehicle_positions
-  OPEN311_TOPIC_PROVISIONAL: detroit.civic.raw.open311_requests
+  OPEN311_TOPIC: detroit.civic.open311.requests
+  OPEN311_CLUSTER_ID: lkc-81owqp7
+  OPEN311_STATE_PATH: data/open311/kafka-state.json
   PYTHONUNBUFFERED: "1"
 
 jobs:
@@ -118,6 +124,8 @@ jobs:
           echo "bootstrap=${KAFKA_BOOTSTRAP_SERVERS}"
 
       - name: Run DDOT GTFS-RT poller (Kafka producer → raw vehicle_positions)
+        id: ddot
+        if: github.event_name == 'schedule' || inputs.run_ddot
         env:
           DDOT_SINK: kafka
           DDOT_FEEDS: ${{ github.event.inputs.ddot_feeds || 'vehicles' }}
@@ -139,27 +147,55 @@ jobs:
             --kafka-api-secret "${KAFKA_API_SECRET}"
           echo "DDOT poller finished (producer mode)."
 
-      - name: Run Open311 poller (file sink — provisional topic not in Terraform)
-        if: ${{ github.event_name == 'schedule' || github.event.inputs.run_open311 != 'false' }}
+      - name: Check the Terraform-managed Open311 target
+        id: open311_target
+        if: ${{ !cancelled() && steps.load_creds.outcome == 'success' && (github.event_name == 'schedule' || inputs.run_open311) }}
         run: |
           set -euo pipefail
-          echo "Open311 PR #44 topic convention: ${OPEN311_TOPIC_PROVISIONAL}"
-          echo "That topic is NOT among the four live Terraform topics; skipping Kafka produce."
-          echo "Running Open311 once with --sink file (no invented infrastructure)."
-          mkdir -p out/open311 data/open311
-          python3 -m ingest.open311 \
-            --once \
-            --sink file \
-            --output-dir out/open311 \
-            --state-path data/open311/state.json
-          # Count envelopes only — do not dump request bodies into logs.
-          COUNT="$(find out/open311 -type f -name '*.jsonl' -print0 2>/dev/null | xargs -0 cat 2>/dev/null | wc -l | tr -d ' ')"
-          echo "open311_file_sink_records=${COUNT}"
-          if [[ "${COUNT}" -lt 1 ]]; then
-            echo "::warning::Open311 file sink wrote 0 records (API may have returned only already-seen ids)."
+          # A targeted Terraform apply can leave aggregate output values stale.
+          if ! jq -e --arg topic "$OPEN311_TOPIC" '
+            any(.resources[] | select(.mode == "managed" and .type == "confluent_kafka_topic")
+              | .instances[]; .attributes.topic_name == $topic)
+          ' "$STATE_PATH" >/dev/null; then
+            echo "Open311 target is not in Terraform state; see data-products/open311/README.md."
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then exit 1; fi
+            exit 0
           fi
+          if ! jq -e --arg cluster "$OPEN311_CLUSTER_ID" '.outputs.kafka_cluster_id.value == $cluster' "$STATE_PATH" >/dev/null; then
+            echo "::error::Open311 target is not on cluster $OPEN311_CLUSTER_ID"
+            exit 1
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Open311 Kafka checkpoint
+        id: open311_checkpoint
+        if: ${{ !cancelled() && steps.open311_target.outputs.enabled == 'true' }}
+        uses: actions/cache/restore@v5.1.0
+        with:
+          path: ${{ env.OPEN311_STATE_PATH }}
+          key: open311-${{ env.OPEN311_CLUSTER_ID }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: open311-${{ env.OPEN311_CLUSTER_ID }}-${{ github.ref_name }}-
+
+      - name: Publish and read back the Open311 Kafka batch
+        id: open311
+        if: ${{ !cancelled() && steps.open311_checkpoint.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          set -a
+          source /tmp/kafka-creds.env
+          set +a
+          python3 -m ingest.open311 --once --sink kafka --verify-kafka \
+            --state-path "$OPEN311_STATE_PATH" | tee /tmp/open311-evidence.txt
+
+      - name: Save Open311 Kafka checkpoint
+        if: ${{ !cancelled() && steps.open311.outcome == 'success' }}
+        uses: actions/cache/save@v5.1.0
+        with:
+          path: ${{ env.OPEN311_STATE_PATH }}
+          key: ${{ steps.open311_checkpoint.outputs.cache-primary-key }}
 
       - name: Verify raw topic has messages (counts only)
+        if: ${{ !cancelled() && steps.ddot.outcome == 'success' }}
         env:
           VERIFY_TOPIC: ${{ env.RAW_TOPIC }}
           VERIFY_TIMEOUT_SECONDS: "60"
@@ -189,10 +225,15 @@ jobs:
             echo
             echo "- Bootstrap: \`${KAFKA_BOOTSTRAP_SERVERS:-unset}\`"
             echo "- DDOT Kafka target: \`${RAW_TOPIC}\`"
-            echo "- Open311 convention (PR #44): \`${OPEN311_TOPIC_PROVISIONAL}\` (not in Terraform; file sink only)"
+            echo "- Open311 Kafka target: \`${OPEN311_TOPIC}\` on \`${OPEN311_CLUSTER_ID}\`"
             echo "- Credentials: loaded from \`${STATE_ARTIFACT}\` sensitive outputs on the runner (masked; not logged)"
             echo
-            echo "Verification logs message **counts only** (see verify_count / verify_pass steps)."
+            echo "DDOT verification logs counts only. Open311 logs counts and field types, never request values."
+            if [[ -s /tmp/open311-evidence.txt ]]; then
+              echo '```text'
+              grep -E '^open311_kafka_(verified|sample_shape)=' /tmp/open311-evidence.txt || true
+              echo '```'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Scrub credential files

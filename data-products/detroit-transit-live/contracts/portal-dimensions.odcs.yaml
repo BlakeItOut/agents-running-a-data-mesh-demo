@@ -1,0 +1,226 @@
+# ODCS v3.2.0 — City of Detroit portal dimensions
+# Input port portal-dimensions.
+# ArcGIS Feature Layers. Not Kafka topics. Not joined by the Flink statement.
+
+apiVersion: v3.2.0
+kind: DataContract
+
+id: ec59492c-e183-5e10-bc8b-008291fad7ae
+name: Portal dimensions
+version: 0.1.0
+status: draft
+domain: transportation
+dataProduct: Detroit Transit Live
+tenant: streamhouse-builders-day
+
+description:
+  purpose: >
+    Contract for the three ArcGIS layers the dimension loaders snapshot.
+    Schools, DDOT bus stops, and current parcels.
+  limitations: >
+    None of these layers is a Kafka topic. The Flink enrichment does not
+    join them. Counts from returnCountOnly on 2026-12-13: schools 203,
+    DDOT bus stops 5107, parcels 380445. Git snapshots under
+    data/dimensions/ are older (schools retrieved 2026-12-12T02:05:44Z,
+    parcels 2026-12-12T01:43:15Z). Portal bus stops are not the GTFS
+    stops topic (5120 stops). No Schema Registry subject. No SLA.
+  usage: >
+    Query the FeatureServer layer. Loaders write normalized JSON to
+    data/dimensions/. A future join must publish a topic before an
+    output port can claim it.
+
+tags:
+  - arcgis
+  - detroit
+  - dimension
+
+servers:
+  - server: schools
+    type: api
+    environment: public
+    location: https://services2.arcgis.com/qvkbeam7Wirps6zC/arcgis/rest/services/Primary_and_Secondary_Schools/FeatureServer/0
+    description: >
+      Primary and Secondary Schools. Portal page
+      https://data.detroitmi.gov/datasets/detroitmi::primary-and-secondary-schools
+  - server: bus-stops
+    type: api
+    environment: public
+    location: https://services2.arcgis.com/qvkbeam7Wirps6zC/ArcGIS/rest/services/DDOT_Bus_Stops/FeatureServer/0
+    description: >
+      DDOT Bus Stops. Portal page
+      https://data.detroitmi.gov/datasets/detroitmi::ddot-bus-stops
+  - server: parcels
+    type: api
+    environment: public
+    location: https://services2.arcgis.com/qvkbeam7Wirps6zC/ArcGIS/rest/services/Parcels_Current/FeatureServer/0
+    description: >
+      Parcels (Current). Portal page
+      https://data.detroitmi.gov/datasets/detroitmi::parcels-current
+
+schema:
+  - name: School
+    physicalName: data/dimensions/schools.json
+    logicalType: object
+    physicalType: json
+    businessName: School
+    description: One normalized school. Identity is the CEPI entity_code.
+    dataGranularityDescription: One educational institution
+    properties:
+      - name: entity_code
+        logicalType: string
+        physicalType: string
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        description: CEPI EEM entity code. Rows without it are dropped.
+        classification: public
+        quality:
+          - type: library
+            metric: nullValues
+            mustBe: 0
+            dimension: completeness
+            severity: error
+            businessImpact: operational
+            description: entity_code is the school key
+      - name: entity_name
+        logicalType: string
+        physicalType: string
+        required: false
+        classification: public
+      - name: address
+        logicalType: string
+        physicalType: string
+        required: false
+        classification: public
+      - name: lat
+        logicalType: number
+        physicalType: double
+        required: false
+        classification: public
+      - name: lon
+        logicalType: number
+        physicalType: double
+        required: false
+        classification: public
+      - name: parcel_id
+        logicalType: string
+        physicalType: string
+        required: false
+        description: Parcel id on the school record. Not a join that runs today.
+        classification: public
+  - name: PortalBusStop
+    physicalName: data/dimensions/bus_stops.json
+    logicalType: object
+    physicalType: json
+    businessName: Portal bus stop
+    description: One DDOT bus stop from the ArcGIS layer. Not a GTFS stop_id.
+    dataGranularityDescription: One portal bus stop
+    properties:
+      - name: bus_stop_id
+        logicalType: integer
+        physicalType: long
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        classification: public
+        quality:
+          - type: library
+            metric: nullValues
+            mustBe: 0
+            dimension: completeness
+            severity: error
+            businessImpact: operational
+            description: bus_stop_id is the portal stop key
+      - name: location
+        logicalType: string
+        physicalType: string
+        required: false
+        classification: public
+      - name: route_number
+        logicalType: string
+        physicalType: string
+        required: false
+        classification: public
+      - name: route_name
+        logicalType: string
+        physicalType: string
+        required: false
+        classification: public
+      - name: lat
+        logicalType: number
+        physicalType: double
+        required: false
+        classification: public
+      - name: lon
+        logicalType: number
+        physicalType: double
+        required: false
+        classification: public
+  - name: Parcel
+    physicalName: data/dimensions/parcels.json.gz
+    logicalType: object
+    physicalType: json
+    businessName: Parcel centroid
+    description: >
+      One current-tax-year parcel. Geometry is the centroid. Taxpayer
+      fields are omitted by the loader.
+    dataGranularityDescription: One parcel
+    properties:
+      - name: parcel_number
+        logicalType: string
+        physicalType: string
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        classification: public
+        quality:
+          - type: library
+            metric: nullValues
+            mustBe: 0
+            dimension: completeness
+            severity: error
+            businessImpact: operational
+            description: parcel_number is the parcel key
+      - name: address
+        logicalType: string
+        physicalType: string
+        required: false
+        classification: public
+      - name: council_district
+        logicalType: string
+        physicalType: string
+        required: false
+        classification: public
+      - name: zoning
+        logicalType: string
+        physicalType: string
+        required: false
+        classification: public
+      - name: lat
+        logicalType: number
+        physicalType: double
+        required: false
+        classification: public
+      - name: lon
+        logicalType: number
+        physicalType: double
+        required: false
+        classification: public
+
+team:
+  name: Detroit Transit Live
+  description: Owns the DDOT live vehicle product on cluster lkc-81owqp7
+  members:
+    - username: BlakeItOut
+      name: Blake
+      role: owner
+      dateIn: "2026-12-13"
+
+support:
+  - channel: GitHub Issues
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/issues
+    description: Portal dimension questions
+    tool: ticket
+    scope: issues
+
+contractCreatedTs: "2026-12-13T14:43:21Z"

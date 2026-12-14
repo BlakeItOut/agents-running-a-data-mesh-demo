@@ -86,7 +86,7 @@ for heading in ("## Job title", "## Company", "## Work email"):
         print(f"FAIL: {heading} contains an email address")
         sys.exit(1)
 
-if "https://raw.githubusercontent.com/BlakeItOut/agents-running-a-data-mesh-demo/cursor/submission-final-assembly-form-ready-887a/submission/lineage-export.json" not in doc:
+if "https://raw.githubusercontent.com/BlakeItOut/agents-running-a-data-mesh-demo/main/submission/lineage-export.json" not in doc:
     print("FAIL: form lineage link is missing")
     sys.exit(1)
 

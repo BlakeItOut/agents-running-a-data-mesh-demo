@@ -95,6 +95,28 @@ output "lightning_table_topic" {
   value       = confluent_rtce_topic.enriched_vehicle_positions.topic_name
 }
 
+output "schema_registry_id" {
+  description = "Schema Registry cluster ID for env detroit-transit-mesh"
+  value       = data.confluent_schema_registry_cluster.detroit.id
+}
+
+output "schema_registry_api_key" {
+  description = "Schema Registry API key for governance writes"
+  value       = confluent_api_key.schema_registry.id
+  sensitive   = true
+}
+
+output "schema_registry_api_secret" {
+  description = "Schema Registry API secret for governance writes"
+  value       = confluent_api_key.schema_registry.secret
+  sensitive   = true
+}
+
+output "governed_schema_subjects" {
+  description = "Schema Registry subjects Terraform registers"
+  value       = sort(keys(confluent_schema.governed))
+}
+
 output "quick_start_info" {
   description = "Non-sensitive connection summary for agents and local tooling"
   value = {

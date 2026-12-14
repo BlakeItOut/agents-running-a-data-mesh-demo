@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from datetime import datetime, timezone
 from typing import Any
 
@@ -14,6 +15,16 @@ def _as_str(value: Any) -> str | None:
     if value is None:
         return None
     return str(value)
+
+
+def _as_coordinate(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+        return None
+    try:
+        coordinate = float(value)
+    except (ValueError, OverflowError):
+        return None
+    return coordinate if math.isfinite(coordinate) else None
 
 
 def _utcnow_iso() -> str:
@@ -38,20 +49,20 @@ def normalize_request(
         "event_type": event_type,
         "service_request_id": str(request_id),
         "service_code": _as_str(raw.get("service_code")),
-        "service_name": raw.get("service_name"),
-        "status": raw.get("status"),
-        "status_notes": raw.get("status_notes"),
-        "description": raw.get("description"),
-        "agency_responsible": raw.get("agency_responsible"),
-        "address": raw.get("address"),
+        "service_name": _as_str(raw.get("service_name")),
+        "status": _as_str(raw.get("status")),
+        "status_notes": _as_str(raw.get("status_notes")),
+        "description": _as_str(raw.get("description")),
+        "agency_responsible": _as_str(raw.get("agency_responsible")),
+        "address": _as_str(raw.get("address")),
         "address_id": _as_str(raw.get("address_id")),
         "zipcode": _as_str(raw.get("zipcode")),
-        "lat": raw.get("lat"),
-        "lon": raw.get("long"),
-        "media_url": raw.get("media_url"),
-        "requested_datetime": raw.get("requested_datetime"),
-        "updated_datetime": raw.get("updated_datetime"),
-        "expected_datetime": raw.get("expected_datetime"),
-        "service_notice": raw.get("service_notice"),
+        "lat": _as_coordinate(raw.get("lat")),
+        "lon": _as_coordinate(raw.get("long")),
+        "media_url": _as_str(raw.get("media_url")),
+        "requested_datetime": _as_str(raw.get("requested_datetime")),
+        "updated_datetime": _as_str(raw.get("updated_datetime")),
+        "expected_datetime": _as_str(raw.get("expected_datetime")),
+        "service_notice": _as_str(raw.get("service_notice")),
         "ingested_at": ingested_at or _utcnow_iso(),
     }

@@ -40,21 +40,21 @@ Fixture plan evidence is `products/evidence/module-plan.txt`.
 | Opportunity Scan inputs | lineage | gap | Present: schools loader, parcels loader, GTFS dimension loader. No demolition file. No land-bank file. Transit is the Transit Live container. Open311 is its own row. No ODPS for the scan. |
 | Opportunity Scan inputs | streaming_agent | gap | Present: schools loader, parcels loader, GTFS dimension loader. No demolition file. No land-bank file. Transit is the Transit Live container. Open311 is its own row. No ODPS for the scan. |
 | Opportunity Scan inputs | lightning_tables | gap | Present: schools loader, parcels loader, GTFS dimension loader. No demolition file. No land-bank file. Transit is the Transit Live container. Open311 is its own row. No ODPS for the scan. |
-| Open311 | container | gap | No container, ODPS, or ODCS. ingest/open311/topics.py names detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
-| Open311 | odps_manifest | gap | No container, ODPS, or ODCS. ingest/open311/topics.py names detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
-| Open311 | odcs_output_ports | gap | No container, ODPS, or ODCS. ingest/open311/topics.py names detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
-| Open311 | schema_registry | gap | No container, ODPS, or ODCS. ingest/open311/topics.py names detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
-| Open311 | terraform_module | gap | No container, ODPS, or ODCS. ingest/open311/topics.py names detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
-| Open311 | catalog_tags | gap | No container, ODPS, or ODCS. ingest/open311/topics.py names detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
-| Open311 | business_metadata | gap | No container, ODPS, or ODCS. ingest/open311/topics.py names detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
-| Open311 | data_quality_rules | gap | No container, ODPS, or ODCS. ingest/open311/topics.py names detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
-| Open311 | lifecycle | gap | No container, ODPS, or ODCS. ingest/open311/topics.py names detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
-| Open311 | maturity | gap | No container, ODPS, or ODCS. ingest/open311/topics.py names detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
-| Open311 | owner | gap | No container, ODPS, or ODCS. ingest/open311/topics.py names detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
-| Open311 | ports | gap | No container, ODPS, or ODCS. ingest/open311/topics.py names detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
-| Open311 | lineage | gap | No container, ODPS, or ODCS. ingest/open311/topics.py names detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
-| Open311 | streaming_agent | gap | No container, ODPS, or ODCS. ingest/open311/topics.py names detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
-| Open311 | lightning_tables | gap | No container, ODPS, or ODCS. ingest/open311/topics.py names detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
+| Open311 | container | gap | No container, ODPS, or ODCS. ingest/open311/topics.py does not name detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
+| Open311 | odps_manifest | gap | No container, ODPS, or ODCS. ingest/open311/topics.py does not name detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
+| Open311 | odcs_output_ports | gap | No container, ODPS, or ODCS. ingest/open311/topics.py does not name detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
+| Open311 | schema_registry | gap | No container, ODPS, or ODCS. ingest/open311/topics.py does not name detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
+| Open311 | terraform_module | gap | No container, ODPS, or ODCS. ingest/open311/topics.py does not name detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
+| Open311 | catalog_tags | gap | No container, ODPS, or ODCS. ingest/open311/topics.py does not name detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
+| Open311 | business_metadata | gap | No container, ODPS, or ODCS. ingest/open311/topics.py does not name detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
+| Open311 | data_quality_rules | gap | No container, ODPS, or ODCS. ingest/open311/topics.py does not name detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
+| Open311 | lifecycle | gap | No container, ODPS, or ODCS. ingest/open311/topics.py does not name detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
+| Open311 | maturity | gap | No container, ODPS, or ODCS. ingest/open311/topics.py does not name detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
+| Open311 | owner | gap | No container, ODPS, or ODCS. ingest/open311/topics.py does not name detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
+| Open311 | ports | gap | No container, ODPS, or ODCS. ingest/open311/topics.py does not name detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
+| Open311 | lineage | gap | No container, ODPS, or ODCS. ingest/open311/topics.py does not name detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
+| Open311 | streaming_agent | gap | No container, ODPS, or ODCS. ingest/open311/topics.py does not name detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
+| Open311 | lightning_tables | gap | No container, ODPS, or ODCS. ingest/open311/topics.py does not name detroit.civic.raw.open311_requests. That name is not in terraform/topics.tf. The poller writes a file sink. |
 | Ops events backbone | container | gap | no products container.yaml; product lives in data-products/build-events |
 | Ops events backbone | odps_manifest | pass | data-products/build-events/build-events.odps.yaml |
 | Ops events backbone | odcs_output_ports | pass | data-products/build-events/build-events.odcs.yaml |

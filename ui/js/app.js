@@ -294,8 +294,10 @@ function render(snapshot) {
   pill.className = `trust-pill ${snapshot.trust.claim_status === "proven" ? "proven" : "provisional"}`;
   const vehicleMeta = snapshot.sources.vehicles || {};
   const notes = (snapshot.prompt_notes || []).join(" ");
+  const source = document.getElementById("source-banner");
+  if (snapshot.screen_label) source.textContent = snapshot.screen_label;
   document.getElementById("trust-strip").textContent =
-    `${snapshot.trust.detail} ${notes} Vehicles: ${vehicleMeta.count ?? 0} at ${vehicleMeta.fetched_at || "n/a"}.`;
+    `${snapshot.trust.detail} ${notes} Vehicles: ${vehicleMeta.count ?? 0} at ${vehicleMeta.fetched_at || "n/a"} (${vehicleMeta.origin || "unlabeled"}).`;
   document.getElementById("map-note").textContent =
     `Equirectangular city outline. ${snapshot.map.vehicles.length} buses, ${snapshot.clusters.length} schools, ${snapshot.map.parcel_pins.length} land-bank sample pins.`;
   syncLevers(snapshot.scoring);

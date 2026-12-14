@@ -1,0 +1,164 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "agent_status": {
+      "connect.index": 11,
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "alert_header": {
+      "connect.index": 10,
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "avg_speed_mps": {
+      "connect.index": 8,
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "connect.type": "float64",
+          "type": "number"
+        }
+      ]
+    },
+    "kind": {
+      "connect.index": 0,
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "response": {
+      "connect.index": 13,
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "route_id": {
+      "connect.index": 1,
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "route_long_name": {
+      "connect.index": 3,
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "route_short_name": {
+      "connect.index": 2,
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "signal": {
+      "connect.index": 9,
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "stop_count": {
+      "connect.index": 7,
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "connect.type": "int64",
+          "type": "number"
+        }
+      ]
+    },
+    "summary": {
+      "connect.index": 12,
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "vehicle_count": {
+      "connect.index": 6,
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "connect.type": "int64",
+          "type": "number"
+        }
+      ]
+    },
+    "window_end": {
+      "connect.index": 5,
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "window_start": {
+      "connect.index": 4,
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "title": "Record",
+  "type": "object"
+}

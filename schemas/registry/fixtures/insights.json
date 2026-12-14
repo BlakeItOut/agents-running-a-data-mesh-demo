@@ -1,0 +1,15 @@
+{
+  "kind": "headway_gap",
+  "route_id": "39",
+  "route_short_name": "39",
+  "route_long_name": "Puritan",
+  "window_start": "2026-12-13 14:33:00.000",
+  "window_end": "2026-12-13 14:34:00.000",
+  "vehicle_count": 1,
+  "stop_count": 0,
+  "avg_speed_mps": 6.705599784851074,
+  "signal": "headway_gap",
+  "agent_status": "SUCCESS",
+  "summary": "One vehicle was observed on the Puritan route in the last minute.",
+  "response": "{\"kind\":\"headway_gap\",\"severity\":\"info\",\"audience\":\"operator\",\"summary\":\"One vehicle was observed on the Puritan route in the last minute.\"}"
+}

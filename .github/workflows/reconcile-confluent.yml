@@ -24,6 +24,14 @@ on:
         description: "Also run the submission form Cloud readback"
         type: boolean
         default: false
+      mode:
+        description: "full runs plan plus live readback; schema-readback lists Schema Registry subjects only"
+        required: false
+        type: choice
+        options:
+          - full
+          - schema-readback
+        default: full
 
 permissions:
   contents: read
@@ -65,12 +73,14 @@ jobs:
           echo "Confluent Cloud API credentials are present (values not logged)."
 
       - name: Setup Terraform
+        if: github.event_name == 'pull_request' || github.event.inputs.mode != 'schema-readback'
         uses: hashicorp/setup-terraform@v3.1.2
         with:
           terraform_version: "1.9.8"
           terraform_wrapper: false
 
       - name: Restore terraform-state artifact
+        if: github.event_name == 'pull_request' || github.event.inputs.mode != 'schema-readback'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -104,8 +114,47 @@ jobs:
           echo "STATE_RESTORED=true" >> "$GITHUB_ENV"
           echo "Restored terraform.tfstate (path only; secrets not logged)."
 
+      - name: Schema Registry credentials for plan refresh
+        if: github.event_name == 'pull_request' || github.event.inputs.mode != 'schema-readback'
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, json, os, urllib.request
+          key = os.environ["CONFLUENT_CLOUD_API_KEY"]
+          secret = os.environ["CONFLUENT_CLOUD_API_SECRET"]
+          auth = base64.b64encode(f"{key}:{secret}".encode()).decode()
+          body = json.dumps({
+              "spec": {
+                  "display_name": "detroit-schema-plan-refresh",
+                  "description": "Short-lived key so terraform plan can refresh imported schemas.",
+                  "owner": {"id": "sa-r297on0"},
+                  "resource": {"id": "lsrc-yoxm98j", "environment": "env-n9y8kv"},
+              }
+          }).encode()
+          req = urllib.request.Request(
+              "https://api.confluent.cloud/iam/v2/api-keys",
+              data=body,
+              method="POST",
+              headers={"Authorization": f"Basic {auth}", "Content-Type": "application/json"},
+          )
+          with urllib.request.urlopen(req, timeout=60) as resp:
+              created = json.load(resp)
+          sr_key = created["id"]
+          sr_secret = created["spec"]["secret"]
+          endpoint = "https://psrc-4m2v5xk.us-east-1.aws.confluent.cloud"
+          print(f"::add-mask::{sr_secret}")
+          with open(os.environ["GITHUB_ENV"], "a") as fh:
+              fh.write(f"SCHEMA_REGISTRY_API_KEY={sr_key}\n")
+              fh.write(f"SCHEMA_REGISTRY_API_SECRET={sr_secret}\n")
+              fh.write(f"SCHEMA_REGISTRY_REST_ENDPOINT={endpoint}\n")
+              fh.write(f"CATALOG_REST_ENDPOINT={endpoint}\n")
+              fh.write("SCHEMA_REGISTRY_ID=lsrc-yoxm98j\n")
+          print(f"NOTICE: minted plan-refresh key id={sr_key} (secret not logged)")
+          PY
+
       - name: Terraform init + validate + plan
         id: plan
+        if: github.event_name == 'pull_request' || github.event.inputs.mode != 'schema-readback'
         working-directory: ${{ env.WORKING_DIR }}
         run: |
           set -euo pipefail
@@ -166,7 +215,42 @@ jobs:
           print(out.read_text())
           PY
 
+      - name: Schema Registry subject readback
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/schema-registry
+          python3 scripts/ci/schema_registry_readback.py \
+            --out artifacts/schema-registry/subjects.json
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          doc = json.loads(Path("artifacts/schema-registry/subjects.json").read_text())
+          lines = [
+              "## Schema Registry readback",
+              "",
+              f"- Cluster: `{doc['cluster'].get('id')}` package `{doc['cluster'].get('package')}`",
+              f"- Global compatibility: `{doc.get('global_compatibility')}`",
+              f"- Subjects: **{doc.get('subject_count')}**",
+              "",
+              "| subject | version | id | type | compatibility |",
+              "| --- | ---: | ---: | --- | --- |",
+          ]
+          for sub in doc.get("subjects") or []:
+              lines.append(
+                  f"| `{sub.get('subject')}` | {sub.get('version')} | {sub.get('id')} | {sub.get('schemaType')} | {sub.get('compatibility')} |"
+              )
+          if not doc.get("subjects"):
+              lines.append("| (none) | | | | |")
+          summary = Path("artifacts/schema-registry/subjects.md")
+          summary.write_text("\n".join(lines) + "\n")
+          print(summary.read_text())
+          with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as fh:
+              fh.write("\n".join(lines) + "\n")
+          PY
+
       - name: Load Kafka credentials from Terraform state (runner-only)
+        if: always() && (github.event_name == 'pull_request' || github.event.inputs.mode != 'schema-readback')
         run: |
           set -euo pipefail
           python3 scripts/ci/load_kafka_env_from_tfstate.py \
@@ -181,6 +265,7 @@ jobs:
           echo "Kafka credentials loaded (masked; values not printed)."
 
       - name: Live readbacks (Cloud REST + Kafka REST)
+        if: always() && (github.event_name == 'pull_request' || github.event.inputs.mode != 'schema-readback')
         run: |
           set -euo pipefail
           set -a
@@ -343,6 +428,7 @@ jobs:
           name: ${{ env.EVIDENCE_ARTIFACT }}-${{ github.run_id }}
           path: |
             artifacts/reconcile/
+            artifacts/schema-registry/
           if-no-files-found: warn
           retention-days: 14
 
@@ -350,6 +436,25 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
+          if [[ -n "${SCHEMA_REGISTRY_API_KEY:-}" ]]; then
+            python3 - <<'PY'
+          import base64, os, urllib.request
+          key = os.environ["CONFLUENT_CLOUD_API_KEY"]
+          secret = os.environ["CONFLUENT_CLOUD_API_SECRET"]
+          auth = base64.b64encode(f"{key}:{secret}".encode()).decode()
+          sr_key = os.environ.get("SCHEMA_REGISTRY_API_KEY", "")
+          req = urllib.request.Request(
+              f"https://api.confluent.cloud/iam/v2/api-keys/{sr_key}",
+              method="DELETE",
+              headers={"Authorization": f"Basic {auth}"},
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=60) as resp:
+                  print(f"NOTICE: deleted plan-refresh key id={sr_key} HTTP {resp.status}")
+          except Exception as exc:
+              print(f"WARN: plan-refresh key delete failed: {exc}")
+          PY
+          fi
           rm -f /tmp/kafka-creds.env
           rm -f /tmp/tf-state-restore/terraform.tfstate
           rm -f terraform/terraform.tfstate terraform/terraform.tfstate.backup terraform/tfplan

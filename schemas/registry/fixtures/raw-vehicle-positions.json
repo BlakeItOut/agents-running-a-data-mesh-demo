@@ -1,0 +1,32 @@
+{
+  "topic": "detroit.transit.raw.vehicle_positions",
+  "feed": "vehicles",
+  "key": "1407",
+  "entity_id": "89",
+  "agency_id": "DDOT",
+  "is_deleted": false,
+  "feed_timestamp": 1797172449,
+  "ingest_ts": "2026-12-13T14:34:23.124300Z",
+  "trip": {
+    "trip_id": "5185010",
+    "route_id": "7",
+    "schedule_relationship": "SCHEDULED"
+  },
+  "trip_id": "5185010",
+  "route_id": "7",
+  "vehicle": {
+    "id": "1407"
+  },
+  "vehicle_id": "1407",
+  "position": {
+    "latitude": 42.431846618652344,
+    "longitude": -83.126708984375,
+    "bearing": 90.0,
+    "speed": 15.199359893798828
+  },
+  "latitude": 42.431846618652344,
+  "longitude": -83.126708984375,
+  "bearing": 90.0,
+  "speed": 15.199359893798828,
+  "timestamp": 1797172421
+}

@@ -1,0 +1,179 @@
+# ODCS v3.2.0 — DDOT service alerts (poller JSON)
+# Output port service-alerts.
+# Topic was empty at the 14:27Z read-back. PR #87 wrote 2 alerts at 14:34Z.
+
+apiVersion: v3.2.0
+kind: DataContract
+
+id: 7635755f-73b1-56d9-b89c-5ddd5a7293f8
+name: Service alerts
+version: 0.1.0
+status: draft
+domain: transportation
+dataProduct: Detroit Transit Live
+tenant: streamhouse-builders-day
+
+description:
+  purpose: >
+    Contract for JSON service alerts the DDOT poller writes to
+    detroit.transit.service_alerts from
+    https://www.myddotbus.com/gtfsrt/alerts.
+  limitations: >
+    Retained count was 0 at 2026-12-13T14:27:41Z (Actions run
+    49121511725), so no wire sample and no Schema Registry subject were
+    observed. PR #87 produced alerts=2 at 2026-12-13T14:34:23Z and
+    retention moved 0 to 2. The field list is the poller
+    (ingest/ddot_gtfsrt normalize_alert plus the Kafka sink envelope),
+    not a captured Schema Registry schema. Flink is not required for
+    this topic. No SLA.
+  usage: >
+    Consume detroit.transit.service_alerts as UTF-8 JSON. header is the
+    English text the Streaming Agent reads. informed_entity lists the
+    affected routes.
+
+tags:
+  - transit
+  - json
+  - alerts
+
+servers:
+  - server: lkc-81owqp7
+    type: kafka
+    environment: env-n9y8kv
+    host: lkc-81owqp7.us-east-1.aws.public.confluent.cloud:9092
+    format: json
+    description: Bootstrap for cluster lkc-81owqp7. Topic detroit.transit.service_alerts.
+    customProperties:
+      - property: clusterId
+        value: lkc-81owqp7
+      - property: topic
+        value: detroit.transit.service_alerts
+      - property: schemaRegistryClusterId
+        value: lsrc-yoxm98j
+      - property: schemaRegistryEndpoint
+        value: https://psrc-4m2v5xk.us-east-1.aws.confluent.cloud
+      - property: schemaRegistrySubjectStatus
+        value: not-observed
+        description: >
+          The topic was empty when /subjects was probed (HTTP 401) and
+          when values were sampled. No subject is named here.
+
+schema:
+  - name: ServiceAlert
+    physicalName: detroit.transit.service_alerts
+    logicalType: object
+    physicalType: topic
+    businessName: DDOT service alert
+    description: One GTFS-RT alert entity after poller normalization.
+    dataGranularityDescription: One alert entity from one poll
+    properties:
+      - name: key
+        logicalType: string
+        physicalType: string
+        required: true
+        description: Kafka key. entity_id when vehicle_id and trip_id are absent.
+        classification: public
+      - name: topic
+        logicalType: string
+        physicalType: string
+        required: true
+        classification: public
+      - name: feed
+        logicalType: string
+        physicalType: string
+        required: true
+        description: alerts
+        classification: public
+      - name: entity_id
+        logicalType: string
+        physicalType: string
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        criticalDataElement: true
+        classification: public
+        quality:
+          - type: library
+            metric: nullValues
+            mustBe: 0
+            dimension: completeness
+            severity: error
+            businessImpact: operational
+            description: entity_id identifies the alert
+      - name: agency_id
+        logicalType: string
+        physicalType: string
+        required: true
+        classification: public
+      - name: is_deleted
+        logicalType: boolean
+        physicalType: boolean
+        required: true
+        classification: public
+      - name: feed_timestamp
+        logicalType: integer
+        physicalType: long
+        required: true
+        classification: public
+      - name: ingest_ts
+        logicalType: string
+        physicalType: string
+        required: true
+        classification: public
+      - name: cause
+        logicalType: string
+        physicalType: string
+        required: false
+        description: GTFS-RT Alert.Cause name when the feed sets it.
+        classification: public
+      - name: effect
+        logicalType: string
+        physicalType: string
+        required: false
+        classification: public
+      - name: header
+        logicalType: string
+        physicalType: string
+        required: false
+        description: First English header translation. The alert agent skips rows with no header.
+        classification: public
+      - name: description
+        logicalType: string
+        physicalType: string
+        required: false
+        classification: public
+      - name: header_text
+        logicalType: object
+        physicalType: object
+        required: false
+        description: Full translated header.
+        classification: public
+      - name: description_text
+        logicalType: object
+        physicalType: object
+        required: false
+        classification: public
+      - name: informed_entity
+        logicalType: array
+        physicalType: array
+        required: true
+        description: Affected selectors. Empty array when the feed has none.
+        classification: public
+
+team:
+  name: Detroit Transit Live
+  description: Owns the DDOT live vehicle product on cluster lkc-81owqp7
+  members:
+    - username: BlakeItOut
+      name: Blake
+      role: owner
+      dateIn: "2026-12-13"
+
+support:
+  - channel: GitHub Issues
+    url: https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/issues
+    description: Contract questions
+    tool: ticket
+    scope: issues
+
+contractCreatedTs: "2026-12-13T14:43:21Z"

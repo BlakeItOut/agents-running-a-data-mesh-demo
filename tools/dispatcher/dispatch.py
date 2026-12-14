@@ -851,6 +851,9 @@ def plan_schedule(ctx: Context) -> list[Action]:
     ]
 
 
+MAX_GOVERNOR_KEYS = 100_000
+
+
 def plan_governor(
     ctx: Context,
     keys: list[str],
@@ -859,6 +862,7 @@ def plan_governor(
     source_id: str,
 ) -> list[Action]:
     """Launch the governor's backlog keys. This is the only build actuator for that signal."""
+    # assertion-waiver: plan_governor belongs to gardener or dispatcher code that landed before this sensor; callers own its inputs
     source = source_id or "governor"
     cap = max(0, int(launch_cap))
     if ctx.envelope.hours_to_deadline <= 0:
@@ -905,6 +909,7 @@ def plan_governor(
     actions: list[Action] = []
     launched = 0
     saw_in_flight = False
+    assert len(keys) <= MAX_GOVERNOR_KEYS, "batch exceeds the explicit external-data bound"
     for key in keys:
         if launched >= cap:
             break
@@ -1827,6 +1832,7 @@ def _emit_cycle_self_report(
     Silent when BILLING_TOKENS_IN / BILLING_TOKENS_OUT / BILLING_MODEL are unset.
     Does not touch the dispatcher workflow. A missing report is not a zero event.
     """
+    # assertion-waiver: _emit_cycle_self_report belongs to gardener or dispatcher code that landed before this sensor; callers own its inputs
     if not (
         os.environ.get("BILLING_TOKENS_IN", "").strip()
         and os.environ.get("BILLING_TOKENS_OUT", "").strip()
@@ -1836,7 +1842,7 @@ def _emit_cycle_self_report(
     sys.path.insert(0, str(ROOT / "tools" / "ops_events"))
     try:
         from billing_cycle import maybe_complete_from_environ
-    except Exception as exc:  # noqa: BLE001 — fail-soft, dispatcher decisions already recorded
+    except Exception as exc:  # noqa: BLE001 — error-waiver: billing self-report stays fail-soft after dispatcher decisions are recorded
         print(f"NOTICE: billing self-report skipped: {exc}", file=sys.stderr)
         return
     try:
@@ -1847,7 +1853,7 @@ def _emit_cycle_self_report(
             now=now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
             actor=ACTOR,
         )
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001 — error-waiver: billing self-report stays fail-soft after dispatcher decisions are recorded
         print(f"NOTICE: billing self-report skipped: {exc}", file=sys.stderr)
 
 

@@ -401,10 +401,11 @@ Paste the fence. Leave [flink/sql/02b_create_enriched_vehicle_positions.sql](fli
 
 | | |
 | --- | --- |
-| Status | verified for the 404 and for the export. No console image. |
-| Form link | https://raw.githubusercontent.com/BlakeItOut/agents-running-a-data-mesh-demo/cursor/submission-final-assembly-form-ready-887a/submission/lineage-export.json |
+| Status | export verified. Console image not captured. |
+| Form link until the image exists | https://raw.githubusercontent.com/BlakeItOut/agents-running-a-data-mesh-demo/main/submission/lineage-export.json |
+| Drop-in image | `docs/evidence/lineage/stream-lineage.png` |
 
-Paste that raw URL. It is the declared-state export. The capture checklist, the 404 body, and the console login result are in [submission/LINEAGE.md](submission/LINEAGE.md).
+Paste the export URL until the png is on `main`. Then paste https://raw.githubusercontent.com/BlakeItOut/agents-running-a-data-mesh-demo/main/docs/evidence/lineage/stream-lineage.png. Navigation and the required nodes are in [submission/LINEAGE.md](submission/LINEAGE.md).
 
 `GET https://api.confluent.cloud/catalog/v1/lineage` returned HTTP 404 `route_not_found` on 2026-12-13. `GET https://api.confluent.cloud/catalog/v1/lineage/graph` returned the same 404.
 
@@ -414,9 +415,13 @@ The Schema Registry catalog host returned HTTP 401 to the Flink key and the Kafk
 
 | | |
 | --- | --- |
-| Status | UNVERIFIED |
+| Status | image committed. Paste the raw URL once this commit is on `main`. |
+| UI | [ui/index.html](ui/index.html). Four regions: prompt bar, map, current-state board, opportunity feed. |
+| Desktop | [docs/evidence/ui/app-screenshot-desktop.png](docs/evidence/ui/app-screenshot-desktop.png) |
+| Mobile | [docs/evidence/ui/app-screenshot-mobile.png](docs/evidence/ui/app-screenshot-mobile.png) |
+| Form link | https://raw.githubusercontent.com/BlakeItOut/agents-running-a-data-mesh-demo/main/docs/evidence/ui/app-screenshot-desktop.png |
 
-No `ui/`, `app/`, `frontend/`, or `web/` directory on `main` `2328760`. No png, jpg, jpeg, webp, or gif in the git tree. This session did not find a public image URL.
+The scan page labels its source. The amber line says the pins are the public DDOT GTFS-RT feed, not a consume of Kafka topic `detroit.transit.enriched.vehicle_positions`. The images are from PR #106.
 
 ## Job title
 
@@ -442,8 +447,8 @@ UNVERIFIED. IAM, the organization API, and terraform state returned no email for
 | Flink query | `spec.statement` of `detroit-transit-enrich-vehicle-positions` at 2026-12-13T21:22:40Z. SHA-256 `1f2d5d336ef646edc72004843bb85dfb3747805f1bbc2af996d7a0398b846a9a`. | verified |
 | Schema | Parsed subject `detroit.transit.enriched.vehicle_positions-value` version 1 id 100001 from run 49125138662 at 2026-12-13T15:03:17Z. Raw `schema` string was not stored. | verified parsed document. Raw string not retained. |
 | Stream lineage link | Declared export [submission/lineage-export.json](submission/lineage-export.json). Catalog route `https://api.confluent.cloud/catalog/v1/lineage` HTTP 404. | verified. This is the link to paste. |
-| Stream lineage screenshot | No image in the tree. Console URL is a login page. | UNVERIFIED as a public image |
-| App screenshot | No UI tree and no image file | UNVERIFIED |
+| Stream lineage screenshot | Catalog route still HTTP 404. Drop-in path `docs/evidence/lineage/stream-lineage.png`. Navigation in [submission/LINEAGE.md](submission/LINEAGE.md). | staged. Image not captured. |
+| App screenshot | [docs/evidence/ui/app-screenshot-desktop.png](docs/evidence/ui/app-screenshot-desktop.png) from PR #106 | image committed. Raw `main` URL after this lands. |
 | Job title | No IAM user payload | UNVERIFIED |
 | Company | No IAM or organization payload | UNVERIFIED |
 | Work email | No Confluent account email in any live payload | UNVERIFIED |

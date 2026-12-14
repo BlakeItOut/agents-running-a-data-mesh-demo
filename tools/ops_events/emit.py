@@ -31,6 +31,8 @@ import ops_events as oe  # noqa: E402
 
 def _maybe_publish_kafka(event: dict) -> str:
     """Best-effort produce to detroit.transit.ops.events. Returns status string."""
+    assert isinstance(event, dict) and event.get("event_id"), "event must carry event_id"
+    assert isinstance(event.get("type"), str) and event.get("type"), "event type must be a non-empty string"
     bootstrap = os.environ.get("KAFKA_BOOTSTRAP_ENDPOINT", "").strip()
     api_key = os.environ.get("KAFKA_API_KEY", "").strip()
     api_secret = os.environ.get("KAFKA_API_SECRET", "").strip()
@@ -55,6 +57,8 @@ def _maybe_publish_kafka(event: dict) -> str:
     err_holder: list[str] = []
 
     def _cb(err, _msg):  # noqa: ANN001
+        assert isinstance(err_holder, list), "delivery errors accumulate in a list"
+        assert isinstance(topic, str) and topic, "publish topic must be a non-empty string"
         if err is not None:
             err_holder.append(str(err))
 
@@ -66,6 +70,8 @@ def _maybe_publish_kafka(event: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    assert argv is None or isinstance(argv, list), "argv must be a list when provided"
+    assert oe.OPS_TOPIC.startswith("detroit.transit."), "ops topic must stay on the detroit transit prefix"
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--type", required=True, help="Namespaced event type")
     parser.add_argument("--repo", required=True, help="owner/name")

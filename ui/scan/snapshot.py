@@ -14,6 +14,31 @@ from .spatial import LAND_BANK, haversine_m
 FEED_LIMIT = 15
 PIN_SCHOOLS = 12
 PINS_PER_SCHOOL = 15
+
+# Shown on the page. The public feed is not the Flink Kafka product.
+NOT_KAFKA_LABEL = (
+    "Source: public DDOT GTFS-RT (https://www.myddotbus.com/gtfsrt/vehicles), "
+    "joined in this process to local GTFS files. "
+    "Not the Kafka topic detroit.transit.enriched.vehicle_positions. "
+    "Schools, stops, and parcels are committed dimension snapshots. "
+    "Opportunity ranks are computed on this page."
+)
+
+
+def screen_label(vehicle_meta: dict | None, vehicle_count: int) -> str:
+    """Sentence the page shows for where the pins and ranks came from."""
+    meta = vehicle_meta or {}
+    if meta.get("kafka_topic_read") is True:
+        topic = meta.get("topic") or "detroit.transit.enriched.vehicle_positions"
+        fetched = meta.get("fetched_at") or "unknown time"
+        return (
+            f"Source: Kafka topic {topic} ({vehicle_count} records at {fetched}). "
+            "Schools, stops, and parcels are committed dimension snapshots. "
+            "Opportunity ranks are computed on this page."
+        )
+    return NOT_KAFKA_LABEL
+
+
 _TOKEN = re.compile(r"[a-z0-9]+")
 _STOPWORDS = frozenset(
     {
@@ -299,10 +324,12 @@ def build_snapshot(
             }
         )
 
+    kafka_topic_read = (vehicle_meta or {}).get("kafka_topic_read") is True
     return {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "prompt": (prompt or "").strip(),
         "prompt_notes": notes,
+        "screen_label": screen_label(vehicle_meta, len(vehicles)),
         "trust": _trust(products),
         "scoring": scoring_document(levers),
         "products": [product.to_dict() for product in products],
@@ -318,6 +345,8 @@ def build_snapshot(
                 **(vehicle_meta or {}),
                 "error": vehicle_error,
                 "count": len(vehicles),
+                "origin": "kafka_topic" if kafka_topic_read else "public_gtfsrt",
+                "kafka_topic_read": kafka_topic_read,
                 "join": "route_id and stop_id to data/dimensions/gtfs_routes.json and gtfs_stops.json",
                 "flink_sql": "flink/sql/03_enrich_vehicle_positions.sql",
             },

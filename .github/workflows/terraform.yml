@@ -15,6 +15,7 @@
 #   gh workflow run terraform.yml -f mode=plan
 
 name: terraform
+run-name: terraform ${{ inputs.mode }} (${{ inputs.scope }})
 
 on:
   workflow_dispatch:
@@ -27,6 +28,19 @@ on:
           - plan
           - apply
         default: plan
+      targets:
+        description: "Optional space-separated Terraform addresses. When set, plan and apply use -target so unrelated drift is not applied."
+        required: false
+        type: string
+        default: ""
+      scope:
+        description: "Use open311 for a topic-only plan on the existing Detroit cluster. Combined with targets when both are set."
+        required: true
+        type: choice
+        options:
+          - stack
+          - open311
+        default: stack
 
 permissions:
   contents: read
@@ -38,9 +52,12 @@ env:
   WORKING_DIR: terraform
   STATE_ARTIFACT: terraform-state
   PLAN_ARTIFACT: terraform-plan
+  TF_SCOPE: ${{ inputs.scope || 'stack' }}
+  OPEN311_ADDRESS: 'confluent_kafka_topic.detroit_transit["detroit.civic.open311.requests"]'
 
 jobs:
   terraform:
+    if: github.event_name == 'workflow_dispatch'
     name: terraform-${{ github.event.inputs.mode }}
     runs-on: ubuntu-latest
     # RTCE create waits until phase ACTIVE (provider timeout 1h). Leave headroom past plan.
@@ -116,10 +133,29 @@ jobs:
 
       - name: Terraform plan
         id: plan
+        env:
+          TF_TARGETS: ${{ github.event.inputs.targets }}
         run: |
           set -euo pipefail
+          TARGET_ARGS=()
+          if [[ -n "${TF_TARGETS}" ]]; then
+            # shellcheck disable=SC2206
+            ADDRS=(${TF_TARGETS})
+            for addr in "${ADDRS[@]}"; do
+              echo "Using -target=${addr}"
+              TARGET_ARGS+=(-target="${addr}")
+            done
+          fi
+          if [[ "$TF_SCOPE" == open311 ]]; then
+            if [[ "${STATE_RESTORED:-false}" != true ]] || [[ "$(terraform output -raw kafka_cluster_id)" != lkc-81owqp7 ]]; then
+              echo "::error::Open311 requires the existing Terraform state for cluster lkc-81owqp7."
+              exit 1
+            fi
+            echo "Using -target=${OPEN311_ADDRESS}"
+            TARGET_ARGS+=("-target=${OPEN311_ADDRESS}")
+          fi
           set +e
-          terraform plan -input=false -no-color -out=tfplan -detailed-exitcode 2>&1 | tee plan.txt
+          terraform plan -input=false -no-color -out=tfplan -detailed-exitcode "${TARGET_ARGS[@]}" 2>&1 | tee plan.txt
           PLAN_RC=${PIPESTATUS[0]}
           set -e
           # detailed-exitcode: 0=no changes, 1=error, 2=changes present
@@ -158,6 +194,16 @@ jobs:
           import json, os, pathlib
           plan = json.loads(pathlib.Path("plan.json").read_text())
           changes = plan.get("resource_changes") or []
+          if os.environ["TF_SCOPE"] == "open311":
+              target = os.environ["OPEN311_ADDRESS"]
+              managed = [rc for rc in changes if rc.get("mode") == "managed"]
+              actions = [
+                  (rc["address"], rc["change"]["actions"])
+                  for rc in managed if rc["change"]["actions"] != ["no-op"]
+              ]
+              topic = next((rc["change"]["after"] for rc in managed if rc["address"] == target), None)
+              if actions not in ([], [(target, ["create"])]) or not topic or topic["kafka_cluster"][0]["id"] != "lkc-81owqp7":
+                  raise SystemExit("Open311 plan is not a topic-only create or no-op on lkc-81owqp7.")
           buckets = {"create": [], "update": [], "delete": [], "replace": []}
           for rc in changes:
               addr = rc.get("address") or ""
@@ -206,14 +252,18 @@ jobs:
               echo "(plan-resources.txt missing)"
             fi
             echo
-            echo "Full \`plan.txt\` / \`tfplan\` uploaded as workflow artifacts (\`${{ env.PLAN_ARTIFACT }}\`)."
+            if [[ "$TF_SCOPE" == open311 ]]; then
+              echo "Only the non-sensitive resource list is uploaded; the saved Open311 plan stays on the runner."
+            else
+              echo "Full \`plan.txt\` / \`tfplan\` uploaded as workflow artifacts (\`${{ env.PLAN_ARTIFACT }}\`)."
+            fi
             echo
             echo "### Local-state note"
             echo "No remote backend; state continuity is via the \`${{ env.STATE_ARTIFACT }}\` artifact only."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload plan artifacts
-        if: always() && hashFiles('terraform/tfplan') != ''
+        if: always() && env.TF_SCOPE != 'open311' && hashFiles('terraform/tfplan') != ''
         uses: actions/upload-artifact@v4.6.0
         with:
           name: ${{ env.PLAN_ARTIFACT }}-${{ github.run_id }}
@@ -225,8 +275,17 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      - name: Upload Open311 plan resource list
+        if: env.TF_SCOPE == 'open311'
+        uses: actions/upload-artifact@v4.6.0
+        with:
+          name: ${{ env.PLAN_ARTIFACT }}-${{ github.run_id }}
+          path: terraform/plan-resources.txt
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload terraform state (after plan)
-        if: always() && github.event.inputs.mode == 'plan'
+        if: always() && github.event.inputs.mode == 'plan' && env.TF_SCOPE != 'open311'
         uses: actions/upload-artifact@v4.6.0
         with:
           name: ${{ env.STATE_ARTIFACT }}

@@ -1,0 +1,103 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/schemas/registry/raw-vehicle-positions.schema.json",
+  "title": "RawVehiclePosition",
+  "description": "DDOT GTFS-Realtime vehicle position as published by ingest/ddot_gtfsrt KafkaSink onto detroit.transit.raw.vehicle_positions. Plain JSON, no Confluent wire header. PR #34 ODCS draft (vehicle-positions-enriched) names a different topic and an Avro enriched shape (event_id, event_ts, geohash). This subject keeps the poller field names. Shared semantics with that draft: agency_id, vehicle_id, trip_id, latitude, longitude, current_status, occupancy_status, ingest_ts. The live clock field is timestamp (Unix seconds), not event_ts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["topic", "feed", "key", "entity_id", "agency_id", "is_deleted", "feed_timestamp", "ingest_ts"],
+  "properties": {
+    "topic": {
+      "type": "string",
+      "description": "Kafka topic the sink wrote. Always detroit.transit.raw.vehicle_positions on this subject."
+    },
+    "feed": {
+      "type": "string",
+      "description": "GTFS-RT feed name. vehicles for this subject."
+    },
+    "key": {
+      "type": "string",
+      "description": "Kafka message key echoed into the value. Prefer vehicle_id, then trip_id, then entity_id."
+    },
+    "entity_id": {
+      "type": "string",
+      "description": "GTFS-RT FeedEntity.id."
+    },
+    "agency_id": {
+      "type": "string",
+      "description": "Agency identifier. DDOT for this poller. PR #34 ODCS: never drop agency_id when enriching."
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "description": "GTFS-RT FeedEntity.is_deleted."
+    },
+    "feed_timestamp": {
+      "type": "integer",
+      "description": "GTFS-RT FeedHeader.timestamp, Unix seconds."
+    },
+    "ingest_ts": {
+      "type": "string",
+      "description": "UTC timestamp when the poller normalized the entity (ISO-8601)."
+    },
+    "trip": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "GTFS-RT TripDescriptor when the entity has a trip.",
+      "properties": {
+        "trip_id": {"type": "string"},
+        "route_id": {"type": "string"},
+        "direction_id": {"type": "integer"},
+        "start_time": {"type": "string"},
+        "start_date": {"type": "string"},
+        "schedule_relationship": {"type": "string"}
+      }
+    },
+    "trip_id": {"type": "string", "description": "TripDescriptor.trip_id, flattened for Flink JSON_VALUE."},
+    "route_id": {"type": "string", "description": "TripDescriptor.route_id, flattened."},
+    "vehicle": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "GTFS-RT VehicleDescriptor.",
+      "properties": {
+        "id": {"type": "string"},
+        "label": {"type": "string"},
+        "license_plate": {"type": "string"}
+      }
+    },
+    "vehicle_id": {
+      "type": "string",
+      "description": "VehicleDescriptor.id. PR #34 ODCS vehicle_id."
+    },
+    "position": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "GTFS-RT Position.",
+      "properties": {
+        "latitude": {"type": "number"},
+        "longitude": {"type": "number"},
+        "bearing": {"type": "number"},
+        "odometer": {"type": "number"},
+        "speed": {"type": "number", "description": "Meters per second."}
+      }
+    },
+    "latitude": {"type": "number", "description": "WGS84 latitude. PR #34 ODCS latitude."},
+    "longitude": {"type": "number", "description": "WGS84 longitude. PR #34 ODCS longitude."},
+    "bearing": {"type": "number"},
+    "speed": {"type": "number", "description": "Meters per second."},
+    "timestamp": {
+      "type": "integer",
+      "description": "VehiclePosition.timestamp, Unix seconds. This is the live observation clock. The PR #34 draft calls the enriched clock event_ts."
+    },
+    "current_stop_sequence": {"type": "integer"},
+    "stop_id": {"type": "string"},
+    "current_status": {
+      "type": "string",
+      "description": "GTFS-RT VehicleStopStatus name. PR #34 ODCS current_status."
+    },
+    "congestion_level": {"type": "string"},
+    "occupancy_status": {
+      "type": "string",
+      "description": "GTFS-RT OccupancyStatus name when the agency publishes it. PR #34 ODCS occupancy_status."
+    }
+  }
+}

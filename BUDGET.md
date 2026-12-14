@@ -6,7 +6,7 @@ Pre-authorized envelope: `ENVELOPE_USD = 400` in [STEERING.md](STEERING.md). Val
 
 This file is the **spend plan**. Caps alone are not enough — every dollar is allocated below; actuals are logged against the plan; the path ends at zero.
 
-**Footprint priced:** PR #33 Terraform scaffold — Confluent environment (Stream Governance **ESSENTIALS**), **Standard** Kafka cluster (`SINGLE_ZONE`), Flink compute pool **`max_cfu = 5`**, AWS **`us-east-1`**, four Detroit-transit topics. Competition work may also use **Streaming Agents** and/or **Lightning Tables** (not provisioned as separate Terraform resources in #33; billed when used).
+**Footprint priced:** PR #33 Terraform scaffold — Confluent environment (Stream Governance was priced as **ESSENTIALS**; live package is **ADVANCED** as of 2026-12-13T14:36Z and cannot be downgraded without deleting the environment), **Standard** Kafka cluster (`SINGLE_ZONE`), Flink compute pool **`max_cfu = 5`**, AWS **`us-east-1`**, Detroit-transit topics. Competition work may also use **Streaming Agents** and/or **Lightning Tables** (not provisioned as separate Terraform resources in #33; billed when used).
 
 **All dollar figures below are ESTIMATES** unless marked otherwise. Each priced line states its **basis**. After the first `terraform apply`, verify rates in the Confluent Cloud billing/pricing surface and amend this plan via PR if actual unit rates or burn are **>20%** off the estimate (see [Rate verification](#rate-verification)).
 
@@ -33,23 +33,23 @@ Letter IDs **A / B / C / D** are the spend buckets referenced by standup / Flink
 | --- | ---: | --- | --- | --- | --- |
 | **A1.** Kafka Standard eCKU | 50 | **ESTIMATE** | #7 / C1 (enables #2–#6) | Fri eve → teardown | Public list **$0.75 / eCKU-hour** (Standard; AceMQ/Confluent pricing page check Dec 2026). Plan **~1 eCKU** for low GTFS-RT + four topics over **~54 cluster-hours** (Fri ~18:00 → Sun ~24:00) → ~$40.50; **$50** includes brief scale-up headroom. |
 | **A2.** Kafka network + storage | 10 | **ESTIMATE** | #2–#4 / C2–C3 | Fri → teardown | Public list **~$0.035–$0.050 / GB** in/out, **~$0.08 / GB-month** storage (Standard). Expected volume ≪ 5 GB over the weekend → tiny actual; **$10** is priced headroom, not a forecast of 5 GB. |
-| **A3.** Stream Governance Essentials | 0 | **ESTIMATE** | #7 / C1 | Fri → teardown | Essentials **$0 / hour** base; first **100 schemas free**, then ~$0.002 / schema-hour. Detroit track expects ≪ 100 schemas → **$0**. |
+| **A3.** Stream Governance | 20 | **ESTIMATE** | governance schemas | Fri → teardown | Live package is **ADVANCED** at about **$1 / hour** (console price). It was upgraded outside this plan on 2026-12-13T14:36Z. Downgrade deletes the environment, so the package stays. About **18 hours** from that read through submission is **~$18**. **$20** is that remainder, moved out of V1. Schema count stays inside the Advanced included count. Business metadata requires this package. |
 | **B1.** Flink SQL enrich / join jobs | 45 | **ESTIMATE** | #5 / C4 | Sat → submission | CFU billed on **usage**, not pool size (pool itself **$0**). Docs example rate **$0.21 / CFU-hour** (~$0.0035 / CFU-minute); region multiplier may apply. Plan ~**2 CFU** average × **~36 h** (Sat noon → Sun submission) ≈ $15; **$45** covers multi-statement jobs and spikes toward `max_cfu = 5` (worst-case 5×36×$0.21 ≈ $37.80). |
 | **B2.** Streaming Agents (CFU) | 80 | **CAPPED ALLOWANCE** | #5–#6 / C5 | Sat eve → submission | Agents run on Flink compute; **steady CFU draw is not responsibly forecastable** from public docs alone (workload-dependent). Allowance capped at the **per-action max ($80)** — do not open a single agent action above this without escalation. |
 | **B3.** Lightning Tables (CCU + storage) | 40 | **CAPPED ALLOWANCE** | #5–#6 / C5–C6 | Sun demo window | Public list **$0.105 / CCU-hour** (+ **$0.029 / GB-month** materialized storage). Query/materialization pattern unknown until demo path is chosen → **capped allowance**, not a point estimate. Prefer burning B1/B2 first if Agent-only proof suffices. |
 | **C1.** Ingest-phase Kafka / publish burn | 35 | **ESTIMATE** | #2–#4 / C2–C3 | Sat | Extra eCKU minutes, partition traffic, and consumer fan-out while pollers + dim loaders run Saturday. Basis: residual of A1/A2 math under heavier Sat write/read; kept separate so Sat checkpoints show ingest-attributable burn. |
 | **C2.** Optional managed connectors | 25 | **CAPPED ALLOWANCE** | #2–#4 | Sat | **Not in #33 scaffold** (custom pollers expected). If a Confluent managed connector is introduced, task/throughput SKUs vary by connector — **cannot price responsibly** until chosen → **$25** capped allowance; amendment PR if a specific connector is selected. |
 | **D1.** Demo / submission surge | 50 | **CAPPED ALLOWANCE** | #5–#6 / C5–C8 | Sun noon → submission | Concurrent UI, lineage screenshots, Agent/Lightning demos, interactive Flink. Unknown concurrency → allowance (still ≤ per-action cap per discrete action). |
-| **V1.** Rate-verification buffer | 40 | **CAPPED ALLOWANCE** | #7 / C1 | Fri night (after first apply) | Absorb region multipliers or list-vs-console deltas discovered in [Rate verification](#rate-verification). If unused, remains available to later phases via amendment or closes as underspend at teardown. |
+| **V1.** Rate-verification buffer | 20 | **CAPPED ALLOWANCE** | #7 / C1 | Fri night (after first apply) | Was $40. **$20** moved to A3 on 2026-12-13 to fund the live Advanced package through submission. What remains still absorbs rate deltas. |
 | **T1.** Teardown closeout | 25 | **CAPPED ALLOWANCE** | C8 → teardown | Post-submission | Keep billable resources only until submission evidence is captured, then **`terraform destroy`** (or equivalent) to return billable footprint to **zero**. Any unspent T1/V1/etc. is logged as underspend; final ledger remaining must be **0**. |
 | **Total** | **400** | | | | |
 
-**Sum check:** 50 + 10 + 0 + 45 + 80 + 40 + 35 + 25 + 50 + 40 + 25 = **400**.
+**Sum check:** 50 + 10 + 20 + 45 + 80 + 40 + 35 + 25 + 50 + 20 + 25 = **400**.
 
 ### What is *not* a separate billable line
 
 - Flink **compute pool** presence (max 5 CFU) — no base charge; spend is B1/B2 CFU usage.
-- Schema Registry under Essentials within the free schema count — covered by A3 = $0.
+- Schema Registry schema count under the package's included count — the hourly package price is A3. The live package is Advanced, not the original Essentials $0 assumption.
 - Non-Confluent costs (Cursor agents, local compute, GitHub) — **out of envelope**; do not charge the $400 credit.
 
 ---
@@ -183,3 +183,4 @@ After submission evidence is captured (lineage screenshot, connector list, Flink
 | 2026-12-13 | Detroit runtime state assertions | B1 / A2 | Bounded SQL verification on the existing pool, then Kafka CEL fallback. Failed statements removed; no additional standing Flink work. | B1 ≤0.20 estimated at plan rate; A2 usage pending | pending actuals |
 | 2026-12-13 | BACKLOG Streaming Agent | B2 | Statements running on `amazon.nova-micro` (1-minute route windows + alert rows). No Costs API amount yet. Stop with the three deletes in `flink/agents/README.md` if the statement is left up past the proof. | 0 | 400 |
 | 2026-12-13 | D Lightning Table | B3 | Enable RTCE on `detroit.transit.enriched.vehicle_positions` (phase ACTIVE). Metered CCU; estimate ~1 CCU × ~18 h × $0.105 ≈ $2 through submission. Earlier A1/B1 cluster-hour actuals are still unlogged (open budget item). | 2 | 398 |
+| 2026-12-13 | Stream Governance schemas | A3 | Reconcile declared package to live ADVANCED (already upgraded 2026-12-13T14:36Z; downgrade would delete the environment). Reallocated $20 from V1. No Costs API amount posted for the package hour yet. Schema registration itself is inside the included schema count. | 0 | 398 |

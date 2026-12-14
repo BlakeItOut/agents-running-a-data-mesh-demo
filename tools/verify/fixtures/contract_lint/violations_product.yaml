@@ -1,0 +1,6 @@
+apiVersion: v1.1.0
+kind: DataProduct
+name: fake dummy product
+customProperties:
+  - property: intendedKafkaTopic
+    value: demo.orders
