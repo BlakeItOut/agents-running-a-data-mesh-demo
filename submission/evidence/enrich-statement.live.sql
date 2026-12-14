@@ -1,0 +1,64 @@
+CREATE OR ALTER MATERIALIZED TABLE `detroit.transit.enriched.vehicle_positions` (
+  `key` BYTES,
+  `vehicle_id` STRING,
+  `trip_id` STRING,
+  `route_id` STRING,
+  `route_short_name` STRING,
+  `route_long_name` STRING,
+  `route_color` STRING,
+  `stop_id` STRING,
+  `stop_name` STRING,
+  `stop_lat` DOUBLE,
+  `stop_lon` DOUBLE,
+  `latitude` DOUBLE,
+  `longitude` DOUBLE,
+  `bearing` DOUBLE,
+  `speed` DOUBLE,
+  `current_status` STRING,
+  `agency_id` STRING,
+  `entity_id` STRING,
+  `feed_timestamp` BIGINT,
+  `ingest_ts` STRING,
+  `event_ts` TIMESTAMP_LTZ(3),
+  `enriched_ts` TIMESTAMP_LTZ(3)
+) AS
+SELECT
+  CAST(COALESCE(v.`vehicle_id`, v.`entity_id`, v.`key`) AS BYTES) AS `key`,
+  v.`vehicle_id`,
+  v.`trip_id`,
+  v.`route_id`,
+  COALESCE(r.`route_short_name`, c.`route_short_name`) AS `route_short_name`,
+  COALESCE(r.`route_long_name`, c.`route_long_name`) AS `route_long_name`,
+  COALESCE(r.`route_color`, c.`route_color`) AS `route_color`,
+  COALESCE(v.`stop_id`, c.`stop_id`) AS `stop_id`,
+  COALESCE(s.`stop_name`, c.`stop_name`) AS `stop_name`,
+  COALESCE(s.`stop_lat`, c.`stop_lat`) AS `stop_lat`,
+  COALESCE(s.`stop_lon`, c.`stop_lon`) AS `stop_lon`,
+  v.`latitude`,
+  v.`longitude`,
+  v.`bearing`,
+  v.`speed`,
+  v.`current_status`,
+  v.`agency_id`,
+  v.`entity_id`,
+  v.`feed_timestamp`,
+  v.`ingest_ts`,
+  COALESCE(
+    TO_TIMESTAMP_LTZ(v.`timestamp`, 0),
+    TO_TIMESTAMP_LTZ(v.`feed_timestamp`, 0)
+  ) AS `event_ts`,
+  TO_TIMESTAMP_LTZ(v.`feed_timestamp`, 0) AS `enriched_ts`
+FROM `detroit.transit.raw.vehicle_positions` AS v
+LEFT JOIN `detroit.transit.dim.gtfs_routes` AS r
+  ON v.`route_id` = r.`route_id`
+LEFT JOIN `detroit_transit_dim_gtfs_route_stop_cell_typed` AS c
+  ON c.`key` = CONCAT(
+    v.`route_id`,
+    '|',
+    CAST(CAST(ROUND(v.`latitude` * 1000) AS BIGINT) AS STRING),
+    '|',
+    CAST(CAST(ROUND(v.`longitude` * 1000) AS BIGINT) AS STRING)
+  )
+LEFT JOIN `detroit.transit.dim.gtfs_stops` AS s
+  ON v.`stop_id` = s.`stop_id`
+WHERE v.`is_deleted` IS DISTINCT FROM TRUE;

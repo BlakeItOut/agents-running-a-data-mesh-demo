@@ -4,11 +4,13 @@ Current form values are in [SUBMISSION.md](SUBMISSION.md). This file is the fiel
 
 **Deadline:** Sun Dec 13, 2026 11:59 PM PST ([STEERING.md](STEERING.md) / [PLAN.md](PLAN.md) C8).
 
+**Submit hold (Blake, 1:22 PM PT Dec 13, 2026).** No agent submits the form. **ready** means Blake can paste the artifact. It is not permission for an agent to submit. The finish line is a complete, verified, unsubmitted package. The submit waits for Blake's explicit go via Atlas.
+
 **Status legend**
 
 | Status | Meaning |
 | --- | --- |
-| **ready** | Can paste / submit as-is from the linked artifact |
+| **ready** | Blake can paste this artifact. An agent still must not submit the form. |
 | **artifact exists but stale** | Something related exists, but it is wrong, outdated, auth-walled, or not form-ready |
 | **missing** | No submit-ready artifact |
 

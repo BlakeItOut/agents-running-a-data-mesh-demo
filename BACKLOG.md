@@ -53,9 +53,8 @@ Missing / stale form fields first — highest risk of an invalid entry if left u
     **Verify:** `gh pr list --state open` no longer lists those six; flag list checked off in a later gardening sweep.  
     Retained earlier sweep-1 list: close superseded PRs **#30, #31, #41, #43, #49, #51**. Sweep 2 drops #30 because it is already closed and adds #46.
 
-11. **B/H — Submission package (C8) remainder:** Stream Lineage public screenshot and BUDGET teardown plan. [SUBMISSION.md](SUBMISSION.md) has the 2026-12-13 form values. Repo link, connector list, Flink pastes, and the Lightning Table proof are in Done. — mode: `shipping`  
-    **Verify:** checklist complete in-repo; [VERIFY.md](VERIFY.md) applicable checks PASS.  
-    Retained earlier remainder wording: still pending public Stream Lineage screenshot, app screenshot, and the business-problem paragraph (OWNER TO WRITE). Streaming Agents and Lightning Tables phase ACTIVE were pending on that branch and are done on main.
+11. **B/H — Submission package (C8) remainder:** Stream Lineage public screenshot and BUDGET teardown plan. [SUBMISSION.md](SUBMISSION.md) has the 2026-12-13 form values, including Blake's approved business-problem paragraph. **Submit hold:** stage only. No agent submits the form. Finish line is a complete, verified, unsubmitted package. Blake submits only after an explicit go via Atlas (1:22 PM PT Dec 13, 2026). — mode: `shipping`  
+    **Verify:** checklist complete in-repo; [VERIFY.md](VERIFY.md) applicable checks PASS; form still unsubmitted.
 
 ## Done
 
