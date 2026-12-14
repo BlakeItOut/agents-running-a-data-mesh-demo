@@ -22,6 +22,9 @@ ENV_NAMES = (
     "CONFLUENT_CLOUD_API_SECRET",
     "TF_VAR_confluent_cloud_api_key",
     "TF_VAR_confluent_cloud_api_secret",
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+    "AWS_SESSION_TOKEN",
 )
 
 

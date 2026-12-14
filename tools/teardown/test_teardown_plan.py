@@ -30,6 +30,7 @@ from tools.teardown.cost_accounting import (  # noqa: E402
     render_markdown,
 )
 from tools.teardown.plan_gate import assess  # noqa: E402
+from tools.teardown.require_aws_for_state import managed_aws_addresses  # noqa: E402
 from tools.teardown.redact_plan_text import redact  # noqa: E402
 from tools.teardown.render_destroy_plan import (  # noqa: E402
     collect_secret_values,
@@ -317,6 +318,7 @@ class WorkflowOrderTest(unittest.TestCase):
     def test_plan_is_logged_before_apply_and_destroy_is_gated(self):
         text = WORKFLOW.read_text(encoding="utf-8")
         steps = [
+            "Require AWS credentials when state has AWS resources",
             "Terraform plan -destroy",
             "Redact destroy plan text",
             "Verify destroy plan",
@@ -335,6 +337,8 @@ class WorkflowOrderTest(unittest.TestCase):
         self.assertIn('ATLAS" == "ATLAS"', text)
         self.assertIn('FILED" == "FILED"', text)
         self.assertIn("terraform apply -input=false -no-color tfplan-destroy", text)
+        self.assertIn("AWS_ACCESS_KEY_ID", text)
+        self.assertIn("AWS_SECRET_ACCESS_KEY", text)
 
 
 class StatementStopTest(unittest.TestCase):
@@ -367,6 +371,37 @@ class StatementStopTest(unittest.TestCase):
             )
 
 
+class AwsStateTest(unittest.TestCase):
+    def test_ignores_data_sources_and_lists_managed_buckets(self):
+        state = {
+            "resources": [
+                {
+                    "mode": "data",
+                    "type": "aws_caller_identity",
+                    "name": "current",
+                    "instances": [{"index_key": 0, "attributes": {"id": "123"}}],
+                },
+                {
+                    "mode": "managed",
+                    "type": "aws_s3_bucket",
+                    "name": "tableflow_iceberg",
+                    "instances": [{"index_key": 0, "attributes": {"id": "detroit-transit-tableflow-1"}}],
+                },
+                {
+                    "mode": "managed",
+                    "type": "confluent_environment",
+                    "name": "detroit_transit",
+                    "instances": [{"attributes": {"id": "env-n9y8kv"}}],
+                },
+            ]
+        }
+        self.assertEqual(
+            managed_aws_addresses(state),
+            ["aws_s3_bucket.tableflow_iceberg[0]"],
+        )
+        self.assertEqual(managed_aws_addresses({"resources": []}), [])
+
+
 class EvidenceTest(unittest.TestCase):
     def test_checklist_names_the_required_exports(self):
         text = EVIDENCE.read_text(encoding="utf-8")
@@ -376,6 +411,7 @@ class EvidenceTest(unittest.TestCase):
             "Schemas",
             "SUBMISSION.md",
             "Cycle logs",
+            "Tableflow Iceberg",
             "env-n9y8kv",
             "lsrc-yoxm98j",
         ):

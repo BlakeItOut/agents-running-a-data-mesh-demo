@@ -57,6 +57,7 @@ Same assumptions held through the deadline, priced on the full span and then rou
 - **A2, B1, C1, D1.** No byte, CFU-hour, or surge meter was read. B1's ledger note (≤ $0.20) is a plan-rate ceiling for one verification pass, not the enrich job's weekend total. Pool `max_cfu` is 5 and the pool itself is $0; CFU is the bill.
 - **B2.** Streaming Agent statements were RUNNING at the 2026-12-13T15:07:17Z read in SUBMISSION.md. CFU for `amazon.nova-micro` was not metered. The allowance is capped at $80. The ledger amount is $0 because no Costs API figure existed. Do not treat $0 as the burn.
 - **C2.** State has no `confluent_connector`. SUBMISSION.md left the Cloud managed-connector list UNVERIFIED. This draft does not record C2 as $0.
+- **Tableflow Iceberg.** Not applied and not in state serial 150. PR #111 declares two topics at about $0.10 per topic-hour plus $0.04 per GB processed. That charge is not in the table above. S3 storage for the customer bucket bills the AWS account, outside this $400 envelope. See [tableflow-iceberg-inventory.md](tableflow-iceberg-inventory.md).
 - **V1 and T1.** Not a burn. T1 stays available until destroy. Destroy has not run, so T1 is unspent.
 
 Measured lines alone (47.15) are under the 80% mark ($320) and under the per-action cap ($80). That does **not** clear the 80% or 100% rules. Unmeasured CFU and network can still move the invoice. Nothing retrieved here shows the envelope is exhausted, and nothing retrieved here proves the credit remaining.

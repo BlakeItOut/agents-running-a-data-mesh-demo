@@ -81,4 +81,5 @@ After destroy, confirm the orphan key id `E2KJSQQ3OUCJJVYN` from [SECURITY_AUDIT
 - [ ] SUBMISSION.md form filed (`submission_filed=FILED` is an attestation of that filing)
 - [ ] CYCLELOG.md is on `main`, and any `ops-events-*` artifacts still needed are downloaded
 - [ ] `terraform-state` artifact is unexpired
+- [ ] If Tableflow Iceberg has been applied, the state includes the [Tableflow addresses](tableflow-iceberg-inventory.md) and the teardown run has AWS credentials. Serial 150 does not include them.
 - [ ] Only then: Atlas runs the gated destroy

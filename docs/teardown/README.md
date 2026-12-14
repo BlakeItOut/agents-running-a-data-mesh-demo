@@ -8,6 +8,7 @@ Post-deadline teardown for `detroit-transit-mesh` (`env-n9y8kv`) is staged here 
 | What to export before destroy | [EVIDENCE_PRESERVATION.md](EVIDENCE_PRESERVATION.md) |
 | Credit draft against the $400 envelope | [COST_ACCOUNTING.md](COST_ACCOUNTING.md) |
 | Workflow that logs a real plan before any apply | [`.github/workflows/terraform-teardown.yml`](../.github/workflows/terraform-teardown.yml) |
+| Tableflow Iceberg, not in serial 150 | [tableflow-iceberg-inventory.md](tableflow-iceberg-inventory.md) |
 
 ## Billable resources the destroy set covers
 
@@ -25,6 +26,8 @@ From state artifact `16697698816` (serial 150, 2026-12-13T21:37:53Z):
 The same state also destroys the Flink and Schema Registry service accounts, their keys, role bindings, the Lightning Table on `detroit.transit.enriched.vehicle_positions`, and the governed schemas. **115** managed resources. **0** Flink statements. Statements stay billable until the gated run deletes them or the pool is gone.
 
 [destroy-plan.txt](destroy-plan.txt) is an offline walk of that state. It is the set `terraform plan -destroy` targets. It is not the provider's stdout. The workflow produces that stdout on the runner, redacts it, uploads `terraform-destroy-plan-<run_id>`, and only then may apply the saved plan.
+
+Tableflow Iceberg (PR #111) is not in this 115-resource set and has not been applied. Once those `aws_` resources are in state, the teardown workflow refuses to plan unless `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` are set, because a Confluent-only destroy leaves the bucket and IAM role. S3 charges are on the AWS account, outside the $400 envelope. Addresses: [tableflow-iceberg-inventory.md](tableflow-iceberg-inventory.md).
 
 ## Execution hold
 

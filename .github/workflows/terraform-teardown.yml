@@ -17,6 +17,8 @@
 # the state and not the binary plan.
 #
 # Secrets (never echo/log): CONFLUENT_CLOUD_API_KEY, CONFLUENT_CLOUD_API_SECRET
+# AWS (only required once state contains managed aws_ resources, e.g. Tableflow
+# Iceberg): AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, optional AWS_SESSION_TOKEN
 
 name: terraform-teardown
 
@@ -121,6 +123,31 @@ jobs:
           BACKUP="$(find /tmp/tf-state-restore/out -type f -name 'terraform.tfstate.backup' | head -n 1 || true)"
           if [[ -n "${BACKUP}" ]]; then
             cp -f "${BACKUP}" "${WORKING_DIR}/terraform.tfstate.backup"
+          fi
+
+      - name: Require AWS credentials when state has AWS resources
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/tools/teardown/require_aws_for_state.py" \
+            --state terraform.tfstate
+          if [[ -n "${AWS_ACCESS_KEY_ID:-}" && -n "${AWS_SECRET_ACCESS_KEY:-}" ]]; then
+            echo "::add-mask::${AWS_ACCESS_KEY_ID}"
+            echo "::add-mask::${AWS_SECRET_ACCESS_KEY}"
+            {
+              echo "AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}"
+              echo "AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}"
+              echo "AWS_REGION=us-east-1"
+              echo "AWS_DEFAULT_REGION=us-east-1"
+            } >> "$GITHUB_ENV"
+            if [[ -n "${AWS_SESSION_TOKEN:-}" ]]; then
+              echo "::add-mask::${AWS_SESSION_TOKEN}"
+              echo "AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN}" >> "$GITHUB_ENV"
+            fi
+            echo "AWS credentials will be available to terraform (values not logged)."
           fi
 
       - name: Terraform init
