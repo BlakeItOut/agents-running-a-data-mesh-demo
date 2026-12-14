@@ -17,12 +17,12 @@ Fixture plan evidence is `products/evidence/module-plan.txt`.
 | Detroit Transit Live | terraform_module | gap | Live topic addresses stay on confluent_kafka_topic.detroit_transit and confluent_kafka_topic.detroit_transit_agent. The module is not called for those names. |
 | Detroit Transit Live | catalog_tags | gap | dp_detroit_transit_live |
 | Detroit Transit Live | business_metadata | gap | dp_detroit_transit_live |
-| Detroit Transit Live | data_quality_rules | gap | quality/assertions.yaml; enableSchemaRules false; package ESSENTIALS |
+| Detroit Transit Live | data_quality_rules | gap | quality/assertions.yaml; enableSchemaRules false; package ADVANCED |
 | Detroit Transit Live | lifecycle | pass | draft |
 | Detroit Transit Live | maturity | pass | M1. Manifest and contracts validate. Subjects are not registered, and this cycle did not repeat a cluster read-back. |
 | Detroit Transit Live | owner | pass | BlakeItOut |
 | Detroit Transit Live | ports | pass | input, output, control, observability, discovery, management |
-| Detroit Transit Live | lineage | gap | flink/agents/lineage.json. lineage.json is a graph derived from statement phases. That file records HTTP 404 from the Stream Catalog lineage routes for the keys used at capture. |
+| Detroit Transit Live | lineage | gap | flink/agents/lineage.json. 2026-12-14 catalog entity read HTTP 200 with empty inputToProcesses and outputFromProcesses. /catalog/v1/lineage on the Schema Registry host is HTTP 404. flink/agents/lineage.json records the earlier wrong-host 404. verified stays false. |
 | Detroit Transit Live | streaming_agent | gap | Agent SQL is deployed by scripts/ci/deploy_streaming_agent.py. The module can stamp confluent_flink_statement and this product does not, so the running statements are not duplicated. |
 | Detroit Transit Live | lightning_tables | pass | This container does not create a Lightning Table. PR 80, unmerged, adds confluent_rtce_topic on the enriched topic outside this module. |
 | Opportunity Scan inputs | container | gap | Present: schools loader, parcels loader, GTFS dimension loader. No demolition file. No land-bank file. Transit is the Transit Live container. Open311 is its own row. No ODPS for the scan. |

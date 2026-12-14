@@ -117,9 +117,9 @@ lineage:
   verified: false
   evidence: flink/agents/lineage.json
   url: https://confluent.cloud/environments/env-n9y8kv/clusters/lkc-81owqp7/stream-lineage
-  note: lineage.json is a graph derived from statement phases. That file records HTTP 404 from the Stream Catalog lineage routes for the keys used at capture.
+  note: 2026-12-14 catalog entity read HTTP 200 with empty inputToProcesses and outputFromProcesses. /catalog/v1/lineage on the Schema Registry host is HTTP 404. flink/agents/lineage.json records the earlier wrong-host 404. verified stays false.
 confluent:
-  streamGovernancePackage: ESSENTIALS
+  streamGovernancePackage: ADVANCED
   schemaValidationLive: false
   environmentId: env-n9y8kv
   kafkaClusterId: lkc-81owqp7

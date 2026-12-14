@@ -118,7 +118,7 @@ UNVERIFIED. `GET https://api.confluent.cloud/connect/v1/environments/env-n9y8kv/
 
 Statement `detroit-transit-enrich-vehicle-positions`. `GET` `spec.statement` returned HTTP 200 at 2026-12-13T21:22:40Z. Phase `COMPLETED`. `status.traits.sql_kind` is `CREATE_OR_ALTER_MATERIALIZED_TABLE`. `status.end_time` is `2026-12-13T15:32:39.837709235Z`. Compute pool `lfcp-mvx85ox`.
 
-SHA-256 of `spec.statement` is `1f2d5d336ef646edc72004843bb85dfb3747805f1bbc2af996d7a0398b846a9a` (1999 bytes, no trailing newline). The bytes are in [submission/evidence/enrich-statement.live.sql](submission/evidence/enrich-statement.live.sql). They differ from [flink/sql/03_enrich_vehicle_positions.sql](flink/sql/03_enrich_vehicle_positions.sql). The fence is the live statement.
+A second `GET` at 2026-12-14T01:50:00Z returned the same statement bytes. SHA-256 of `spec.statement` is `1f2d5d336ef646edc72004843bb85dfb3747805f1bbc2af996d7a0398b846a9a` (1999 bytes, no trailing newline). The bytes are in [submission/evidence/enrich-statement.live.sql](submission/evidence/enrich-statement.live.sql). They equal [flink/sql/03_enrich_vehicle_positions.sql](flink/sql/03_enrich_vehicle_positions.sql) after lines that start with optional whitespace and `--` are removed.
 
 Paste the fence.
 

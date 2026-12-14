@@ -1,0 +1,41 @@
+{
+  "captured_at": "2026-12-14T01:50:00Z",
+  "credential": "terraform-state artifact 16698166947 output schema_registry_api_key. No key was minted. The secret is not in this file.",
+  "schema_registry_endpoint": "https://psrc-4m2v5xk.us-east-1.aws.confluent.cloud",
+  "schema_registry_id": "lsrc-yoxm98j",
+  "kafka_cluster_id": "lkc-81owqp7",
+  "subjects_http": 200,
+  "subject_count": 9,
+  "lineage_root_http": 404,
+  "search_http": 200,
+  "edges_visible": false,
+  "maturity": "M2",
+  "entities": [
+    {
+      "qualified_name": "lsrc-yoxm98j:lkc-81owqp7:detroit.transit.enriched.vehicle_positions",
+      "http": 200,
+      "inputToProcesses_count": 0,
+      "outputFromProcesses_count": 0
+    },
+    {
+      "qualified_name": "lkc-81owqp7:detroit.transit.enriched.vehicle_positions",
+      "http": 200,
+      "inputToProcesses_count": 0,
+      "outputFromProcesses_count": 0
+    },
+    {
+      "qualified_name": "lsrc-yoxm98j:lkc-81owqp7:detroit.transit.raw.vehicle_positions",
+      "http": 200,
+      "inputToProcesses_count": 0,
+      "outputFromProcesses_count": 0
+    },
+    {
+      "qualified_name": "lkc-81owqp7:detroit.transit.raw.vehicle_positions",
+      "http": 200,
+      "inputToProcesses_count": 0,
+      "outputFromProcesses_count": 0
+    }
+  ],
+  "console_url": "https://confluent.cloud/environments/env-n9y8kv/clusters/lkc-81owqp7/stream-lineage",
+  "read_path": "GET {schema_registry}/catalog/v1/entity/type/kafka_topic/name/{qualifiedName}"
+}
