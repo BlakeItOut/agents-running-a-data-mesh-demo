@@ -410,6 +410,7 @@ The Schema Registry catalog host returned HTTP 401 to the Flink key and the Kafk
 | Mobile | [docs/evidence/ui/app-screenshot-mobile.png](docs/evidence/ui/app-screenshot-mobile.png) |
 | Form link | https://raw.githubusercontent.com/BlakeItOut/agents-running-a-data-mesh-demo/main/docs/evidence/ui/app-screenshot-desktop.png |
 | Data on the screen | Public DDOT GTFS-RT joined in this process. The amber line says the page does not read Kafka topic `detroit.transit.enriched.vehicle_positions`. |
+| Look | Dark restyle of the same page. The desktop and mobile files above were recaptured from that UI. Same four regions. Same amber source line. |
 
 The earlier note that `main` `2328760` had no `ui/` tree is stale. The scan UI landed in #85. This page's positions are the public feed, not a consume of the enriched topic.
 
