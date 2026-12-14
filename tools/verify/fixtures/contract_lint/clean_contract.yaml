@@ -1,0 +1,26 @@
+apiVersion: v3.2.0
+kind: DataContract
+name: Mesh Orders
+dataProduct: Mesh Orders
+team:
+  members:
+    - username: platform-owner
+      role: owner
+schema:
+  - name: Order
+    physicalName: mesh.orders
+    physicalType: topic
+    properties:
+      - name: order_id
+        logicalType: string
+        physicalType: string
+        classification: public
+      - name: email
+        logicalType: string
+        physicalType: string
+        classification: restricted
+servers:
+  - server: mesh-kafka
+    type: kafka
+synonyms:
+  - synonym: mesh.orders

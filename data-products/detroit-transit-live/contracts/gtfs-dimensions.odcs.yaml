@@ -29,7 +29,8 @@ description:
     has one. Otherwise join detroit.transit.dim.gtfs_route_stop_cell
     on route_id and the 0.001-degree cell of latitude and longitude.
     That cell topic is built from trips.txt, stop_times.txt, and
-    stops.txt by tools/dimensions/publish_route_stop_cells.py.
+    stops.txt by tools/dimensions/publish_route_stop_cells.py. The
+    cell topic has no Schema Registry subject.
 
 tags:
   - gtfs

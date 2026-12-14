@@ -1,14 +1,16 @@
 # Streamhouse Builders Day 2026 — submission field map
 
-Field-by-field map from the competition form to the **exact** repo artifact or live page that satisfies it. Verified **2026-12-12** against `main` @ `c2bc2be` and Actions run [48986857055](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/48986857055).
+Current form values are in [SUBMISSION.md](SUBMISSION.md). This file is the field map from PR #69, verified **2026-12-12** against `main` @ `c2bc2be` and Actions run [48986857055](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/48986857055). Where a status here differs from SUBMISSION.md, use SUBMISSION.md.
 
 **Deadline:** Sun Dec 13, 2026 11:59 PM PST ([STEERING.md](STEERING.md) / [PLAN.md](PLAN.md) C8).
+
+**Submit hold (Blake, 1:22 PM PT Dec 13, 2026).** No agent submits the form. **ready** means Blake can paste the artifact. It is not permission for an agent to submit. The finish line is a complete, verified, unsubmitted package. The submit waits for Blake's explicit go via Atlas.
 
 **Status legend**
 
 | Status | Meaning |
 | --- | --- |
-| **ready** | Can paste / submit as-is from the linked artifact |
+| **ready** | Blake can paste this artifact. An agent still must not submit the form. |
 | **artifact exists but stale** | Something related exists, but it is wrong, outdated, auth-walled, or not form-ready |
 | **missing** | No submit-ready artifact |
 
@@ -62,7 +64,7 @@ Paste that URL into the form.
 | **Status** | **ready** to describe (with one caveat) |
 | **Confluent managed connectors** | **None.** `terraform/` has **no** `confluent_connector` / datagen resources. Live ingest is custom producers, not Kafka Connect. |
 | **What actually feeds Kafka** | 1) **DDOT GTFS-RT poller** — [`ingest/ddot_gtfsrt/`](ingest/ddot_gtfsrt/) → `detroit.transit.raw.vehicle_positions` (+ alerts when enabled). Topics/URLs: [`ingest/ddot_gtfsrt/ddot_gtfsrt/topics.py`](ingest/ddot_gtfsrt/ddot_gtfsrt/topics.py). Live wiring: [`.github/workflows/ingest-pollers.yml`](.github/workflows/ingest-pollers.yml) (PR #52; CYCLELOG vehicles=38). 2) **GTFS dim publisher** — [`tools/dimensions/publish_gtfs_dims.py`](tools/dimensions/publish_gtfs_dims.py) → compacted `detroit.transit.dim.gtfs_routes` / `detroit.transit.dim.gtfs_stops` (published in Flink deploy run). |
-| **Not on the live Kafka spine** | Open311 poller ([`ingest/open311/`](ingest/open311/)) — file sink only; provisional topic not in Terraform. |
+| **Open311 deployment pending** | [Detroit Open311](data-products/open311/README.md) declares `detroit.civic.open311.requests` and has a Kafka producer and read-back check. Do not list it as live on Confluent Cloud until a scoped apply and a nonzero Open311 read-back on `lkc-81owqp7` are recorded. |
 | **Stale docs (do not paste)** | [README.md](README.md) / [CLAUDE.md](CLAUDE.md) / [docs/setup/TERRAFORM_GUIDE.md](docs/setup/TERRAFORM_GUIDE.md) still describe **37 datagen connectors** from an older scaffold narrative. That is **not** what this Detroit-transit environment runs. |
 
 **Form paste suggestion:** “No Confluent Connect connectors. Custom DDOT GTFS-RT poller → `detroit.transit.raw.vehicle_positions`; custom GTFS static dim publisher → `detroit.transit.dim.gtfs_*`.”

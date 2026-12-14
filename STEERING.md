@@ -119,10 +119,15 @@ Every sweep emits `agent.cycle.started` and `agent.cycle.completed` (`role=fleet
 - **Fleet never idles.** An `agent.cycle.completed` event with backlog remaining launches the next queued item. While the **build envelope** and **runway** (`hours_to_deadline`) remain, keep the build fleet busy — do not wait for a human to start the next cycle. `billing.runrate_below_target` (two consecutive build `variance_pct < 0`) is the signal to **launch more agents**. The run-rate governor (`.github/workflows/run-rate-governor.yml`) emits that signal from Layer 1 actuals and `workflow_dispatch`es the dispatcher with the next launchable backlog items. It does not launch agents, and it does not read the vendor dashboard. The **operating reserve** is protected — the build fleet may not consume it.
 - **Token run rate first, two cost classes.** Manage Grok Build burn as a **run rate** split by `cost_class`: `operating` vs `build`. See [BUDGET.md](BUDGET.md) Run Rate / two-envelope structure and `billing.runrate` events.
 - **Human out of the loop by default.** A PR that passes the full verification gate merges without waiting for Blake. Human gates are only: irreversible actions, and judgment calls no contract can settle (e.g. the business-problem narrative — only Blake writes that).
+- **Submit hold.** No agent submits the Streamhouse Builders Day form. Blake, 1:22 PM PT Dec 13, 2026: package staging only. The agent finish line is a complete, verified, **unsubmitted** package in the repo. The form submit waits for Blake's explicit go via Atlas. Teardown waits until after that submit.
 - **Budget is a plan, not just a cap.** Terraform apply within the envelope, scaffold defaults, and a planned [BUDGET.md](BUDGET.md) line needs no separate human approval — always generate the Terraform plan first and log it as evidence. Track actuals against the path to zero.
 - **Escalation is the only human interface.** Same backlog item fails the gate twice → stop cycling on it and escalate with evidence. Rolling 7-day revert rate above the [budget](#revert-rate-budget) → pause auto-merge and escalate to Blake. Everything else stays silent — no status reports, no asking permission for work the gate and budget already authorize.
 - **Reverts are first-class cycle events.** Human or automated, every revert is logged in [REVERTS.md](REVERTS.md) and [CYCLELOG.md](CYCLELOG.md) in the same cycle.
 - **No secrets in the repo, ever.**
+
+## Schema catalog
+
+Agents read [SCHEMA_CATALOG.md](SCHEMA_CATALOG.md) for every topic's subject, format, compatibility, and product semantics before calling Schema Registry. The file is generated from `schemas/registry/topics.json`. Refresh it with `python3 tools/governance/export_schema_catalog.py` after a schema change. Live registration is still Schema Registry. The catalog is the local copy.
 
 ## Agent operating system (pstack / poteto-mode)
 
@@ -164,7 +169,7 @@ Product verification skills today:
 | --- | --- | --- |
 | Confluent Cloud (infra / topics / Flink) | [`verify-confluent`](.cursor/skills/verify-confluent/SKILL.md) | [VERIFICATION.md](VERIFICATION.md) + [VERIFY.md](VERIFY.md) |
 | `mesh.telemetry` (ODPS data product) | [`verify-mesh-telemetry`](.cursor/skills/verify-mesh-telemetry/SKILL.md) | ODPS/ODCS + emit/artifact checks |
-| Detroit Transit Live | *(none yet — blocked on ODPS + skill)* | Flagged in BACKLOG |
+| Detroit Transit Live | *(no dedicated skill yet)* | [`check_odps_odcs.sh`](tools/verify/check_odps_odcs.sh) on `data-products/detroit-transit-live/`. Lineage is outside that gate. |
 | Detroit Opportunity Scan | *(none yet)* | Flagged in BACKLOG |
 
 ## Agent role → cost_class

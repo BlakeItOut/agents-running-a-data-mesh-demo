@@ -11,7 +11,7 @@
 </head>
 <body>
   <div class="app" id="app">
-    <header class="prompt-bar" role="banner">
+    <header class="prompt-bar" role="banner" data-region="prompt">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true"></span>
         <div class="brand-text">
@@ -35,17 +35,23 @@
           Lineage / Trust
         </button>
       </div>
+      <p id="source-banner" class="source-banner">
+        Source: public DDOT GTFS-RT, joined in this process to local GTFS files.
+        Not the Kafka topic detroit.transit.enriched.vehicle_positions.
+        Schools, stops, and parcels are committed dimension snapshots.
+        Opportunity ranks are computed on this page.
+      </p>
     </header>
 
-    <p id="trust-strip" class="trust-strip" role="status">Loading live Detroit data…</p>
+    <p id="trust-strip" class="trust-strip" role="status">Loading the public DDOT GTFS-RT feed. This screen does not read Kafka.</p>
     <p id="error-banner" class="error-banner" hidden></p>
 
     <main class="workspace">
-      <section class="zone map-zone" aria-labelledby="map-heading">
+      <section class="zone map-zone" aria-labelledby="map-heading" data-region="map">
         <div class="zone-head">
           <div>
-            <h1 id="map-heading">Live map</h1>
-            <p class="zone-note" id="map-note">Detroit positions from the current snapshot</p>
+            <h1 id="map-heading">Map</h1>
+            <p class="zone-note" id="map-note">Positions appear after the public feed loads</p>
           </div>
           <div class="layer-toggles" id="layer-toggles" role="group" aria-label="Map layers"></div>
         </div>
@@ -105,7 +111,7 @@
           </form>
         </section>
 
-        <section class="zone board-zone" aria-labelledby="board-heading">
+        <section class="zone board-zone" aria-labelledby="board-heading" data-region="board">
           <div class="zone-head">
             <div>
               <h2 id="board-heading">Current state</h2>
@@ -128,10 +134,10 @@
           </div>
         </section>
 
-        <section class="zone feed-zone" aria-labelledby="feed-heading">
+        <section class="zone feed-zone" aria-labelledby="feed-heading" data-region="feed">
           <div class="zone-head">
             <div>
-              <h2 id="feed-heading">Ranked opportunities</h2>
+              <h2 id="feed-heading">Opportunity feed</h2>
               <p class="zone-note" id="feed-note">Evidence from the input products</p>
             </div>
           </div>

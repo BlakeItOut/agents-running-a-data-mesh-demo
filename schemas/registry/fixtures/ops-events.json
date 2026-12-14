@@ -1,0 +1,19 @@
+{
+  "event_id": "4082c1f5-0555-407f-aff5-2c7737bedd50",
+  "type": "agent.cycle.completed",
+  "family": "agent",
+  "occurred_at": "2026-12-13T14:37:46.819Z",
+  "repo": "BlakeItOut/agents-running-a-data-mesh-demo",
+  "pr_number": 87,
+  "actor": "streaming-agent",
+  "source": "streaming-agent-build",
+  "topic": "detroit.transit.ops.events",
+  "payload": {
+    "backlog_item": "D Streaming Agent on enriched stream",
+    "role": "streaming-agent",
+    "cost_class": "build",
+    "plan_line": "B2",
+    "evidence_url": "https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/87",
+    "title": "Add the Detroit Transit Live Streaming Agent"
+  }
+}

@@ -204,3 +204,4 @@ Day-scale schedules (`daily`, `4h`) are **retired** for this runway. Cron ticks 
 - Mission: [STEERING.md](STEERING.md)
 - Gate: [VERIFY.md](VERIFY.md)
 - First sweep: [GARDENING_SWEEP_1.md](GARDENING_SWEEP_1.md) (ran under pre-compression 12h idle doctrine; subsequent sweeps use this file)
+- Second sweep: [GARDENING_SWEEP_2.md](GARDENING_SWEEP_2.md) (stale-PR consolidation: #31, #41, #43, #46, #49, #51 → close recommendations; CYCLELOG roll-up)

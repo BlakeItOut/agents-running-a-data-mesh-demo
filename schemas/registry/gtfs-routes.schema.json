@@ -1,0 +1,20 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/schemas/registry/gtfs-routes.schema.json",
+  "title": "GtfsRoute",
+  "description": "One DDOT static GTFS route on the compacted topic detroit.transit.dim.gtfs_routes. Published by tools/dimensions/publish_gtfs_dims.py as plain JSON. Kafka key is route_id and is not repeated inside a key column. Null strings are omitted fields from the GTFS file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["route_id"],
+  "properties": {
+    "route_id": {"type": "string", "description": "GTFS routes.route_id. Kafka message key."},
+    "agency_id": {"type": ["string", "null"]},
+    "route_short_name": {"type": ["string", "null"], "description": "Rider-facing short name. Joined onto enriched positions."},
+    "route_long_name": {"type": ["string", "null"]},
+    "route_desc": {"type": ["string", "null"]},
+    "route_type": {"type": ["integer", "null"], "description": "GTFS route_type. 3 is bus."},
+    "route_url": {"type": ["string", "null"]},
+    "route_color": {"type": ["string", "null"], "description": "Hex color without a leading hash."},
+    "route_text_color": {"type": ["string", "null"]}
+  }
+}

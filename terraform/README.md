@@ -34,6 +34,21 @@ Prefer a remote backend later if this project outlives the contest; do not add o
 4. When ready: Run workflow again with **mode = apply** (or `gh workflow run terraform.yml -f mode=apply`). The apply job summary records non-secret resource IDs.
 5. After submission: Actions → **terraform-teardown** → confirm = `DESTROY` (BUDGET path-to-zero).
 
+## Schema governance apply
+
+`terraform/schemas.tf` registers subjects from `schemas/registry/topics.json`. A full apply also wants to create `detroit.transit.insight_input` and `detroit.transit.insights`, which already exist and are not in state. Use a targeted plan so that drift is not applied:
+
+```bash
+gh workflow run terraform.yml --ref <this-branch> -f mode=plan \
+  -f targets="confluent_service_account.schema_governance confluent_role_binding.schema_governance_environment_admin confluent_role_binding.schema_governance_data_steward confluent_api_key.schema_registry confluent_schema.governed confluent_subject_config.governed confluent_tag.mesh confluent_tag_binding.topic confluent_tag_binding.schema confluent_business_metadata.data_product confluent_business_metadata_binding.topic"
+```
+
+Review the workflow summary. It must be creates of those addresses only, with no destroys. Then run the same command with `-f mode=apply`.
+
+Schema registration is budget line A3. The environment package in `main.tf` is ADVANCED because that is the live package and Confluent cannot downgrade it.
+
+Broker schema validation is not part of this apply. Cluster `lkc-81owqp7` is Standard. `confluent.value.schema.validation` does not stick.
+
 ## Local commands
 
 ```bash

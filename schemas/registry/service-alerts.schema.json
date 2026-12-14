@@ -1,0 +1,73 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/schemas/registry/service-alerts.schema.json",
+  "title": "ServiceAlert",
+  "description": "DDOT GTFS-Realtime service alert as published by ingest/ddot_gtfsrt KafkaSink onto detroit.transit.service_alerts. Plain JSON. Nested informed_entity, header_text, and description_text follow the poller (protobuf JSON names). header and description are the English convenience strings. No ODCS file on main covers this port; field set is the poller reconciled to a live alert payload.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["topic", "feed", "key", "entity_id", "agency_id", "is_deleted", "feed_timestamp", "ingest_ts"],
+  "properties": {
+    "topic": {"type": "string", "description": "Always detroit.transit.service_alerts on this subject."},
+    "feed": {"type": "string", "description": "GTFS-RT feed name. alerts for this subject."},
+    "key": {"type": "string", "description": "Kafka key echoed into the value. Alert entity id."},
+    "entity_id": {"type": "string", "description": "GTFS-RT FeedEntity.id."},
+    "agency_id": {"type": "string", "description": "Poller agency id. DDOT."},
+    "is_deleted": {"type": "boolean"},
+    "feed_timestamp": {"type": "integer", "description": "FeedHeader.timestamp, Unix seconds."},
+    "ingest_ts": {"type": "string", "description": "UTC timestamp when the poller normalized the entity."},
+    "cause": {"type": "string", "description": "GTFS-RT Alert.Cause name."},
+    "effect": {"type": "string", "description": "GTFS-RT Alert.Effect name."},
+    "header": {"type": "string", "description": "First English header translation, if any."},
+    "description": {"type": "string", "description": "First English description translation, if any."},
+    "header_text": {"$ref": "#/definitions/translated"},
+    "description_text": {"$ref": "#/definitions/translated"},
+    "url": {"$ref": "#/definitions/translated"},
+    "informed_entity": {
+      "type": "array",
+      "description": "GTFS-RT Alert.informed_entity selectors. Extra selector fields are allowed.",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "agency_id": {"type": "string"},
+          "route_id": {"type": "string"},
+          "route_type": {"type": "integer"},
+          "stop_id": {"type": "string"},
+          "trip": {"type": "object", "additionalProperties": true}
+        }
+      }
+    },
+    "active_period": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "start": {"type": "integer"},
+          "end": {"type": "integer"}
+        }
+      }
+    }
+  },
+  "definitions": {
+    "translated": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["translation"],
+      "properties": {
+        "translation": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text"],
+            "properties": {
+              "text": {"type": "string"},
+              "language": {"type": ["string", "null"]}
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,9 +1,8 @@
-"""Topic / feed names for the Open311 poller (provisional until Terraform adds civic topics)."""
+"""Topic and feed names for the Open311 poller."""
 
 from __future__ import annotations
 
-# Provisional raw topic — file/stdout always; Kafka when a civic topic lands in Terraform.
-TOPIC_OPEN311_REQUESTS = "detroit.civic.raw.open311_requests"
+TOPIC_OPEN311_REQUESTS = "detroit.civic.open311.requests"
 
 FEED_REQUESTS = "open311_requests"
 
