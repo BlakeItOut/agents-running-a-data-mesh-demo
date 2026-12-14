@@ -49,7 +49,7 @@ Rules for agents in this repo:
 | Kafka cluster | `detroit-transit-cluster` |
 | Flink compute pool | `detroit-transit-flink-pool` |
 | Topics | `detroit.transit.raw.vehicle_positions`, `detroit.transit.enriched.vehicle_positions`, `detroit.transit.service_alerts`, `detroit.transit.data_products` |
-| Tableflow Iceberg | `detroit.transit.enriched.vehicle_positions` and `detroit.transit.insights` only, customer S3 in AWS us-east-1 (`terraform/tableflow_iceberg.tf`) |
+| Tableflow Iceberg | `detroit.transit.enriched.vehicle_positions` and `detroit.transit.insights` only, customer S3 in AWS us-east-1. Own root `terraform/tableflow-iceberg/` so the main reconcile plan does not need AWS credentials |
 
 Supporting pieces: cluster admin service account, API key, and `CloudClusterAdmin` binding so topics can be managed via the Kafka REST API.
 

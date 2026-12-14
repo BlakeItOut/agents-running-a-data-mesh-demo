@@ -29,8 +29,8 @@ permissions:
 env:
   TF_IN_AUTOMATION: "true"
   TF_INPUT: "0"
-  WORKING_DIR: terraform
-  STATE_ARTIFACT: terraform-state
+  WORKING_DIR: terraform/tableflow-iceberg
+  STATE_ARTIFACT: terraform-state-tableflow
 
 jobs:
   plan-tableflow:
@@ -77,7 +77,7 @@ jobs:
           terraform_version: "1.9.8"
           terraform_wrapper: false
 
-      - name: Restore prior terraform state artifact
+      - name: Restore this root's state, if a previous apply uploaded one
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -91,8 +91,8 @@ jobs:
               --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | reverse | .[0].id // empty'
           )"
           if [[ -z "${ARTIFACT_ID}" ]]; then
-            echo "::error::No ${STATE_ARTIFACT} artifact. Refusing to plan Tableflow against empty state."
-            exit 1
+            echo "No ${STATE_ARTIFACT} artifact yet. Planning from an empty state. This root does not use the main terraform-state artifact."
+            exit 0
           fi
           echo "Downloading '${STATE_ARTIFACT}' artifact id=${ARTIFACT_ID}"
           gh api \
@@ -119,18 +119,18 @@ jobs:
           set -euo pipefail
           if [[ -z "${AWS_SESSION_TOKEN:-}" ]]; then unset AWS_SESSION_TOKEN; fi
           TARGETS=(
-            'data.aws_caller_identity.current[0]'
-            'aws_s3_bucket.tableflow_iceberg[0]'
-            'aws_s3_bucket_public_access_block.tableflow_iceberg[0]'
-            'aws_s3_bucket_ownership_controls.tableflow_iceberg[0]'
-            'aws_s3_bucket_server_side_encryption_configuration.tableflow_iceberg[0]'
-            'aws_iam_role.tableflow_s3_access[0]'
-            'aws_iam_policy.tableflow_s3_access[0]'
-            'aws_iam_role_policy_attachment.tableflow_s3_access[0]'
-            'confluent_provider_integration.tableflow_iceberg[0]'
-            'confluent_service_account.tableflow_iceberg[0]'
-            'confluent_role_binding.tableflow_iceberg_integration_owner[0]'
-            'confluent_api_key.tableflow_iceberg[0]'
+            'data.aws_caller_identity.current'
+            'aws_s3_bucket.tableflow_iceberg'
+            'aws_s3_bucket_public_access_block.tableflow_iceberg'
+            'aws_s3_bucket_ownership_controls.tableflow_iceberg'
+            'aws_s3_bucket_server_side_encryption_configuration.tableflow_iceberg'
+            'aws_iam_role.tableflow_s3_access'
+            'aws_iam_policy.tableflow_s3_access'
+            'aws_iam_role_policy_attachment.tableflow_s3_access'
+            'confluent_provider_integration.tableflow_iceberg'
+            'confluent_service_account.tableflow_iceberg'
+            'confluent_role_binding.tableflow_iceberg_integration_owner'
+            'confluent_api_key.tableflow_iceberg'
             'confluent_tableflow_topic.iceberg["detroit.transit.enriched.vehicle_positions"]'
             'confluent_tableflow_topic.iceberg["detroit.transit.insights"]'
           )
@@ -156,17 +156,17 @@ jobs:
           python3 - <<'PY'
           import json, os, pathlib
           allowed = {
-              "aws_s3_bucket.tableflow_iceberg[0]",
-              "aws_s3_bucket_public_access_block.tableflow_iceberg[0]",
-              "aws_s3_bucket_ownership_controls.tableflow_iceberg[0]",
-              "aws_s3_bucket_server_side_encryption_configuration.tableflow_iceberg[0]",
-              "aws_iam_role.tableflow_s3_access[0]",
-              "aws_iam_policy.tableflow_s3_access[0]",
-              "aws_iam_role_policy_attachment.tableflow_s3_access[0]",
-              "confluent_provider_integration.tableflow_iceberg[0]",
-              "confluent_service_account.tableflow_iceberg[0]",
-              "confluent_role_binding.tableflow_iceberg_integration_owner[0]",
-              "confluent_api_key.tableflow_iceberg[0]",
+              "aws_s3_bucket.tableflow_iceberg",
+              "aws_s3_bucket_public_access_block.tableflow_iceberg",
+              "aws_s3_bucket_ownership_controls.tableflow_iceberg",
+              "aws_s3_bucket_server_side_encryption_configuration.tableflow_iceberg",
+              "aws_iam_role.tableflow_s3_access",
+              "aws_iam_policy.tableflow_s3_access",
+              "aws_iam_role_policy_attachment.tableflow_s3_access",
+              "confluent_provider_integration.tableflow_iceberg",
+              "confluent_service_account.tableflow_iceberg",
+              "confluent_role_binding.tableflow_iceberg_integration_owner",
+              "confluent_api_key.tableflow_iceberg",
               'confluent_tableflow_topic.iceberg["detroit.transit.enriched.vehicle_positions"]',
               'confluent_tableflow_topic.iceberg["detroit.transit.insights"]',
           }

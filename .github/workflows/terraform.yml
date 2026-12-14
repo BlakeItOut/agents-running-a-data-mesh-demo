@@ -71,9 +71,6 @@ jobs:
       CONFLUENT_CLOUD_API_SECRET: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
       TF_VAR_confluent_cloud_api_key: ${{ secrets.CONFLUENT_CLOUD_API_KEY }}
       TF_VAR_confluent_cloud_api_secret: ${{ secrets.CONFLUENT_CLOUD_API_SECRET }}
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-      AWS_DEFAULT_REGION: us-east-1
 
     steps:
       - name: Checkout
@@ -134,44 +131,12 @@ jobs:
       - name: Terraform init
         run: terraform init -input=false -no-color
 
-      - name: Tableflow Iceberg credentials
-        env:
-          TF_TARGETS: ${{ github.event.inputs.targets }}
-        run: |
-          set -euo pipefail
-          # A full plan includes the customer S3 bucket and IAM role. A targeted
-          # plan that does not name those resources can run without AWS only
-          # while they are not in state. Forcing the flag off after they exist
-          # would plan their destruction.
-          NEED=false
-          if [[ -z "${TF_TARGETS}" || "${TF_TARGETS}" == *tableflow* || "${TF_TARGETS}" == *aws_* ]]; then
-            NEED=true
-          fi
-          if [[ -f terraform.tfstate ]] && grep -q 'tableflow_iceberg' terraform.tfstate; then
-            NEED=true
-          fi
-          if [[ "$NEED" != true ]]; then
-            echo "Targeted plan excludes Tableflow and state has no tableflow resources."
-            echo "TF_VAR_enable_tableflow_iceberg=false" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          if [[ -z "${AWS_ACCESS_KEY_ID:-}" || -z "${AWS_SECRET_ACCESS_KEY:-}" ]]; then
-            echo "::error::Tableflow Iceberg is declared for detroit.transit.enriched.vehicle_positions and detroit.transit.insights. This plan needs AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY (GitHub Actions secrets) for the customer account that will own the us-east-1 bucket aws_s3_bucket.tableflow_iceberg (name detroit-transit-tableflow-<account id>) and IAM role detroit-transit-tableflow-s3-access. Optional AWS_SESSION_TOKEN when the keys are temporary. Confluent keys alone cannot create the bucket. Do not invent them."
-            exit 1
-          fi
-          echo "AWS credentials for Tableflow Iceberg are present (values not logged)."
-
       - name: Terraform plan
         id: plan
         env:
           TF_TARGETS: ${{ github.event.inputs.targets }}
         run: |
           set -euo pipefail
-          # An unset GitHub secret arrives as an empty string. Drop those so the
-          # AWS provider does not send an empty session or access key.
-          if [[ -z "${AWS_ACCESS_KEY_ID:-}" ]]; then unset AWS_ACCESS_KEY_ID; fi
-          if [[ -z "${AWS_SECRET_ACCESS_KEY:-}" ]]; then unset AWS_SECRET_ACCESS_KEY; fi
-          if [[ -z "${AWS_SESSION_TOKEN:-}" ]]; then unset AWS_SESSION_TOKEN; fi
           TARGET_ARGS=()
           if [[ -n "${TF_TARGETS}" ]]; then
             # shellcheck disable=SC2206
