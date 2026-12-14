@@ -12,6 +12,7 @@ The required GitHub status check is `verify-gate`.
 | Terraform | `tools/verify/check_terraform.sh` | `terraform init -backend=false` and `terraform validate` succeed in each directory that contains `.tf` files. This check does not run `terraform plan` or read Confluent. |
 | DDOT feeds | `tools/verify/check_ddot_feeds.sh` | `https://www.myddotbus.com/gtfsrt/vehicles`, `/trips`, and `/alerts` return HTTP 2xx, a protobuf `Content-Type`, and a non-empty body. |
 | Credential inventory | `tools/verify/check_credential_inventory.sh` | The committed key inventory matches the inputs the job can see. Without Confluent credentials and Terraform state, the script prints `SKIP` and exits 0. The separate `credential-inventory` workflow can require live inputs. |
+| Teardown stage | `tools/verify/check_teardown_stage.sh` | The committed destroy set names `env-n9y8kv`, `lkc-81owqp7`, `lfcp-mvx85ox`, `lsrc-yoxm98j`, and `sa-kgmr6qm`, the cost draft matches its renderer, and `terraform-teardown.yml` uploads `terraform plan -destroy` before any apply. |
 
 `run_all.sh` prints one `PASS`, `FAIL`, or `SKIP` line per check. Paste that summary into the pull request description. See [VERIFY.md](VERIFY.md).
 

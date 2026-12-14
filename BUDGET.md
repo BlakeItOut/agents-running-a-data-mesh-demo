@@ -173,6 +173,8 @@ After submission evidence is captured (lineage screenshot, connector list, Flink
 3. Append ledger rows for final burn and a closing row with **remaining = 0**.
 4. If credit remains unused, record underspend in CYCLELOG; the **budget remaining** still closes at **0** (envelope consumed or released — plan complete, no further authorized project spend).
 
+Staged 2026-12-14, not executed: [docs/teardown/README.md](docs/teardown/README.md). The destroy plan is logged from state serial 150, and [`.github/workflows/terraform-teardown.yml`](.github/workflows/terraform-teardown.yml) uploads a fresh `terraform plan -destroy` before any apply. Apply waits for `confirm=DESTROY`, `atlas=ATLAS`, and `submission_filed=FILED`. The ledger is not closed. Do not read the $398 arithmetic below as the credit balance. The rate draft is [docs/teardown/COST_ACCOUNTING.md](docs/teardown/COST_ACCOUNTING.md).
+
 ---
 
 ## Ledger
