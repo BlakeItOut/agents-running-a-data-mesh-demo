@@ -412,10 +412,17 @@ class EvidenceTest(unittest.TestCase):
             "SUBMISSION.md",
             "Cycle logs",
             "Tableflow Iceberg",
+            "terraform-state-tableflow",
             "env-n9y8kv",
             "lsrc-yoxm98j",
         ):
             self.assertIn(needle, text)
+        inventory = (ROOT / "docs/teardown/tableflow-iceberg-inventory.md").read_text(encoding="utf-8")
+        self.assertIn("terraform/tableflow-iceberg", inventory)
+        self.assertIn("terraform-state-tableflow", inventory)
+        self.assertIn("terraform -chdir=terraform/tableflow-iceberg destroy", inventory)
+        self.assertNotIn("tableflow_iceberg[0]", inventory)
+        self.assertNotIn("tableflow_s3_access[0]", inventory)
 
 
 class ClockTest(unittest.TestCase):

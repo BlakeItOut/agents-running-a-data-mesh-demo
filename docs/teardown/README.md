@@ -27,7 +27,7 @@ The same state also destroys the Flink and Schema Registry service accounts, the
 
 [destroy-plan.txt](destroy-plan.txt) is an offline walk of that state. It is the set `terraform plan -destroy` targets. It is not the provider's stdout. The workflow produces that stdout on the runner, redacts it, uploads `terraform-destroy-plan-<run_id>`, and only then may apply the saved plan.
 
-Tableflow Iceberg (PR #111) is not in this 115-resource set and has not been applied. Once those `aws_` resources are in state, the teardown workflow refuses to plan unless `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` are set, because a Confluent-only destroy leaves the bucket and IAM role. S3 charges are on the AWS account, outside the $400 envelope. Addresses: [tableflow-iceberg-inventory.md](tableflow-iceberg-inventory.md).
+Tableflow Iceberg (PR #111) is a separate root, `terraform/tableflow-iceberg/`, with state artifact `terraform-state-tableflow`. It is not in the 115-resource set and has not been applied. Destroying artifact `16697698816` does not remove the bucket or the IAM role. That root's destroy is `terraform -chdir=terraform/tableflow-iceberg destroy` with Confluent and AWS credentials, after its own plan is logged. The main teardown workflow does not load `terraform-state-tableflow`. S3 charges are on the AWS account, outside the $400 envelope. Addresses: [tableflow-iceberg-inventory.md](tableflow-iceberg-inventory.md).
 
 ## Execution hold
 
