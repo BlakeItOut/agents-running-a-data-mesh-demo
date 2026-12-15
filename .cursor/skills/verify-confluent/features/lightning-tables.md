@@ -32,5 +32,6 @@ Preconditions:
 - `CREATE OR ALTER MATERIALIZED TABLE` is not a Lightning Table. Do not cite `flink/sql/03_enrich_vehicle_positions.sql` or statement phase `RUNNING` / `COMPLETED` as this proof.
 - Enabling bills CCU-hours on BUDGET.md line B3. Do not enable extra topics to "see if it works."
 - Phase `PENDING` or `PROVISIONING` is not done. `FAILED` includes `error_message` (often a missing schema).
+- Phase `ACTIVE` does not mean SQL works. On 2026-12-14 the enriched Lightning Table was Active and the SQL preview failed: changelog mode `retract` is unsupported. Only append and upsert are. The Messages view is not a query. See `features/materialized-spot-checks.md`.
 - Terraform apply exit 0 is not the proof; run the describe read-back after apply. The provider waits for `ACTIVE`, and the script checks the same fact independently.
 - Do not `confluent rtce rtce-topic delete` as verification cleanup. Teardown uses `terraform destroy` after submission.

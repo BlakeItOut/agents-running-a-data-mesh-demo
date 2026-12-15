@@ -1,7 +1,18 @@
--- detroit-transit-enrich-vehicle-positions
+-- detroit-transit-enrich-vehicle-positions-upsert
 -- Existing enriched topic is inferred with Kafka key BYTES. CREATE OR ALTER cannot
 -- change persisted key BYTES→STRING; keep key as BYTES and encode the string id.
 -- No CURRENT_TIMESTAMP: upsert/changelog joins require deterministic columns.
+--
+-- Changelog mode must be upsert. The previous statement
+-- detroit-transit-enrich-vehicle-positions materialized this topic in retract
+-- mode because the LEFT JOINs are regular joins. The Lightning Table is ACTIVE,
+-- and its SQL preview fails: "Bad Request: This topic has an unsupported
+-- changelog mode of retract. Only append, upsert changelog mode(s) are
+-- currently supported." Topic Messages still show the rows. Lightning and
+-- Tableflow will not query a retract topic. This statement name is new so
+-- deploy does not 409-skip the completed retract statement. CREATE OR ALTER
+-- evolves the same topic. Transit Live owns the running copy and the agent
+-- that reads it.
 --
 -- Stop identity is not on the raw vehicle record. A trip_id join to scheduled
 -- stop_times is the wrong key for this static GTFS extract (feed ended
@@ -32,7 +43,10 @@ CREATE OR ALTER MATERIALIZED TABLE `detroit.transit.enriched.vehicle_positions` 
   `feed_timestamp` BIGINT,
   `ingest_ts` STRING,
   `event_ts` TIMESTAMP_LTZ(3),
-  `enriched_ts` TIMESTAMP_LTZ(3)
+  `enriched_ts` TIMESTAMP_LTZ(3),
+  PRIMARY KEY (`key`) NOT ENFORCED
+) WITH (
+  'changelog.mode' = 'upsert'
 ) AS
 SELECT
   CAST(COALESCE(v.`vehicle_id`, v.`entity_id`, v.`key`) AS BYTES) AS `key`,
