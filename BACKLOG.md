@@ -21,9 +21,6 @@ Missing / stale form fields first — highest risk of an invalid entry if left u
    Retained earlier entry from the submission-package branch, superseded: Streaming Agent and/or Lightning Tables were still listed as unproven (`No CREATE AGENT on main`; PR #80 had not read back phase ACTIVE). Those claims predate #87 and #80. Both are in Done.
    **Verify:** public image URL in checklist / submission package.
 
-2. **B — One-screen UI + public app screenshot.** UI scaffold still missing (map, current-state board, opportunity feed, prompt bar). Form app-screenshot field has no source. Wire to live enriched stream if possible; mocks OK if labeled. Prefer rebase/land [#45](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/45). → checklist §7 — mode: `feature` — ⚠️ no verification path (no `verify-*` UI skill; mock UI must not claim live stream proof)  
-   **Verify:** app loads desktop + mobile; four regions present; mocks labeled if not live.
-
 3. **H — HUMAN: Blake’s business-problem paragraph** (own words on the form). AI draft is disqualifying. Listed here with no draft text. → checklist §8 — mode: `shipping`  
    **Verify:** Blake confirms text is human-authored and pasted.
 
@@ -75,6 +72,8 @@ Append-merged from `main` (#68/#69) and gardening sweep 1 — history kept, not 
 12. ~~**D — Lightning Table on the enriched stream.**~~ done — `confluent_rtce_topic.enriched_vehicle_positions` phase **ACTIVE** (env `env-n9y8kv`, cluster `lkc-81owqp7`, AWS us-east-1). Create run [49120509810](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/49120509810); read-back [49121098330](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/actions/runs/49121098330) (`GET /rtce/v1/rtce-topics`, 2026-12-13T14:23:45Z). Proof: [docs/evidence/lightning-enriched.proof.json](docs/evidence/lightning-enriched.proof.json). — mode: `feature` (verification: [`verify-confluent`](.cursor/skills/verify-confluent/SKILL.md) → `features/lightning-tables.md`)
 
 13. ~~Maturity model, `GATE.md`, and maturity-evidence check on the ODPS/ODCS gate.~~ done (`MATURITY.md`, `GATE.md`, `.github/scripts/check_contracts.py`) — #40 — mode: `feature`
+
+14. ~~**B — One-screen UI + public app screenshot.**~~ done — prompt bar, map, current-state board, and opportunity feed on [ui/index.html](ui/index.html), restyled dark. Desktop and mobile screenshots: [docs/evidence/ui/app-screenshot-desktop.png](docs/evidence/ui/app-screenshot-desktop.png), [docs/evidence/ui/app-screenshot-mobile.png](docs/evidence/ui/app-screenshot-mobile.png). Vehicle pins are the public GTFS-RT feed joined in this process. The amber line states the page does not read Kafka topic `detroit.transit.enriched.vehicle_positions`. Schools, stops, and parcels are committed snapshots. [#45](https://github.com/BlakeItOut/agents-running-a-data-mesh-demo/pull/45) stays open: it conflicts with `main` and would replace this scan with mock JSON. — mode: `feature` — ⚠️ no `verify-*` UI skill; the screenshot is not proof of the Kafka enriched topic.
 
 ## Gate hardenings (from [GATE_AUDIT.md](GATE_AUDIT.md) / #68)
 

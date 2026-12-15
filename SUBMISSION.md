@@ -420,6 +420,8 @@ The Schema Registry catalog host returned HTTP 401 to the Flink key and the Kafk
 | Desktop | [docs/evidence/ui/app-screenshot-desktop.png](docs/evidence/ui/app-screenshot-desktop.png) |
 | Mobile | [docs/evidence/ui/app-screenshot-mobile.png](docs/evidence/ui/app-screenshot-mobile.png) |
 | Form link | https://raw.githubusercontent.com/BlakeItOut/agents-running-a-data-mesh-demo/main/docs/evidence/ui/app-screenshot-desktop.png |
+| Data on the screen | Public DDOT GTFS-RT joined in this process. The amber line says the page does not read Kafka topic `detroit.transit.enriched.vehicle_positions`. |
+| Look | Dark restyle of the same page. The desktop and mobile files above were recaptured from that UI. Same four regions. Same amber source line. |
 
 The scan page labels its source. The amber line says the pins are the public DDOT GTFS-RT feed, not a consume of Kafka topic `detroit.transit.enriched.vehicle_positions`. The images are from PR #106.
 
@@ -448,7 +450,7 @@ UNVERIFIED. IAM, the organization API, and terraform state returned no email for
 | Schema | Parsed subject `detroit.transit.enriched.vehicle_positions-value` version 1 id 100001 from run 49125138662 at 2026-12-13T15:03:17Z. Raw `schema` string was not stored. | verified parsed document. Raw string not retained. |
 | Stream lineage link | Declared export [submission/lineage-export.json](submission/lineage-export.json). Catalog route `https://api.confluent.cloud/catalog/v1/lineage` HTTP 404. | verified. This is the link to paste. |
 | Stream lineage screenshot | Catalog route still HTTP 404. Drop-in path `docs/evidence/lineage/stream-lineage.png`. Navigation in [submission/LINEAGE.md](submission/LINEAGE.md). | staged. Image not captured. |
-| App screenshot | [docs/evidence/ui/app-screenshot-desktop.png](docs/evidence/ui/app-screenshot-desktop.png) from PR #106 | image committed. Raw `main` URL after this lands. |
+| App screenshot | [docs/evidence/ui/app-screenshot-desktop.png](docs/evidence/ui/app-screenshot-desktop.png) from PR #106. Dark restyle recaptured at the same path. | image committed. Raw `main` URL after this lands. Kafka topic not read. |
 | Job title | No IAM user payload | UNVERIFIED |
 | Company | No IAM or organization payload | UNVERIFIED |
 | Work email | No Confluent account email in any live payload | UNVERIFIED |

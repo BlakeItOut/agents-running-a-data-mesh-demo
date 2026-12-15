@@ -131,7 +131,7 @@ function drawMap(snapshot) {
   const map = snapshot.map;
   if (state.layers.stops) {
     for (const stop of map.stops) {
-      pin(pins, stop.lon, stop.lat, { r: 1.6, fill: "#5b6b75", opacity: "0.7" }, `${stop.name} · ${stop.claim_status}`);
+      pin(pins, stop.lon, stop.lat, { r: 1.6, fill: "#93a8ba", stroke: "#061018", opacity: "0.75" }, `${stop.name} · ${stop.claim_status}`);
     }
   }
   if (state.layers.parcels) {
@@ -140,7 +140,7 @@ function drawMap(snapshot) {
         pins,
         parcel.lon,
         parcel.lat,
-        { r: 2.4, fill: "#9a3412" },
+        { r: 2.2, fill: "#e08a4f", stroke: "#1a0d08", strokeWidth: "0.4" },
         `Land bank ${parcel.parcel_number} · ${parcel.claim_status}`,
       );
     }
@@ -154,8 +154,9 @@ function drawMap(snapshot) {
         school.lat,
         {
           r: school.rank <= snapshot.feed_limit ? 5 : 3,
-          fill: selected ? "#0f766e" : "#1d4e89",
-          strokeWidth: selected ? "2" : "0.8",
+          fill: selected ? "#2ee0d0" : "#8eb8ea",
+          stroke: selected ? "#f3fffd" : "#061018",
+          strokeWidth: selected ? "1.6" : "0.6",
         },
         `${school.rank}. ${school.name} · score ${school.score} · ${school.claim_status}`,
       );
@@ -164,15 +165,33 @@ function drawMap(snapshot) {
   if (state.layers.vehicles) {
     for (const vehicle of map.vehicles) {
       const route = vehicle.route_short_name || vehicle.route_id || "?";
-      pin(
+      busPin(
         pins,
         vehicle.lon,
         vehicle.lat,
-        { r: 4.2, fill: "#0f766e", stroke: "#083c38" },
         `Bus ${vehicle.vehicle_id} route ${route} · ${mph(vehicle.speed_mps)} · ${vehicle.claim_status}`,
       );
     }
   }
+}
+
+function busPin(parent, lon, lat, title) {
+  if (lon == null || lat == null) return;
+  if (lon < BOUNDS.minLon || lon > BOUNDS.maxLon || lat < BOUNDS.minLat || lat > BOUNDS.maxLat) return;
+  const { x, y } = project(lon, lat);
+  const halo = document.createElementNS(svgNS, "circle");
+  halo.setAttribute("class", "pin-bus-halo");
+  halo.setAttribute("cx", x.toFixed(1));
+  halo.setAttribute("cy", y.toFixed(1));
+  halo.setAttribute("r", "8");
+  const core = document.createElementNS(svgNS, "circle");
+  core.setAttribute("class", "pin-bus");
+  core.setAttribute("cx", x.toFixed(1));
+  core.setAttribute("cy", y.toFixed(1));
+  core.setAttribute("r", "3.1");
+  core.addEventListener("pointerenter", (event) => showTip(event, title));
+  core.addEventListener("pointerleave", hideTip);
+  parent.append(halo, core);
 }
 
 function renderBoard(snapshot) {
@@ -182,10 +201,10 @@ function renderBoard(snapshot) {
     const tr = document.createElement("tr");
     tr.setAttribute("aria-selected", row.id === state.selectedId ? "true" : "false");
     tr.append(
-      el("td", {}, [String(row.rank)]),
+      el("td", { class: "num" }, [String(row.rank)]),
       el("td", {}, [row.name]),
-      el("td", {}, [row.zip_code || ""]),
-      el("td", {}, [String(row.score)]),
+      el("td", { class: "num" }, [row.zip_code || ""]),
+      el("td", {}, [el("span", { class: "score-chip score-chip-compact" }, [String(row.score)])]),
       el("td", {}, [badge(row.claim_status)]),
     );
     tr.addEventListener("click", () => {
@@ -211,10 +230,24 @@ function renderFeed(snapshot) {
   }
   for (const row of cards) {
     const card = el("article", { class: state.approved.has(row.id) ? "card is-approved" : "card" });
+    const head = el("div", { class: "card-head" });
+    head.append(
+      el("span", { class: "rank-chip" }, [String(row.rank)]),
+      el("div", { class: "card-title" }, [
+        el("h3", {}, [row.name]),
+        el("p", {}, [`${row.address} · ZIP ${row.zip_code}`]),
+      ]),
+      el("div", { class: "score-chip" }, [
+        el("span", { class: "score-chip-label" }, ["Score"]),
+        el("span", { class: "score-chip-value" }, [String(row.score)]),
+      ]),
+    );
     card.append(
-      el("div", {}, [badge(row.claim_status), ` ${row.maturity}`]),
-      el("h3", {}, [`${row.rank}. ${row.name}`]),
-      el("p", {}, [`${row.address} · ZIP ${row.zip_code}`]),
+      head,
+      el("div", { class: "card-meta" }, [
+        badge(row.claim_status),
+        el("span", { class: "maturity-tag" }, [row.maturity]),
+      ]),
       el("p", { class: "breakdown" }, [row.score_breakdown]),
     );
     const items = document.createElement("ul");
