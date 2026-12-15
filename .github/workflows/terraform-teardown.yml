@@ -47,6 +47,7 @@ jobs:
 
     steps:
       - name: Require DESTROY confirmation
+              working-directory: .
         run: |
           set -euo pipefail
           if [[ "${{ github.event.inputs.confirm }}" != "DESTROY" ]]; then
